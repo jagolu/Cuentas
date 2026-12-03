@@ -40,7 +40,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 ## Fase 6 · Pulido y despliegue
 - [x] PWA (`vite-plugin-pwa`): manifest, iconos y funcionamiento sin conexión de la interfaz.
 - [x] Modo oscuro, accesibilidad básica (labels, foco, contraste) y repaso en móvil (375 px).
-- [ ] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
+- [x] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
 - [ ] Desplegar siguiendo la spec 05 y probar en el móvil.
 
 ## Fase opcional (ideas)
