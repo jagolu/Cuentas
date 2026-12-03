@@ -1,0 +1,446 @@
+// Repositorio en memoria: tests y "modo demo" sin Supabase.
+// Imita las reglas de supabase/migrations/0001_init.sql (cascadas, restrict, set null).
+// Persistencia opcional: si se le pasa un `storage` (p. ej. localStorage), guarda todo tras cada cambio.
+import {
+  SEED_CATEGORIES,
+  SEED_RECURRING,
+  SEED_SETTINGS,
+  bySortThenName,
+  planNewMonth,
+  r2,
+  ymLabel,
+} from '../domain';
+import type {
+  BudgetValues,
+  Category,
+  Month,
+  MonthBudget,
+  Movement,
+  Recurring,
+  Settings,
+} from '../domain';
+import { buildHistory, buildMonthData, byDateThenCreated, previousMonth } from './derive';
+import type {
+  BackupJson,
+  CategoryInput,
+  HistoryEntry,
+  MonthData,
+  MonthOverrides,
+  MonthPatch,
+  MonthPreview,
+  MovementInput,
+  RecurringInput,
+  Repo,
+  User,
+} from './Repo';
+
+export const DEMO_USER: User = { id: 'demo', email: 'demo@cuentas.local' };
+
+/** Lo mínimo de `Storage` que necesita la persistencia (localStorage lo cumple). */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export interface MemoryRepoOptions {
+  storage?: KeyValueStorage;
+  storageKey?: string;
+  /** Reloj inyectable para tests. */
+  now?: () => Date;
+  newId?: () => string;
+}
+
+interface State {
+  settings: Settings;
+  categories: Category[];
+  recurring: Recurring[];
+  months: Month[];
+  month_budgets: MonthBudget[];
+  movements: Movement[];
+}
+
+const emptyState = (): State => ({
+  settings: { base_income: 0, savings_default: 0, bank_checkpoint_id: null },
+  categories: [],
+  recurring: [],
+  months: [],
+  month_budgets: [],
+  movements: [],
+});
+
+const clone = <T>(value: T): T => structuredClone(value);
+
+export class MemoryRepo implements Repo {
+  private state: State;
+  private signedIn = true;
+  private lastTimestamp = 0;
+  private readonly storage: KeyValueStorage | undefined;
+  private readonly storageKey: string;
+  private readonly now: () => Date;
+  private readonly newId: () => string;
+
+  constructor(options: MemoryRepoOptions = {}) {
+    this.storage = options.storage;
+    this.storageKey = options.storageKey ?? 'cuentas-demo';
+    this.now = options.now ?? (() => new Date());
+    this.newId = options.newId ?? (() => crypto.randomUUID());
+    this.state = this.load();
+  }
+
+  // ---------- auth ----------
+
+  async currentUser(): Promise<User | null> {
+    return this.signedIn ? { ...DEMO_USER } : null;
+  }
+
+  async signIn(): Promise<User> {
+    this.signedIn = true;
+    return { ...DEMO_USER };
+  }
+
+  async signOut(): Promise<void> {
+    this.signedIn = false;
+  }
+
+  // ---------- settings ----------
+
+  async getSettings(): Promise<Settings> {
+    return clone(this.state.settings);
+  }
+
+  async saveSettings(patch: Partial<Settings>): Promise<void> {
+    if (patch.bank_checkpoint_id != null) this.movementOrThrow(patch.bank_checkpoint_id);
+    const s = this.state.settings;
+    if (patch.base_income !== undefined) s.base_income = r2(patch.base_income);
+    if (patch.savings_default !== undefined) s.savings_default = r2(patch.savings_default);
+    if (patch.bank_checkpoint_id !== undefined) s.bank_checkpoint_id = patch.bank_checkpoint_id;
+    this.persist();
+  }
+
+  // ---------- categorías ----------
+
+  async listCategories(): Promise<Category[]> {
+    return clone(this.state.categories).sort(bySortThenName);
+  }
+
+  async saveCategory(input: CategoryInput): Promise<string> {
+    const row: Category = {
+      id: input.id ?? this.newId(),
+      name: input.name.trim(),
+      grp: input.grp,
+      budget: r2(input.budget),
+      pool: input.pool?.trim() || null,
+      external: input.external,
+      sort: input.sort,
+      active: input.active,
+    };
+    upsert(this.state.categories, row);
+    this.persist();
+    return row.id;
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    if (this.state.movements.some((m) => m.category_id === id)) {
+      throw new Error('La categoría tiene movimientos: desactívala en vez de borrarla.');
+    }
+    const recurringIds = new Set(
+      this.state.recurring.filter((r) => r.category_id === id).map((r) => r.id),
+    );
+    this.state.categories = this.state.categories.filter((c) => c.id !== id);
+    this.state.month_budgets = this.state.month_budgets.filter((b) => b.category_id !== id);
+    this.removeRecurring(recurringIds);
+    this.persist();
+  }
+
+  // ---------- recurrentes ----------
+
+  async listRecurring(): Promise<Recurring[]> {
+    return clone(this.state.recurring).sort((a, b) => a.sort - b.sort);
+  }
+
+  async saveRecurring(input: RecurringInput): Promise<string> {
+    this.categoryOrThrow(input.category_id);
+    const row: Recurring = {
+      id: input.id ?? this.newId(),
+      category_id: input.category_id,
+      concept: input.concept.trim(),
+      amount: r2(input.amount),
+      installments: input.installments,
+      start_ym: input.start_ym,
+      active: input.active,
+      sort: input.sort,
+    };
+    upsert(this.state.recurring, row);
+    this.persist();
+    return row.id;
+  }
+
+  async deleteRecurring(id: string): Promise<void> {
+    this.removeRecurring(new Set([id]));
+    this.persist();
+  }
+
+  async isEmpty(): Promise<boolean> {
+    return this.state.categories.length === 0;
+  }
+
+  async seedFromExcel(): Promise<void> {
+    if (this.state.categories.length > 0) {
+      throw new Error(
+        'Ya hay categorías: la configuración del Excel solo se carga la primera vez.',
+      );
+    }
+    const idByKey = new Map<string, string>();
+    for (const { key, ...c } of SEED_CATEGORIES) {
+      const id = this.newId();
+      idByKey.set(key, id);
+      this.state.categories.push({ ...c, id, active: true });
+    }
+    for (const { cat, ...r } of SEED_RECURRING) {
+      const category_id = idByKey.get(cat);
+      if (!category_id) throw new Error(`Recurrente sin categoría en el seed: ${cat}`);
+      this.state.recurring.push({ ...r, id: this.newId(), category_id, active: true });
+    }
+    this.state.settings.base_income = SEED_SETTINGS.base_income;
+    this.state.settings.savings_default = SEED_SETTINGS.savings_default;
+    this.persist();
+  }
+
+  // ---------- meses ----------
+
+  async listMonths(): Promise<Month[]> {
+    return clone(this.state.months).sort((a, b) => b.ym - a.ym);
+  }
+
+  async getMonth(ym: number): Promise<Month | null> {
+    const month = this.state.months.find((m) => m.ym === ym);
+    return month ? clone(month) : null;
+  }
+
+  async previewNewMonth(ym: number): Promise<MonthPreview> {
+    const prev = previousMonth(this.state.months, ym);
+    const previousResto = prev ? this.buildMonthData(prev).summary.real.resto : 0;
+    const plan = planNewMonth({
+      ym,
+      settings: this.state.settings,
+      categories: this.state.categories,
+      recurring: this.state.recurring,
+      previousResto,
+    });
+    return { prev: prev ? clone(prev) : null, plan };
+  }
+
+  async openMonth(ym: number, overrides: MonthOverrides = {}): Promise<Month> {
+    if (this.state.months.some((m) => m.ym === ym)) {
+      throw new Error(`${ymLabel(ym)} ya está abierto.`);
+    }
+    const { plan } = await this.previewNewMonth(ym);
+    const month: Month = { ...plan.month, ...roundOverrides(overrides), id: this.newId() };
+    // Todo se prepara antes de tocar el estado, así que la operación es atómica.
+    const budgets = plan.budgets.map((b) => ({ ...b, month_id: month.id }));
+    const movements = plan.movements.map((m) => ({
+      ...m,
+      id: this.newId(),
+      month_id: month.id,
+      created_at: this.timestamp(),
+    }));
+    this.state.months.push(month);
+    this.state.month_budgets.push(...budgets);
+    this.state.movements.push(...movements);
+    this.persist();
+    return clone(month);
+  }
+
+  async saveMonth(id: string, patch: MonthPatch): Promise<void> {
+    const month = this.monthOrThrow(id);
+    if (patch.base_income !== undefined) month.base_income = r2(patch.base_income);
+    if (patch.savings !== undefined) month.savings = r2(patch.savings);
+    if (patch.carry_over !== undefined) month.carry_over = r2(patch.carry_over);
+    if (patch.closed !== undefined) month.closed = patch.closed;
+    this.persist();
+  }
+
+  async deleteMonth(id: string): Promise<void> {
+    this.state.months = this.state.months.filter((m) => m.id !== id);
+    this.state.month_budgets = this.state.month_budgets.filter((b) => b.month_id !== id);
+    this.removeMovements((m) => m.month_id === id);
+    this.persist();
+  }
+
+  async monthData(month: Month): Promise<MonthData> {
+    return clone(this.buildMonthData(month));
+  }
+
+  async saveBudget(
+    monthId: string,
+    categoryId: string,
+    patch: Partial<BudgetValues>,
+  ): Promise<void> {
+    this.monthOrThrow(monthId);
+    this.categoryOrThrow(categoryId);
+    let row = this.state.month_budgets.find(
+      (b) => b.month_id === monthId && b.category_id === categoryId,
+    );
+    if (!row) {
+      row = { month_id: monthId, category_id: categoryId, original: 0, prevision: 0 };
+      this.state.month_budgets.push(row);
+    }
+    if (patch.original !== undefined) row.original = r2(patch.original);
+    if (patch.prevision !== undefined) row.prevision = r2(patch.prevision);
+    this.persist();
+  }
+
+  // ---------- movimientos y banco ----------
+
+  async saveMovement(input: MovementInput): Promise<string> {
+    this.monthOrThrow(input.month_id);
+    this.categoryOrThrow(input.category_id);
+    const existing = input.id ? this.state.movements.find((m) => m.id === input.id) : undefined;
+    const row: Movement = {
+      id: input.id ?? this.newId(),
+      month_id: input.month_id,
+      category_id: input.category_id,
+      date: input.date,
+      amount: r2(input.amount),
+      concept: input.concept.trim(),
+      status: input.status,
+      recurring_id: input.recurring_id,
+      created_at: existing?.created_at ?? this.timestamp(),
+    };
+    upsert(this.state.movements, row);
+    this.persist();
+    return row.id;
+  }
+
+  async deleteMovement(id: string): Promise<void> {
+    this.removeMovements((m) => m.id === id);
+    this.persist();
+  }
+
+  async listPending(): Promise<Movement[]> {
+    const ymById = new Map(this.state.months.map((m) => [m.id, m.ym]));
+    return clone(
+      this.state.movements
+        .filter((m) => m.status === 'previsto')
+        .sort(
+          (a, b) =>
+            (ymById.get(a.month_id) ?? 0) - (ymById.get(b.month_id) ?? 0) ||
+            byDateThenCreated(a, b),
+        ),
+    );
+  }
+
+  async setCheckpoint(id: string | null): Promise<void> {
+    await this.saveSettings({ bank_checkpoint_id: id });
+  }
+
+  // ---------- histórico y copia ----------
+
+  async history(): Promise<HistoryEntry[]> {
+    const s = this.state;
+    return clone(buildHistory(s.months, s.categories, s.month_budgets, s.movements));
+  }
+
+  async exportAll(): Promise<BackupJson> {
+    return { version: 1, exported_at: this.now().toISOString(), ...clone(this.state) };
+  }
+
+  // ---------- internos ----------
+
+  private buildMonthData(month: Month): MonthData {
+    return buildMonthData(
+      month,
+      this.state.categories,
+      this.state.month_budgets.filter((b) => b.month_id === month.id),
+      this.state.movements.filter((m) => m.month_id === month.id),
+    );
+  }
+
+  /** Borra recurrentes y deja sus movimientos sin `recurring_id` (on delete set null). */
+  private removeRecurring(ids: ReadonlySet<string>): void {
+    if (ids.size === 0) return;
+    this.state.recurring = this.state.recurring.filter((r) => !ids.has(r.id));
+    for (const m of this.state.movements) {
+      if (m.recurring_id && ids.has(m.recurring_id)) m.recurring_id = null;
+    }
+  }
+
+  /** Borra movimientos y limpia el marcador del banco si apuntaba a uno (on delete set null). */
+  private removeMovements(predicate: (m: Movement) => boolean): void {
+    const removed = new Set(this.state.movements.filter(predicate).map((m) => m.id));
+    this.state.movements = this.state.movements.filter((m) => !removed.has(m.id));
+    const checkpoint = this.state.settings.bank_checkpoint_id;
+    if (checkpoint && removed.has(checkpoint)) this.state.settings.bank_checkpoint_id = null;
+  }
+
+  private monthOrThrow(id: string): Month {
+    const month = this.state.months.find((m) => m.id === id);
+    if (!month) throw new Error(`No existe el mes ${id}.`);
+    return month;
+  }
+
+  private categoryOrThrow(id: string): Category {
+    const category = this.state.categories.find((c) => c.id === id);
+    if (!category) throw new Error(`No existe la categoría ${id}.`);
+    return category;
+  }
+
+  private movementOrThrow(id: string): Movement {
+    const movement = this.state.movements.find((m) => m.id === id);
+    if (!movement) throw new Error(`No existe el movimiento ${id}.`);
+    return movement;
+  }
+
+  /** ISO estrictamente creciente, para que `created_at` ordene aunque se creen dos en el mismo ms. */
+  private timestamp(): string {
+    const t = Math.max(this.now().getTime(), this.lastTimestamp + 1);
+    this.lastTimestamp = t;
+    return new Date(t).toISOString();
+  }
+
+  private load(): State {
+    const raw = this.readStorage();
+    if (!raw) return emptyState();
+    try {
+      const parsed = JSON.parse(raw) as Partial<State>;
+      const state = { ...emptyState(), ...parsed };
+      this.lastTimestamp = Math.max(
+        0,
+        ...state.movements.map((m) => Date.parse(m.created_at) || 0),
+      );
+      return state;
+    } catch {
+      return emptyState();
+    }
+  }
+
+  private readStorage(): string | null {
+    try {
+      return this.storage?.getItem(this.storageKey) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private persist(): void {
+    try {
+      this.storage?.setItem(this.storageKey, JSON.stringify(this.state));
+    } catch {
+      // Sin almacenamiento (modo privado, cuota llena…): el modo demo sigue en memoria.
+    }
+  }
+}
+
+function upsert<T extends { id: string }>(rows: T[], row: T): void {
+  const i = rows.findIndex((r) => r.id === row.id);
+  if (i >= 0) rows[i] = row;
+  else rows.push(row);
+}
+
+function roundOverrides(o: MonthOverrides): MonthOverrides {
+  const out: MonthOverrides = {};
+  if (o.base_income !== undefined) out.base_income = r2(o.base_income);
+  if (o.savings !== undefined) out.savings = r2(o.savings);
+  if (o.carry_over !== undefined) out.carry_over = r2(o.carry_over);
+  return out;
+}

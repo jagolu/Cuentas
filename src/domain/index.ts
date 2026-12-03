@@ -5,3 +5,4 @@ export * from './installments';
 export * from './budget';
 export * from './openMonth';
 export * from './seed';
+export * from './visibility';

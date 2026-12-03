@@ -1,0 +1,66 @@
+// Cálculos sobre filas ya cargadas, compartidos por todas las implementaciones de Repo.
+import { computeSummary, toBudgetMap, visibleCategories } from '../domain';
+import type { Category, Month, MonthBudget, Movement } from '../domain';
+import type { HistoryEntry, MonthData } from './Repo';
+
+export function byDateThenCreated(a: Movement, b: Movement): number {
+  return a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at);
+}
+
+/** Datos y resumen de un mes a partir de sus filas (presupuestos y movimientos solo de ese mes). */
+export function buildMonthData(
+  month: Month,
+  allCategories: readonly Category[],
+  budgets: readonly MonthBudget[],
+  movements: readonly Movement[],
+): MonthData {
+  const categories = visibleCategories(allCategories, budgets, movements);
+  const sorted = movements.slice().sort(byDateThenCreated);
+  return {
+    categories,
+    budgets: budgets.slice(),
+    movements: sorted,
+    summary: computeSummary(month, categories, toBudgetMap(budgets), sorted),
+  };
+}
+
+/** Histórico en bloque: agrupa las filas por mes y calcula cada resumen. Del más reciente al más antiguo. */
+export function buildHistory(
+  months: readonly Month[],
+  categories: readonly Category[],
+  budgets: readonly MonthBudget[],
+  movements: readonly Movement[],
+): HistoryEntry[] {
+  const budgetsBy = groupBy(budgets, (b) => b.month_id);
+  const movementsBy = groupBy(movements, (m) => m.month_id);
+  return months
+    .slice()
+    .sort((a, b) => b.ym - a.ym)
+    .map((month) => ({
+      month,
+      summary: buildMonthData(
+        month,
+        categories,
+        budgetsBy.get(month.id) ?? [],
+        movementsBy.get(month.id) ?? [],
+      ).summary,
+    }));
+}
+
+/** Mes existente más reciente anterior a `ym`, o null. */
+export function previousMonth(months: readonly Month[], ym: number): Month | null {
+  let prev: Month | null = null;
+  for (const m of months) if (m.ym < ym && (!prev || m.ym > prev.ym)) prev = m;
+  return prev;
+}
+
+function groupBy<T>(items: readonly T[], key: (t: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
+}

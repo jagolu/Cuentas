@@ -14,7 +14,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Portar **todos** los tests de `docs/reference/logic.test.mjs` a Vitest. Deben pasar los casos A–E de la spec 06.
 
 ## Fase 2 · Datos
-- [ ] Interfaz `Repo` (spec 02) + `MemoryRepo` (en memoria; con persistencia opcional en localStorage para el "modo demo").
+- [x] Interfaz `Repo` (spec 02) + `MemoryRepo` (en memoria; con persistencia opcional en localStorage para el "modo demo").
 - [ ] Tests de `MemoryRepo`: sembrar, abrir mes (arrastre del anterior), editar presupuesto, borrar mes en cascada, marcador del banco a null al borrar.
 - [ ] `SupabaseRepo` con `@supabase/supabase-js`. Normalizar `numeric` → `number`.
 - [ ] Migración `0002_open_month_rpc.sql`: función `open_month` atómica (o justificar la alternativa).

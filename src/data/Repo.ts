@@ -1,0 +1,111 @@
+// Interfaz del repositorio (spec 02). Implementaciones: MemoryRepo (tests y modo demo) y SupabaseRepo.
+// Todos los importes que entran y salen son `number` ya redondeados a 2 decimales.
+import type {
+  BudgetValues,
+  Category,
+  Month,
+  MonthBudget,
+  MonthPlan,
+  Movement,
+  Recurring,
+  Settings,
+  Summary,
+} from '../domain';
+
+export interface User {
+  id: string;
+  email: string;
+}
+
+/** Sin `id` se crea; con `id` se actualiza. */
+export type CategoryInput = Omit<Category, 'id'> & { id?: string };
+export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
+export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string };
+
+/** Lo que se puede corregir en la vista previa antes de abrir un mes. */
+export type MonthOverrides = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over'>>;
+export type MonthPatch = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over' | 'closed'>>;
+
+export interface MonthPreview {
+  /** Mes existente más reciente anterior; de él sale el arrastre. */
+  prev: Month | null;
+  plan: MonthPlan;
+}
+
+export interface MonthData {
+  /** Activas + inactivas con presupuesto o movimientos en el mes, ordenadas. */
+  categories: Category[];
+  budgets: MonthBudget[];
+  /** Ordenados por fecha y después por `created_at`. */
+  movements: Movement[];
+  summary: Summary<Category>;
+}
+
+export interface HistoryEntry {
+  month: Month;
+  summary: Summary<Category>;
+}
+
+export interface BackupJson {
+  version: 1;
+  exported_at: string;
+  settings: Settings;
+  categories: Category[];
+  recurring: Recurring[];
+  months: Month[];
+  month_budgets: MonthBudget[];
+  movements: Movement[];
+}
+
+export interface Repo {
+  // auth
+  currentUser(): Promise<User | null>;
+  signIn(email: string, password: string): Promise<User>;
+  signOut(): Promise<void>;
+
+  // settings
+  getSettings(): Promise<Settings>;
+  saveSettings(patch: Partial<Settings>): Promise<void>;
+
+  // configuración
+  /** Ordenadas por `sort` y nombre. */
+  listCategories(): Promise<Category[]>;
+  saveCategory(c: CategoryInput): Promise<string>;
+  /** Falla si la categoría tiene movimientos: en ese caso hay que desactivarla. */
+  deleteCategory(id: string): Promise<void>;
+  /** Ordenados por `sort`. */
+  listRecurring(): Promise<Recurring[]>;
+  saveRecurring(r: RecurringInput): Promise<string>;
+  deleteRecurring(id: string): Promise<void>;
+  /** No hay categorías: toca la pantalla "primera vez". */
+  isEmpty(): Promise<boolean>;
+  /** Carga la configuración del Excel (`domain/seed`). Falla si ya hay categorías. */
+  seedFromExcel(): Promise<void>;
+
+  // meses
+  /** Del más reciente al más antiguo. */
+  listMonths(): Promise<Month[]>;
+  getMonth(ym: number): Promise<Month | null>;
+  previewNewMonth(ym: number): Promise<MonthPreview>;
+  /** Inserta mes, presupuestos y movimientos previstos de forma atómica. Falla si ya existe. */
+  openMonth(ym: number, overrides?: MonthOverrides): Promise<Month>;
+  saveMonth(id: string, patch: MonthPatch): Promise<void>;
+  /** Borra en cascada presupuestos y movimientos del mes. */
+  deleteMonth(id: string): Promise<void>;
+  monthData(month: Month): Promise<MonthData>;
+  /** Crea la fila (0/0) si no existía. */
+  saveBudget(monthId: string, categoryId: string, patch: Partial<BudgetValues>): Promise<void>;
+
+  // movimientos y banco
+  saveMovement(m: MovementInput): Promise<string>;
+  /** Si era el marcador del banco, el marcador pasa a `null`. */
+  deleteMovement(id: string): Promise<void>;
+  /** Previstos de todos los meses, por mes y fecha. */
+  listPending(): Promise<Movement[]>;
+  setCheckpoint(id: string | null): Promise<void>;
+
+  // histórico y copia
+  /** Del más reciente al más antiguo, en una sola carga. */
+  history(): Promise<HistoryEntry[]>;
+  exportAll(): Promise<BackupJson>;
+}
