@@ -25,7 +25,15 @@ import type {
   Repo,
   User,
 } from './Repo';
-import { toBudget, toCategory, toMonth, toMovement, toRecurring, toSettings } from './supabaseRows';
+import {
+  openMonthArgs,
+  toBudget,
+  toCategory,
+  toMonth,
+  toMovement,
+  toRecurring,
+  toSettings,
+} from './supabaseRows';
 import type { Row } from './supabaseRows';
 
 /** PostgREST devuelve como mucho 1000 filas por petición: las listas grandes se piden por páginas. */
@@ -252,39 +260,16 @@ export class SupabaseRepo implements Repo {
   async openMonth(ym: number, overrides: MonthOverrides = {}): Promise<Month> {
     if (await this.getMonth(ym)) throw new Error(`${ymLabel(ym)} ya está abierto.`);
     const { plan } = await this.previewNewMonth(ym);
-    const values = { ...plan.month, ...roundOverrides(overrides) };
-
+    // RPC de la migración 0002: mes + presupuestos + movimientos en una sola transacción.
     const { data, error } = await this.client
-      .from('months')
-      .insert(values)
-      .select('*')
+      .rpc('open_month', openMonthArgs(plan, overrides))
       .single<Row>();
     if (error?.code === '23505') throw new Error(`${ymLabel(ym)} ya está abierto.`);
-    if (error || !data) throw new Error(error?.message ?? 'No se pudo abrir el mes.');
-    const month = toMonth(data);
-
-    // Provisional hasta la RPC open_month (migración 0002): si falla un paso, se borra el mes
-    // y con él, en cascada, lo que se hubiera insertado.
-    try {
-      if (plan.budgets.length) {
-        check(
-          await this.client
-            .from('month_budgets')
-            .insert(plan.budgets.map((b) => ({ ...b, month_id: month.id }))),
-        );
-      }
-      if (plan.movements.length) {
-        check(
-          await this.client
-            .from('movements')
-            .insert(plan.movements.map((m) => ({ ...m, month_id: month.id }))),
-        );
-      }
-    } catch (e) {
-      await this.client.from('months').delete().eq('id', month.id);
-      throw e;
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función open_month: ejecuta la migración 0002 en Supabase.');
     }
-    return month;
+    if (error || !data) throw new Error(error?.message ?? 'No se pudo abrir el mes.');
+    return toMonth(data);
   }
 
   async saveMonth(id: string, patch: MonthPatch): Promise<void> {

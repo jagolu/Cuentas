@@ -44,4 +44,7 @@ interface Repo {
   exportAll(): Promise<BackupJson>;
 }
 ```
-`openMonth` inserta mes, presupuestos y movimientos. En Supabase debe ser atómico: hazlo con una función RPC `open_month` en una migración, o deshaz los cambios si falla un paso.
+`openMonth` inserta mes, presupuestos y movimientos de forma atómica.
+
+- **Supabase:** función RPC `open_month(p_month, p_budgets, p_movements)` de `supabase/migrations/0002_open_month_rpc.sql`. La app calcula el plan con `domain/planNewMonth` (las correcciones de la vista previa ya aplicadas) y la función solo lo inserta en una transacción. Es `security invoker`, así que RLS aplica y `user_id` sale de `auth.uid()`. Si el mes ya existe, falla con `23505`. A los movimientos les da un `created_at` creciente (1 µs cada uno) para conservar el orden de la plantilla.
+- **MemoryRepo:** prepara todas las filas antes de tocar el estado.

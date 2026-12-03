@@ -1,7 +1,17 @@
 // Cálculos sobre filas ya cargadas, compartidos por todas las implementaciones de Repo.
-import { computeSummary, toBudgetMap, visibleCategories } from '../domain';
-import type { Category, Month, MonthBudget, Movement } from '../domain';
-import type { HistoryEntry, MonthData } from './Repo';
+import { computeSummary, r2, toBudgetMap, visibleCategories } from '../domain';
+import type { Category, Month, MonthBudget, Movement, NewMonth } from '../domain';
+import type { HistoryEntry, MonthData, MonthOverrides } from './Repo';
+
+/** El mes del plan con las correcciones de la vista previa (redondeadas) aplicadas. */
+export function applyOverrides(month: NewMonth, o: MonthOverrides): NewMonth {
+  return {
+    ...month,
+    base_income: o.base_income === undefined ? month.base_income : r2(o.base_income),
+    savings: o.savings === undefined ? month.savings : r2(o.savings),
+    carry_over: o.carry_over === undefined ? month.carry_over : r2(o.carry_over),
+  };
+}
 
 export function byDateThenCreated(a: Movement, b: Movement): number {
   return a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at);

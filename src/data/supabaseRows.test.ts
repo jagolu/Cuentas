@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { MonthPlan } from '../domain';
 import {
   num,
+  openMonthArgs,
   toBudget,
   toCategory,
   toMonth,
@@ -21,6 +23,40 @@ describe('num', () => {
     expect(num(null)).toBe(0);
     expect(num(undefined)).toBe(0);
     expect(num('abc')).toBe(0);
+  });
+});
+
+describe('openMonthArgs (parámetros de la RPC open_month)', () => {
+  const plan: MonthPlan = {
+    month: { ym: 202612, base_income: 2393, savings: 500, carry_over: 16.89, closed: false },
+    budgets: [{ category_id: 'gato', original: 104.24, prevision: 110 }],
+    movements: [
+      {
+        category_id: 'gato',
+        date: '2026-12-01',
+        amount: 36,
+        concept: 'Hucha pienso (1/2)',
+        status: 'previsto',
+        recurring_id: 'r10',
+      },
+    ],
+  };
+
+  it('envía el mes sin `closed`, y presupuestos y movimientos tal cual', () => {
+    expect(openMonthArgs(plan)).toEqual({
+      p_month: { ym: 202612, base_income: 2393, savings: 500, carry_over: 16.89 },
+      p_budgets: plan.budgets,
+      p_movements: plan.movements,
+    });
+  });
+
+  it('aplica las correcciones de la vista previa, redondeadas', () => {
+    expect(openMonthArgs(plan, { savings: 300, carry_over: 134.384 }).p_month).toEqual({
+      ym: 202612,
+      base_income: 2393,
+      savings: 300,
+      carry_over: 134.38,
+    });
   });
 });
 

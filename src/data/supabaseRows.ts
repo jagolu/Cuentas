@@ -6,13 +6,26 @@ import type {
   Group,
   Month,
   MonthBudget,
+  MonthPlan,
   Movement,
   MovementStatus,
   Recurring,
   Settings,
 } from '../domain';
+import { applyOverrides } from './derive';
+import type { MonthOverrides } from './Repo';
 
 export type Row = Record<string, unknown>;
+
+/** Parámetros de la RPC `open_month` (migración 0002) a partir del plan del mes. */
+export function openMonthArgs(plan: MonthPlan, overrides: MonthOverrides = {}) {
+  const { ym, base_income, savings, carry_over } = applyOverrides(plan.month, overrides);
+  return {
+    p_month: { ym, base_income, savings, carry_over },
+    p_budgets: plan.budgets,
+    p_movements: plan.movements,
+  };
+}
 
 /** numeric de Postgres (string o number) → number redondeado. Lo que no es número cuenta como 0. */
 export function num(value: unknown): number {

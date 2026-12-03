@@ -19,7 +19,13 @@ import type {
   Recurring,
   Settings,
 } from '../domain';
-import { buildHistory, buildMonthData, byDateThenCreated, previousMonth } from './derive';
+import {
+  applyOverrides,
+  buildHistory,
+  buildMonthData,
+  byDateThenCreated,
+  previousMonth,
+} from './derive';
 import type {
   BackupJson,
   CategoryInput,
@@ -235,7 +241,7 @@ export class MemoryRepo implements Repo {
       throw new Error(`${ymLabel(ym)} ya está abierto.`);
     }
     const { plan } = await this.previewNewMonth(ym);
-    const month: Month = { ...plan.month, ...roundOverrides(overrides), id: this.newId() };
+    const month: Month = { ...applyOverrides(plan.month, overrides), id: this.newId() };
     // Todo se prepara antes de tocar el estado, así que la operación es atómica.
     const budgets = plan.budgets.map((b) => ({ ...b, month_id: month.id }));
     const movements = plan.movements.map((m) => ({
@@ -435,12 +441,4 @@ function upsert<T extends { id: string }>(rows: T[], row: T): void {
   const i = rows.findIndex((r) => r.id === row.id);
   if (i >= 0) rows[i] = row;
   else rows.push(row);
-}
-
-function roundOverrides(o: MonthOverrides): MonthOverrides {
-  const out: MonthOverrides = {};
-  if (o.base_income !== undefined) out.base_income = r2(o.base_income);
-  if (o.savings !== undefined) out.savings = r2(o.savings);
-  if (o.carry_over !== undefined) out.carry_over = r2(o.carry_over);
-  return out;
 }
