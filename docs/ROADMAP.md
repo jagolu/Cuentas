@@ -22,7 +22,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 
 ## Fase 3 · Login y primera vez
 - [x] Pantalla de login + sesión persistente + cerrar sesión.
-- [ ] Pantalla "primera vez" con "Cargar mi configuración del Excel".
+- [x] Pantalla "primera vez" con "Cargar mi configuración del Excel".
 
 ## Fase 4 · Pantalla Mes (lo más importante)
 - [ ] Navegación entre meses y "Abrir mes" con vista previa.

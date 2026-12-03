@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--port", "5174", "--strictPort", "--bypass-lock"],
       "port": 5174
+    },
+    {
+      "name": "demo-5175",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set VITE_SUPABASE_URL=demo&& npm run dev -- --port 5175 --strictPort --bypass-lock"],
+      "port": 5175
     }
   ]
 }
