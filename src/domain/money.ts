@@ -24,6 +24,9 @@ export const eur = (n: number): string => `${amountText(n)} €`;
 /** Como `eur`, con "+" delante de los positivos: "+134,38 €". */
 export const eurSigned = (n: number): string => `${Number(n) > 0 ? '+' : ''}${eur(n)}`;
 
+/** Porcentaje con 2 decimales: "20,89 %". */
+export const pctText = (n: number): string => `${amountText(n)} %`;
+
 /** Importe sin "€" para rellenar un campo editable: "134,38". `parseAmount` lo vuelve a leer. */
 export const amountText = (n: number): string => fmt.format(Number(n) || 0);
 

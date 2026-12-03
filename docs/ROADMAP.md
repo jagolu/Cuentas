@@ -26,7 +26,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 
 ## Fase 4 · Pantalla Mes (lo más importante)
 - [x] Navegación entre meses y "Abrir mes" con vista previa.
-- [ ] Tarjeta resumen (Real/Esperado/%, colores, cuenta principal, pendientes).
+- [x] Tarjeta resumen (Real/Esperado/%, colores, cuenta principal, pendientes).
 - [ ] Lista de categorías con barra, remaining, EXTRA, chip de bolsa y detalle desplegable.
 - [ ] Editar `prevision` y `original` de una categoría en el mes.
 - [ ] Formulario de movimiento (crear, editar, borrar, Gasto/Ingreso, previsto/cobrado, autocompletar concepto).

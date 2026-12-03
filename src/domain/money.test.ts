@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { amountText, eur, eurSigned, parseAmount, r2, sumBy } from './money';
+import { amountText, eur, eurSigned, parseAmount, pctText, r2, sumBy } from './money';
 
 describe('r2', () => {
   it('redondea a 2 decimales evitando errores de coma flotante', () => {
@@ -50,6 +50,13 @@ describe('eurSigned', () => {
     expect(eurSigned(134.38)).toBe('+134,38 €');
     expect(eurSigned(-3.11)).toBe('-3,11 €');
     expect(eurSigned(0)).toBe('0,00 €');
+  });
+});
+
+describe('pctText', () => {
+  it('porcentaje con 2 decimales y coma (caso A: 20,89 %)', () => {
+    expect(pctText(20.89)).toBe('20,89 %');
+    expect(pctText(59.7)).toBe('59,70 %');
   });
 });
 

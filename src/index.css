@@ -199,6 +199,121 @@ h1 {
   color: var(--extra);
 }
 
+.tone--ok {
+  color: var(--cobrado);
+}
+
+.tone--bad {
+  color: var(--extra);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Tarjeta resumen ---------- */
+.summary__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.summary__label {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.summary__resto {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__sub {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.summary__warn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  color: var(--color-demo-text);
+  background: var(--color-demo-bg);
+  border: 1px solid var(--color-demo-border);
+  border-radius: 8px;
+}
+
+.summary__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__table th,
+.summary__table td {
+  padding: 6px 0 6px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.summary__table thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.summary__table th[scope='row'] {
+  padding-left: 0;
+  text-align: left;
+  font-weight: 600;
+}
+
+.summary__table td {
+  font-weight: 600;
+}
+
+.summary__table td:nth-child(3),
+.summary__table td:nth-child(4) {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.summary__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.summary__foot div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.summary__foot dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__previsto {
+  color: #b45309;
+}
+
 /* ---------- Pantalla Mes ---------- */
 .month-nav {
   display: flex;

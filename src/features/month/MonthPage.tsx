@@ -4,6 +4,7 @@ import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
 import { parseYm, ymAdd, ymFromDate, ymLabel } from '../../domain';
 import { MonthPreviewCard } from './MonthPreviewCard';
+import { OpenMonthView } from './OpenMonthView';
 
 /** Pantalla Mes (`/mes/:ym`): cabecera con navegación y el mes abierto o su vista previa. */
 export function MonthPage() {
@@ -79,10 +80,10 @@ function MonthBody({ ym }: { ym: number }) {
       return <MonthPreviewCard ym={ym} onOpened={(month) => setState({ kind: 'open', month })} />;
     case 'open':
       return (
-        <p className="placeholder">
-          {ymLabel(state.month.ym)} está abierto. El resumen y las categorías llegan en las
-          siguientes tareas de la fase 4.
-        </p>
+        <OpenMonthView
+          month={state.month}
+          onMonthChange={(month) => setState({ kind: 'open', month })}
+        />
       );
   }
 }

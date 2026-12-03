@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react';
+import type { MonthData } from '../../data/Repo';
+import { useRepo } from '../../data/RepoContext';
+import type { Month } from '../../domain';
+import { SummaryCard } from './SummaryCard';
+
+interface Props {
+  month: Month;
+  /** El mes ha cambiado en el repositorio (p. ej. al actualizar el arrastre). */
+  onMonthChange(month: Month): void;
+}
+
+interface Loaded {
+  data: MonthData;
+  savingsDefault: number;
+  /** Resto actual del mes anterior; null si no hay mes anterior. */
+  previousResto: number | null;
+}
+
+/** Mes abierto: por ahora, la tarjeta resumen. */
+export function OpenMonthView({ month, onMonthChange }: Props) {
+  const repo = useRepo();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([repo.monthData(month), repo.getSettings(), repo.previewNewMonth(month.ym)])
+      .then(([data, settings, preview]) => {
+        if (cancelled) return;
+        setLoaded({
+          data,
+          savingsDefault: settings.savings_default,
+          // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
+          previousResto: preview.prev ? preview.plan.month.carry_over : null,
+        });
+        setError(false);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repo, month]);
+
+  async function updateCarry(carry_over: number) {
+    setBusy(true);
+    try {
+      await repo.saveMonth(month.id, { carry_over });
+      onMonthChange({ ...month, carry_over });
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="card">
+        <p className="form-error" role="alert">
+          No se pudieron cargar los datos del mes. Comprueba la conexión.
+        </p>
+      </div>
+    );
+  }
+  if (!loaded) {
+    return (
+      <p className="placeholder" role="status">
+        Cargando…
+      </p>
+    );
+  }
+  return (
+    <SummaryCard
+      summary={loaded.data.summary}
+      carryOver={month.carry_over}
+      savingsDefault={loaded.savingsDefault}
+      previousResto={loaded.previousResto}
+      onUpdateCarry={updateCarry}
+      busy={busy || month.closed}
+    />
+  );
+}
