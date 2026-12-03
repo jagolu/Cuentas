@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
-import type { Month } from '../../domain';
+import type { Month, Movement } from '../../domain';
 import { CategoryList } from './CategoryList';
+import { MovementForm } from './MovementForm';
 import { SummaryCard } from './SummaryCard';
 
 interface Props {
@@ -17,21 +18,33 @@ interface Loaded {
   checkpointId: string | null;
   /** Resto actual del mes anterior; null si no hay mes anterior. */
   previousResto: number | null;
+  /** Conceptos usados antes, para autocompletar. */
+  concepts: string[];
 }
 
-/** Mes abierto: tarjeta resumen y lista de categorías. */
+/** Formulario abierto: nuevo (con categoría opcional) o edición de un movimiento. */
+type FormState = { movement?: Movement; categoryId?: string } | null;
+
+/** Mes abierto: tarjeta resumen, lista de categorías y formulario de movimiento. */
 export function OpenMonthView({ month, onMonthChange }: Props) {
   const repo = useRepo();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [form, setForm] = useState<FormState>(null);
   /** Se incrementa para recargar los datos tras un cambio (p. ej. un presupuesto). */
   const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([repo.monthData(month), repo.getSettings(), repo.previewNewMonth(month.ym)])
-      .then(([data, settings, preview]) => {
+    Promise.all([
+      repo.monthData(month),
+      repo.getSettings(),
+      repo.previewNewMonth(month.ym),
+      repo.listConcepts(),
+    ])
+      .then(([data, settings, preview, concepts]) => {
         if (cancelled) return;
         setLoaded({
           data,
@@ -39,6 +52,7 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
           checkpointId: settings.bank_checkpoint_id,
           // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
           previousResto: preview.prev ? preview.plan.month.carry_over : null,
+          concepts,
         });
         setError(false);
       })
@@ -93,8 +107,37 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
         checkpointId={loaded.checkpointId}
         monthId={month.id}
         readOnly={month.closed}
-        onChanged={() => setVersion((v) => v + 1)}
+        onChanged={reload}
+        onAdd={(categoryId) => setForm({ categoryId })}
+        onEditMovement={(movement) => setForm({ movement })}
       />
+
+      {!month.closed && (
+        <button
+          className="fab"
+          type="button"
+          aria-label="Añadir movimiento"
+          onClick={() => setForm({})}
+        >
+          +
+        </button>
+      )}
+
+      {form && (
+        <MovementForm
+          month={month}
+          categories={loaded.data.categories}
+          movement={form.movement}
+          presetCategoryId={form.categoryId}
+          concepts={loaded.concepts}
+          checkpointId={loaded.checkpointId}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            reload();
+          }}
+        />
+      )}
     </>
   );
 }

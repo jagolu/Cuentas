@@ -457,13 +457,190 @@ h1 {
   grid-template-columns: 12px 1fr auto auto;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-height: var(--touch-min);
   padding: 6px 0;
+  font: inherit;
   font-size: 0.9375rem;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
   border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
 }
 
-.mov:last-child {
+.mov-list li:last-child .mov {
   border-bottom: 0;
+}
+
+.mov:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.cat__add {
+  align-self: flex-start;
+}
+
+/* ---------- Botón flotante "+" ---------- */
+.fab {
+  position: fixed;
+  right: var(--space);
+  bottom: calc(var(--tab-bar-height) + var(--space) + env(safe-area-inset-bottom));
+  width: 56px;
+  height: 56px;
+  font-size: 2rem;
+  line-height: 1;
+  color: #fff;
+  background: var(--color-primary);
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+}
+
+.fab:focus-visible {
+  outline: 3px solid var(--previsto);
+  outline-offset: 2px;
+}
+
+/* ---------- Modal ---------- */
+.modal {
+  width: min(100% - 16px, 480px);
+  max-height: calc(100dvh - 16px);
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: 16px;
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.modal__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space);
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.modal__close {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--color-muted);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* ---------- Formulario de movimiento ---------- */
+.mov-form,
+.mov-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mov-form__fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mov-form__amount {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.mov-form__actions,
+.mov-form__extra,
+.mov-form__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mov-form__actions .button--primary {
+  flex: 1;
+}
+
+.mov-form__extra {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.mov-form__confirm {
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.mov-form__flag {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.button--danger {
+  color: #fff;
+  background: var(--extra);
+  border-color: var(--extra);
+}
+
+.button--danger-outline {
+  color: var(--extra);
+  border-color: var(--extra);
+}
+
+/* ---------- Control segmentado ---------- */
+.segmented {
+  display: inline-flex;
+  margin: 0;
+  padding: 2px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.segmented__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--touch-min) - 4px);
+  padding: 0 14px;
+  font-weight: 600;
+  color: var(--color-muted);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.segmented__option.is-on {
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.segmented__option:has(input:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
 }
 
 .mov__dot {

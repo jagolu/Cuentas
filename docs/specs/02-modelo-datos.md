@@ -39,6 +39,7 @@ interface Repo {
   // movimientos y banco
   saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
+  listConcepts(): Promise<string[]>;           // autocompletar: sin repetidos, el más reciente primero
   // histórico y copia
   history(): Promise<{ month; summary }[]>;   // carga en bloque, no N+1
   exportAll(): Promise<BackupJson>;

@@ -316,6 +316,27 @@ describe('marcador del banco', () => {
   });
 });
 
+describe('conceptos para autocompletar', () => {
+  it('sin repetidos, el más reciente primero, de todos los meses', async () => {
+    const { repo, catId } = await seeded();
+    expect(await repo.listConcepts()).toEqual([]);
+    const dic = await repo.openMonth(202612);
+    const ene = await repo.openMonth(202701);
+    await repo.saveMovement(movement(dic.id, catId('Comida'), 60, { concept: 'Mercadona' }));
+    await repo.saveMovement(
+      movement(ene.id, catId('Cafés'), 2, { concept: 'mercadona ', date: '2027-01-02' }),
+    );
+
+    const concepts = await repo.listConcepts();
+    expect(concepts[0]).toBe('mercadona');
+    expect(concepts.filter((c) => c.toLowerCase() === 'mercadona')).toHaveLength(1);
+    expect(concepts).toContain('Netflix');
+    expect(concepts).toContain('Hucha pienso (1/2)');
+    expect(concepts).toContain('Hucha pienso (2/2)');
+    expect(new Set(concepts).size).toBe(concepts.length);
+  });
+});
+
 describe('borrar categorías y recurrentes', () => {
   it('no deja borrar una categoría con movimientos; sin movimientos borra sus recurrentes', async () => {
     const { repo, catId } = await seeded();

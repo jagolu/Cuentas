@@ -12,6 +12,9 @@ interface Props {
   readOnly: boolean;
   /** Algo del mes ha cambiado: hay que recargar. */
   onChanged(): void;
+  /** "+ Añadir aquí": nuevo movimiento con esta categoría. */
+  onAdd(categoryId: string): void;
+  onEditMovement(m: Movement): void;
 }
 
 /** Fila de categoría: nombre, chip de bolsa, total, barra y texto; al tocarla se despliega. */
@@ -22,6 +25,8 @@ export function CategoryRowView({
   monthId,
   readOnly,
   onChanged,
+  onAdd,
+  onEditMovement,
 }: Props) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
@@ -86,27 +91,34 @@ export function CategoryRowView({
           ) : (
             <ul className="mov-list">
               {movements.map((m) => (
-                <li key={m.id} className="mov">
-                  <span
-                    className={`mov__dot mov__dot--${m.status}`}
-                    aria-label={m.status === 'previsto' ? 'Previsto' : 'Cobrado'}
-                    role="img"
-                  />
-                  <span className="mov__concept">
-                    {m.id === checkpointId && (
-                      <span role="img" aria-label="Último revisado en el banco">
-                        🚩{' '}
-                      </span>
-                    )}
-                    {m.concept}
-                  </span>
-                  <span className="mov__date">{dayMonth(m.date)}</span>
-                  <span className={`mov__amount${m.amount < 0 ? ' mov__amount--in' : ''}`}>
-                    {movementAmountText(m.amount)}
-                  </span>
+                <li key={m.id}>
+                  <button className="mov" type="button" onClick={() => onEditMovement(m)}>
+                    <span
+                      className={`mov__dot mov__dot--${m.status}`}
+                      aria-label={m.status === 'previsto' ? 'Previsto' : 'Cobrado'}
+                      role="img"
+                    />
+                    <span className="mov__concept">
+                      {m.id === checkpointId && (
+                        <span role="img" aria-label="Último revisado en el banco">
+                          🚩{' '}
+                        </span>
+                      )}
+                      {m.concept}
+                    </span>
+                    <span className="mov__date">{dayMonth(m.date)}</span>
+                    <span className={`mov__amount${m.amount < 0 ? ' mov__amount--in' : ''}`}>
+                      {movementAmountText(m.amount)}
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
+          )}
+          {!readOnly && (
+            <button className="button cat__add" type="button" onClick={() => onAdd(row.id)}>
+              + Añadir aquí
+            </button>
           )}
         </div>
       )}

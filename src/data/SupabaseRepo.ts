@@ -8,6 +8,7 @@ import {
   SEED_SETTINGS,
   planNewMonth,
   r2,
+  uniqueConcepts,
   ymLabel,
 } from '../domain';
 import type { BudgetValues, Month, Movement, Settings } from '../domain';
@@ -346,6 +347,21 @@ export class SupabaseRepo implements Repo {
 
   async setCheckpoint(id: string | null): Promise<void> {
     await this.saveSettings({ bank_checkpoint_id: id });
+  }
+
+  async listConcepts(): Promise<string[]> {
+    // Los 1.000 movimientos más recientes bastan para sugerir; se deduplica en el cliente.
+    const rows = list(
+      await this.client
+        .from('movements')
+        .select('concept, created_at')
+        .order('created_at', { ascending: false })
+        .limit(1000)
+        .returns<Row[]>(),
+    );
+    return uniqueConcepts(
+      rows.map((r) => ({ concept: String(r.concept ?? ''), created_at: String(r.created_at) })),
+    );
   }
 
   // ---------- histórico y copia ----------

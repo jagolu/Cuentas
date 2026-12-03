@@ -103,6 +103,8 @@ export interface Repo {
   /** Previstos de todos los meses, por mes y fecha. */
   listPending(): Promise<Movement[]>;
   setCheckpoint(id: string | null): Promise<void>;
+  /** Conceptos usados en cualquier mes, sin repetidos y el más reciente primero (autocompletar). */
+  listConcepts(): Promise<string[]>;
 
   // histórico y copia
   /** Del más reciente al más antiguo, en una sola carga. */

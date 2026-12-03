@@ -8,6 +8,7 @@ import {
   bySortThenName,
   planNewMonth,
   r2,
+  uniqueConcepts,
   ymLabel,
 } from '../domain';
 import type {
@@ -338,6 +339,10 @@ export class MemoryRepo implements Repo {
 
   async setCheckpoint(id: string | null): Promise<void> {
     await this.saveSettings({ bank_checkpoint_id: id });
+  }
+
+  async listConcepts(): Promise<string[]> {
+    return uniqueConcepts(this.state.movements);
   }
 
   // ---------- histórico y copia ----------

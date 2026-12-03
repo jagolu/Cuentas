@@ -9,6 +9,8 @@ interface Props {
   monthId: string;
   readOnly: boolean;
   onChanged(): void;
+  onAdd(categoryId: string): void;
+  onEditMovement(m: Movement): void;
 }
 
 const SECTIONS: { grp: Group; title: string }[] = [
@@ -17,7 +19,15 @@ const SECTIONS: { grp: Group; title: string }[] = [
 ];
 
 /** Secciones Fijos y Opcionales con una fila por categoría (spec 03). */
-export function CategoryList({ data, checkpointId, monthId, readOnly, onChanged }: Props) {
+export function CategoryList({
+  data,
+  checkpointId,
+  monthId,
+  readOnly,
+  onChanged,
+  onAdd,
+  onEditMovement,
+}: Props) {
   const byCategory = new Map<string, Movement[]>();
   for (const m of data.movements) {
     const list = byCategory.get(m.category_id);
@@ -45,6 +55,8 @@ export function CategoryList({ data, checkpointId, monthId, readOnly, onChanged 
                   monthId={monthId}
                   readOnly={readOnly}
                   onChanged={onChanged}
+                  onAdd={onAdd}
+                  onEditMovement={onEditMovement}
                 />
               ))}
             </ul>

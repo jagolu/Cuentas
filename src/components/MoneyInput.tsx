@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { Ref } from 'react';
 
 interface Props {
   label: string;
@@ -10,6 +11,8 @@ interface Props {
   error?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  autoFocus?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
 /** Campo de importe con teclado decimal. */
@@ -21,6 +24,8 @@ export function MoneyInput({
   error,
   disabled = false,
   readOnly = false,
+  autoFocus = false,
+  inputRef,
 }: Props) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -41,6 +46,8 @@ export function MoneyInput({
         aria-describedby={error ? errorId : undefined}
         disabled={disabled}
         readOnly={readOnly}
+        autoFocus={autoFocus}
+        ref={inputRef}
       />
       {error && (
         <span className="form-error" id={errorId}>
