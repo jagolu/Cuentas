@@ -8,7 +8,23 @@ import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 
 // Service worker de la PWA (en `npm run dev` no hace nada).
-registerSW({ immediate: true });
+// Con `autoUpdate`, cuando hay versión nueva la página se recarga sola. Pero el
+// navegador solo la busca al navegar, y la PWA del móvil puede pasar días abierta
+// en segundo plano: por eso se comprueba al volver a primer plano y cada hora.
+const UPDATE_INTERVAL_MS = 60 * 60 * 1000;
+registerSW({
+  immediate: true,
+  onRegisteredSW(_swUrl, registration) {
+    if (!registration) return;
+    const checkForUpdate = () => {
+      if (navigator.onLine) void registration.update().catch(() => {});
+    };
+    setInterval(checkForUpdate, UPDATE_INTERVAL_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForUpdate();
+    });
+  },
+});
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta el elemento #root');
