@@ -6,7 +6,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Crear el proyecto Vite + React + TypeScript (strict) en la raíz, sin borrar `docs/`, `supabase/` ni `.claude/`.
 - [x] Añadir Vitest, ESLint (+ typescript-eslint, react-hooks) y Prettier. Scripts `test`, `typecheck`, `lint`, `build`.
 - [x] Estructura de carpetas de `CLAUDE.md`. Página de inicio "Cuentas" con las 4 pestañas vacías (React Router).
-- [x] `vercel.json` con el rewrite de SPA (en la fase 6 se sustituyó por `wrangler.jsonc` de Cloudflare). `.env.example` ya existe.
+- [x] `vercel.json` con el rewrite de SPA (en la fase 6 se pasó a Cloudflare Pages, que no necesita configuración para la SPA). `.env.example` ya existe.
 
 ## Fase 1 · Dominio (sin UI)
 - [x] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
@@ -41,7 +41,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] PWA (`vite-plugin-pwa`): manifest, iconos y funcionamiento sin conexión de la interfaz.
 - [x] Modo oscuro, accesibilidad básica (labels, foco, contraste) y repaso en móvil (375 px).
 - [x] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
-- [ ] Desplegar siguiendo la spec 05 y probar en el móvil.
+- [x] Desplegar siguiendo la spec 05 y probar en el móvil.
 
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.

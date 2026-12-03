@@ -16,19 +16,20 @@ npm install
 npm run dev
 ```
 
-## Cloudflare Workers (hosting)
-La app se sirve como **Worker con assets estáticos** (sin código de servidor). La configuración está en `wrangler.jsonc`: publica `dist/` y, con `not_found_handling: "single-page-application"`, cualquier ruta de la SPA (`/mes/202612` al recargar) devuelve `index.html`.
+## Cloudflare Pages (hosting)
+Desplegada en **https://cuentas-4j9.pages.dev**. No hace falta ningún fichero de configuración: si `dist/` no tiene `404.html`, Pages sirve `index.html` en cualquier ruta, así que las rutas de la SPA (`/mes/202612` al recargar) funcionan solas.
 
 1. Sube el repo a GitHub (puede ser privado).
-2. https://dash.cloudflare.com → **Workers & Pages → Create → Import a repository** → conecta GitHub y elige el repo.
-3. Configuración del build:
+2. https://dash.cloudflare.com → **Workers & Pages → Create → Pages → Connect to Git** → elige el repo.
+3. Build settings:
+   - **Framework preset:** None (o React (Vite)).
    - **Build command:** `npm run build`
-   - **Deploy command:** `npx wrangler deploy` (el valor por defecto)
-   - **Build variables** (Settings → Build → Variables and secrets): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Tienen que ser variables **de build**, porque Vite las incrusta al compilar; no basta con ponerlas como variables del Worker en tiempo de ejecución.
-4. **Deploy.** La URL será `https://cuentas.<tu-subdominio>.workers.dev`. Cada `git push` a `main` vuelve a desplegar.
-5. En Supabase (Authentication → URL Configuration), pon esa URL como **Site URL**.
+   - **Build output directory:** `dist`
+   - **Environment variables:** `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Vite las incrusta al compilar; si faltan, la app arranca en modo demo.
+4. **Save and Deploy.** Cada `git push` a `main` vuelve a desplegar.
+5. En Supabase (Authentication → URL Configuration), pon la URL de Pages como **Site URL**.
 
-> El plan gratuito de Workers incluye 100.000 peticiones al día, y servir assets estáticos no cuenta contra ese límite.
+> Si al entrar sale "No se pudieron cargar tus datos" y la consola muestra `42501 permission denied`, falta la migración `0003_grant_authenticated.sql` (los proyectos nuevos de Supabase no dan permisos de tabla por defecto).
 
 ## Instalar en el móvil
 Abre la URL en el navegador del móvil → "Añadir a pantalla de inicio".
