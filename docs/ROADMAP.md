@@ -1,0 +1,50 @@
+# Roadmap
+
+Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranca, commit, y marca las casillas. Usa `/siguiente-tarea` en Claude Code.
+
+## Fase 0 · Proyecto base
+- [ ] Crear el proyecto Vite + React + TypeScript (strict) en la raíz, sin borrar `docs/`, `supabase/` ni `.claude/`.
+- [ ] Añadir Vitest, ESLint (+ typescript-eslint, react-hooks) y Prettier. Scripts `test`, `typecheck`, `lint`, `build`.
+- [ ] Estructura de carpetas de `CLAUDE.md`. Página de inicio "Cuentas" con las 4 pestañas vacías (React Router).
+- [ ] `vercel.json` con el rewrite de SPA. `.env.example` ya existe.
+
+## Fase 1 · Dominio (sin UI)
+- [ ] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
+- [ ] Portar `docs/reference/seed.js` a `src/domain/seed.ts`.
+- [ ] Portar **todos** los tests de `docs/reference/logic.test.mjs` a Vitest. Deben pasar los casos A–E de la spec 06.
+
+## Fase 2 · Datos
+- [ ] Interfaz `Repo` (spec 02) + `MemoryRepo` (en memoria; con persistencia opcional en localStorage para el "modo demo").
+- [ ] Tests de `MemoryRepo`: sembrar, abrir mes (arrastre del anterior), editar presupuesto, borrar mes en cascada, marcador del banco a null al borrar.
+- [ ] `SupabaseRepo` con `@supabase/supabase-js`. Normalizar `numeric` → `number`.
+- [ ] Migración `0002_open_month_rpc.sql`: función `open_month` atómica (o justificar la alternativa).
+- [ ] Selección automática: si hay variables `VITE_SUPABASE_*` → Supabase; si no → modo demo, con un aviso visible.
+
+## Fase 3 · Login y primera vez
+- [ ] Pantalla de login + sesión persistente + cerrar sesión.
+- [ ] Pantalla "primera vez" con "Cargar mi configuración del Excel".
+
+## Fase 4 · Pantalla Mes (lo más importante)
+- [ ] Navegación entre meses y "Abrir mes" con vista previa.
+- [ ] Tarjeta resumen (Real/Esperado/%, colores, cuenta principal, pendientes).
+- [ ] Lista de categorías con barra, remaining, EXTRA, chip de bolsa y detalle desplegable.
+- [ ] Editar `prevision` y `original` de una categoría en el mes.
+- [ ] Formulario de movimiento (crear, editar, borrar, Gasto/Ingreso, previsto/cobrado, autocompletar concepto).
+- [ ] Ajustes del mes: base, ahorro, arrastre, recalcular arrastre, cerrar y borrar.
+
+## Fase 5 · Banco, Ajustes e Histórico
+- [ ] Pantalla Banco (spec 04): marcador, previstos pendientes con "Cobrado", apuntados después.
+- [ ] Ajustes: general, categorías (CRUD, desactivar), recurrentes (CRUD, huchas), copia de seguridad en JSON.
+- [ ] Histórico: lista de meses con resumen (carga en bloque).
+
+## Fase 6 · Pulido y despliegue
+- [ ] PWA (`vite-plugin-pwa`): manifest, iconos y funcionamiento sin conexión de la interfaz.
+- [ ] Modo oscuro, accesibilidad básica (labels, foco, contraste) y repaso en móvil (375 px).
+- [ ] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
+- [ ] Desplegar siguiendo la spec 05 y probar en el móvil.
+
+## Fase opcional (ideas)
+- [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
+- [ ] Gráficos en Histórico (resto por mes, gasto por categoría).
+- [ ] Cron semanal (GitHub Actions) que haga ping a Supabase para evitar la pausa y guarde una copia JSON.
+- [ ] Saldo acumulado de las huchas (aportaciones − retiradas).

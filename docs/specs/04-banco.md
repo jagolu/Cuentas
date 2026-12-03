@@ -1,0 +1,34 @@
+# 04 · Cuadrar con el banco
+
+## Cómo lo hacía en el Excel
+- **Amarillo:** primer gasto apuntado del mes.
+- **Morado:** último gasto apuntado. Marca hasta dónde he revisado el extracto, para continuar desde ahí la próxima vez.
+- **Magenta:** gastos que estaban en naranja (previstos) y que el banco cobró después del morado.
+
+## Cómo funciona en la app
+1. **Marcador:** `settings.bank_checkpoint_id` apunta al último movimiento revisado. Hay uno solo, global (no uno por mes). Se pone desde el formulario de un movimiento ("Marcar como último revisado") o desde la pantalla Banco.
+2. **Previstos pendientes:** todos los movimientos `previsto` de **todos** los meses abiertos, agrupados por mes. Cada uno tiene un botón **"Cobrado"**, que abre un mini formulario con el importe real (por defecto, el previsto) y la fecha, y lo pasa a `cobrado`.
+3. **Apuntados desde la última revisión:** los movimientos `cobrado` con `created_at` posterior al del marcador. Sirve para comprobar qué se metió después.
+
+## Pantalla `/banco`
+```
+┌ Último revisado en el banco ───────────────┐
+│ 🚩 03/12  amazon ana 2         49,99 €     │
+│ diciembre 2026 · Inútiles                  │
+│ [Cambiar marcador]                         │
+└────────────────────────────────────────────┘
+Previstos sin cobrar (5) · 535,44 €
+  diciembre 2026
+   ● Lisboa                150,00 €  [Cobrado]
+   ● Electricista          300,00 €  [Cobrado]
+   …
+Apuntados después del marcador (3)
+   …
+```
+"Cambiar marcador" muestra los últimos 30 movimientos cobrados para elegir uno.
+
+## Flujo habitual
+Abro la app del banco → busco el movimiento 🚩 → apunto en la app los cargos posteriores → los previstos que aparezcan en el extracto los paso a "Cobrado" → marco el último cargo como nuevo 🚩.
+
+## Futuro (fase opcional)
+Importar el extracto de CaixaBank (CSV o Excel), proponer emparejamientos con los previstos por importe y fecha (±5 días) y crear el resto como movimientos sin categoría para clasificarlos.

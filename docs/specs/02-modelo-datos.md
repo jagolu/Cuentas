@@ -1,0 +1,47 @@
+# 02 · Modelo de datos
+
+SQL completo: `supabase/migrations/0001_init.sql`. Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`).
+
+| Tabla | Clave | Campos principales | Notas |
+|---|---|---|---|
+| `settings` | `user_id` | `base_income`, `savings_default`, `bank_checkpoint_id` | Una fila por usuario. Se crea al primer acceso. |
+| `categories` | `id` | `name`, `grp` (`fijo`/`opcional`), `budget`, `pool`, `external`, `sort`, `active` | No se borra si tiene movimientos: se desactiva. |
+| `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `active`, `sort` | Los cambios solo afectan a los meses que se abran después. |
+| `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed` | |
+| `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
+| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`), `recurring_id`, `created_at` | Positivo = gasto. Negativo = ingreso. |
+
+## Reglas
+- Al borrar un mes se borran en cascada sus `month_budgets` y `movements`. Hay que pedir confirmación en la UI.
+- Al borrar un movimiento que era el marcador del banco, `settings.bank_checkpoint_id` pasa a `null` (FK `on delete set null`).
+- Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes.
+- Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
+
+## Interfaz del repositorio (`src/data/Repo.ts`)
+Implementación Supabase + implementación **en memoria** (para tests y "modo demo" sin configuración).
+
+```ts
+interface Repo {
+  // auth
+  currentUser(): Promise<User | null>; signIn(email, password): Promise<User>; signOut(): Promise<void>;
+  // settings
+  getSettings(): Promise<Settings>; saveSettings(patch): Promise<void>;
+  // configuración
+  listCategories(): Promise<Category[]>; saveCategory(c): Promise<string>; deleteCategory(id): Promise<void>;
+  listRecurring(): Promise<Recurring[]>; saveRecurring(r): Promise<string>; deleteRecurring(id): Promise<void>;
+  isEmpty(): Promise<boolean>; seedFromExcel(): Promise<void>;
+  // meses
+  listMonths(): Promise<Month[]>; getMonth(ym): Promise<Month | null>;
+  previewNewMonth(ym): Promise<{ prev: Month | null; plan: MonthPlan }>;
+  openMonth(ym, overrides?): Promise<Month>; saveMonth(id, patch): Promise<void>; deleteMonth(id): Promise<void>;
+  monthData(month): Promise<{ categories; budgets; movements; summary }>;
+  saveBudget(monthId, categoryId, patch): Promise<void>;
+  // movimientos y banco
+  saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
+  listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
+  // histórico y copia
+  history(): Promise<{ month; summary }[]>;   // carga en bloque, no N+1
+  exportAll(): Promise<BackupJson>;
+}
+```
+`openMonth` inserta mes, presupuestos y movimientos. En Supabase debe ser atómico: hazlo con una función RPC `open_month` en una migración, o deshaz los cambios si falla un paso.

@@ -1,0 +1,83 @@
+# 01 · Reglas de dominio (cálculos)
+
+> Implementación de referencia validada: `docs/reference/logic.js`. Tests: `docs/reference/logic.test.mjs`.
+> Esta spec explica el **porqué**; la referencia es el **cómo**. Si discrepan, manda la referencia (está probada contra el Excel real).
+
+## 1. Conceptos
+
+- **Mes** (`ym` = 202612): tiene `base_income` (lo que entra, 2.393 €), `savings` (ahorro objetivo del mes), `carry_over` (resto del mes anterior) y `closed`.
+- **Categoría:** grupo `fijo` u `opcional`, con `budget` (presupuesto mensual "libre"), `pool` opcional (bolsa compartida) y `external` (se paga desde otra cuenta, p. ej. Caja Rural).
+- **Recurrente:** un gasto que se repite cada mes (Netflix, Común…). Al abrir un mes se crea como movimiento **previsto**. Puede ser una **hucha o anualidad** con `installments` = N y `start_ym`: su concepto lleva el contador "(k/N)".
+- **Movimiento:** importe (positivo = gasto, negativo = ingreso o devolución), concepto, fecha, categoría y estado:
+  - `previsto`: todavía no se ha cobrado, pero **cuenta como gastado** (el naranja del Excel);
+  - `cobrado`: ya está en el banco (el verde).
+- **Presupuesto del mes por categoría** (`month_budgets`):
+  - `original`: lo esperado al abrir el mes = `max(category.budget, suma de sus recurrentes)`. Se usa para el "Expected" y para calcular el EXTRA.
+  - `prevision`: presupuesto libre ajustable durante el mes. Arranca igual que `category.budget`. Ejemplo: en noviembre puse Jueguitos a 0 porque ya no iba a gastar más.
+
+## 2. Cálculo por categoría
+
+```
+spent     = suma de importes de sus movimientos (previstos + cobrados)
+remaining = presupuesto aún no gastado (la línea "(PREV)" del Excel)
+total     = spent + remaining           ← lo que cuenta en el resumen
+extra     = cuánto me he pasado sobre `original`
+```
+
+### 2.1 Categorías sin bolsa
+- Si la categoría **tiene presupuesto** (`budget > 0` o `prevision > 0`): `remaining = max(0, prevision − spent)`.
+- Si **no tiene** (Común, Mensualidades, Ajustes…): `remaining = 0`. Su total es la suma de lo apuntado, **aunque sea negativo**.
+- `extra = max(0, spent − original)`.
+
+### 2.2 Bolsas compartidas (`pool`)
+Varias categorías comparten un presupuesto conjunto. En el Excel son las fórmulas `IFS` de B51/F51 (Jueguitos + Javi otros) y F70/J70 (Necesarios + Inútiles). Necesarios es *fijo* e Inútiles es *opcional*: una bolsa puede mezclar grupos.
+
+```
+P = Σ prevision, S = Σ spent (de los miembros)
+si S ≤ P:
+   exceso = Σ max(0, spent_i − prevision_i)        (lo que se pasan las que se pasan)
+   para cada miembro, en orden de `sort`:
+      si se pasa → remaining = 0, covered = spent − prevision
+      si no      → remaining = (prevision − spent) − lo que absorba del exceso (hasta agotar el exceso)
+si S > P: remaining = 0 en todos
+extra de la bolsa = max(0, S − Σ original), repartido entre los miembros que superan su original
+```
+Con 2 miembros coincide **exactamente** con las fórmulas IFS del Excel (test aleatorio de 5.000 casos en la referencia).
+
+## 3. Resumen del mes
+
+```
+expected.fijos      = Σ original (grupo fijo)
+expected.opcionales = Σ original (grupo opcional)
+expected.ahorro     = savings
+expected.resto      = base − expected.fijos − expected.opcionales − savings
+
+real.fijos          = Σ total (grupo fijo)
+real.opcionales     = Σ total (grupo opcional)
+real.ahorro         = savings
+real.resto          = base + carry_over − real.fijos − real.opcionales − savings
+
+pct.x               = real.x × 100 / base     (se muestra con 2 decimales)
+toMainAccount       = base − Σ total de categorías `external`   ("Caixa" = 2.393 − 858 = 1.535)
+pendingTotal        = Σ importes de movimientos previstos
+budgetLeft          = Σ remaining
+```
+**Colores del resumen:** fijos y opcionales en verde si real ≤ esperado y en rojo si no. Resto en verde si ≥ 0 y en rojo si < 0. Ahorro: verde si se cumple el objetivo. En el Excel este aviso estaba roto porque apuntaba a V14, una celda vacía.
+
+> En el Excel el arrastre se metía dentro de Fijos (casilla B70 en la columna Ajustes). En la app va aparte (`carry_over`), así que `real.fijos(app) = real.fijos(Excel) + carry_over`. El resto final es idéntico.
+
+## 4. Abrir un mes
+`planNewMonth({ ym, settings, categories, recurring, previousResto })`:
+1. `month`: `base_income` y `savings` salen de settings, y `carry_over = previousResto`. Este es el `real.resto` del mes existente más reciente anterior a `ym`, o 0 si no hay ninguno.
+2. `month_budgets`: uno por cada categoría activa, con `original = max(budget, Σ recurrentes)` y `prevision = budget`.
+3. `movements`: uno **previsto** por cada recurrente activo, con fecha del día 1 y concepto con contador si es hucha.
+
+El arrastre queda fijado al abrir el mes. Si después se cambia el mes anterior, la app avisa ("el mes anterior ahora termina en X") y ofrece recalcularlo.
+
+## 5. Contador de huchas o anualidades
+`k = ((meses entre start_ym y ym) mod N) + 1`. Es cíclico: después de 12/12 vuelve a 1/12. Funciona también para meses anteriores a `start_ym`.
+
+## 6. Formato e introducción de importes
+- Se muestra con `Intl.NumberFormat('es-ES')` y 2 decimales + " €".
+- Se aceptan `12,5`, `1.234,56`, `-8.01` y `20 €`. Un texto vacío no es un importe válido.
+- En el formulario hay un interruptor **Gasto/Ingreso**, porque el teclado decimal del iPhone no tiene signo menos. El signo se guarda en el importe.

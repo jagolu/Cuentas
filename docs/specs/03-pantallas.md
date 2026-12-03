@@ -1,0 +1,53 @@
+# 03 · Pantallas
+
+Navegación inferior fija con 4 pestañas: **Mes · Banco · Histórico · Ajustes**. Rutas: `/mes/:ym`, `/banco`, `/historico`, `/ajustes`, `/login`. La raíz redirige al mes actual.
+
+Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
+- `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
+
+## Login
+Email + contraseña y botón "Entrar". No hay registro: el usuario se crea en el panel de Supabase. Si falla: "Email o contraseña incorrectos".
+
+## Primera vez (no hay categorías)
+Pantalla de bienvenida con dos botones: **"Cargar mi configuración del Excel"** (usa `docs/reference/seed.js`) o "Empezar vacío".
+
+## Mes (`/mes/202612`)
+Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y un botón ⚙ con los ajustes del mes.
+
+**Si el mes no existe:** tarjeta "Este mes aún no está abierto" con una vista previa del arrastre del mes anterior, el número de recurrentes y el total esperado. Botón **"Abrir diciembre 2026"**.
+
+**Si existe:**
+1. **Tarjeta resumen**
+   - Arriba, en grande: **Resto** (verde o rojo). Debajo: "Base 2.393,00 € · Arrastre +134,38 €".
+   - Tabla Real / Esperado / % para Fijos, Opcionales y Ahorro, con colores según la spec 01 §3.
+   - Pie: "A tu cuenta principal: 1.535 €", "Previsto sin cobrar: X €" y "Presupuesto sin gastar aún: Y €".
+   - Si el arrastre no coincide con el resto actual del mes anterior: aviso con un botón "Actualizar arrastre".
+2. **Secciones Fijos y Opcionales**, con una fila por categoría:
+   - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
+   - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
+   - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
+   - Al tocar la fila se despliega: los campos presupuesto previsto (`prevision`) y original, la lista de movimientos y el botón "+ Añadir aquí".
+3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco.
+4. **Botón flotante "+"**: abre el formulario de movimiento.
+
+**Formulario de movimiento** (modal):
+- Importe (`inputmode="decimal"`, con foco automático) e interruptor Gasto/Ingreso.
+- Concepto, con autocompletado a partir de los conceptos usados antes.
+- Categoría (desplegable agrupado Fijos/Opcionales; recuerda la última usada).
+- Fecha: hoy si cae dentro del mes; si no, el día 1.
+- Estado: segmentado Cobrado (por defecto) / Previsto.
+- Al editar, además: Borrar (con confirmación), "Marcar como último revisado en el banco" y, si está previsto, "Ya se ha cobrado" (pasa a cobrado y permite corregir el importe).
+
+**Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación).
+
+## Banco (`/banco`)
+Ver spec 04.
+
+## Histórico (`/historico`)
+Lista de meses del más reciente al más antiguo, con: mes, resto (con color), fijos, opcionales, ahorro y % de cada uno. Al tocar uno se abre ese mes. Arriba, un gráfico simple del resto por mes (fase opcional).
+
+## Ajustes (`/ajustes`)
+- **General:** base y ahorro por defecto.
+- **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual, bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
+- **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
+- **Datos:** "Descargar copia de seguridad (JSON)" y "Cerrar sesión".
