@@ -1,17 +1,26 @@
 :root {
+  color-scheme: light dark;
   --color-bg: #f6f7f5;
   --color-surface: #ffffff;
   --color-text: #1d2421;
   --color-muted: #5f6b66;
   --color-border: #dde2df;
   --color-primary: #1f6f5c;
+  /* Texto sobre fondo --color-primary (botón principal, "+"). */
+  --color-on-primary: #ffffff;
+  --color-chip-bg: #e3f0ec;
+  --color-error: #b91c1c;
   --color-demo-bg: #fef3c7;
   --color-demo-border: #f59e0b;
   --color-demo-text: #78350f;
-  /* Paleta semántica (spec 03) */
+  /* Paleta semántica (spec 03): puntos, barras y bordes. */
   --previsto: #f59e0b;
   --cobrado: #16a34a;
   --extra: #dc2626;
+  /* Variantes para texto, con contraste AA (≥ 4,5:1) sobre --color-surface. */
+  --previsto-text: #b45309;
+  --cobrado-text: #15803d;
+  --extra-text: #c81e1e;
   --space: 16px;
   --tab-bar-height: 60px;
   --touch-min: 44px;
@@ -26,6 +35,34 @@
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-text-size-adjust: 100%;
+}
+
+/* Modo oscuro: sigue el ajuste del sistema (spec 03). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #111513;
+    --color-surface: #1a201d;
+    --color-text: #e6ebe8;
+    --color-muted: #9ca8a2;
+    --color-border: #2f3934;
+    --color-primary: #45b496;
+    --color-on-primary: #0a1f19;
+    --color-chip-bg: #1f3a32;
+    --color-error: #f87171;
+    --color-demo-bg: #3b2a0c;
+    --color-demo-border: #b7791f;
+    --color-demo-text: #fcd34d;
+    --cobrado: #22c55e;
+    --previsto-text: #fbbf24;
+    --cobrado-text: #4ade80;
+    --extra-text: #f87171;
+  }
+}
+
+/* Foco visible para todo lo que no tenga un estilo propio. */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 *,
@@ -126,7 +163,7 @@ h1 {
 }
 
 .button--primary {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
@@ -137,7 +174,7 @@ h1 {
 
 .form-error {
   margin: 0;
-  color: #b91c1c;
+  color: var(--color-error);
   font-size: 0.875rem;
 }
 
@@ -192,19 +229,19 @@ h1 {
 }
 
 .amount--pos {
-  color: var(--cobrado);
+  color: var(--cobrado-text);
 }
 
 .amount--neg {
-  color: var(--extra);
+  color: var(--extra-text);
 }
 
 .tone--ok {
-  color: var(--cobrado);
+  color: var(--cobrado-text);
 }
 
 .tone--bad {
-  color: var(--extra);
+  color: var(--extra-text);
 }
 
 .visually-hidden {
@@ -311,7 +348,7 @@ h1 {
 }
 
 .summary__previsto {
-  color: #b45309;
+  color: var(--previsto-text);
 }
 
 /* ---------- Lista de categorías ---------- */
@@ -381,7 +418,7 @@ h1 {
   font-size: 0.75rem;
   font-weight: 500;
   color: var(--color-primary);
-  background: #e3f0ec;
+  background: var(--color-chip-bg);
   border-radius: 999px;
 }
 
@@ -424,7 +461,7 @@ h1 {
 }
 
 .cat__extra {
-  color: var(--extra);
+  color: var(--extra-text);
 }
 
 .cat__detail {
@@ -492,7 +529,7 @@ h1 {
   height: 56px;
   font-size: 2rem;
   line-height: 1;
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
   border: 0;
   border-radius: 50%;
@@ -606,7 +643,7 @@ h1 {
 }
 
 .button--danger-outline {
-  color: var(--extra);
+  color: var(--extra-text);
   border-color: var(--extra);
 }
 
@@ -724,7 +761,7 @@ h1 {
 }
 
 .mov__amount--in {
-  color: var(--cobrado);
+  color: var(--cobrado-text);
 }
 
 /* ---------- Pantalla Mes ---------- */
