@@ -825,6 +825,88 @@ h1 {
   border-color: var(--extra);
 }
 
+/* ---------- Pantalla Banco ---------- */
+.bank-mov {
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min);
+  padding: 6px 0;
+  font-size: 0.9375rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bank-mov:has(> :nth-child(4)) {
+  grid-template-columns: 12px 1fr auto auto;
+}
+
+.mov-list li:last-child .bank-mov,
+.card > .bank-mov {
+  border-bottom: 0;
+}
+
+.bank-mov__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bank__change {
+  align-self: flex-start;
+}
+
+.bank__group {
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.bank__month {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+
+.bank__month .chip {
+  margin-left: 8px;
+  text-transform: none;
+}
+
+.bank__charge {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.bank-picker {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.bank-picker__option {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.bank-picker__option[aria-pressed='true'] {
+  background: var(--color-bg);
+}
+
+.bank-picker__option:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 /* ---------- Barra de pestañas inferior ---------- */
 .tab-bar {
   position: fixed;

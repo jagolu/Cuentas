@@ -1,0 +1,85 @@
+// Cuadrar con el banco (spec 04): previstos pendientes por mes y mini formulario "Cobrado".
+import { amountText, parseAmount, r2, sumBy } from './money';
+import { ymFromDate, ymLabel } from './month';
+import { defaultMovementDate, monthDateRange } from './movementForm';
+import type { Month, Movement } from './types';
+
+export interface PendingGroup {
+  month: Month;
+  /** En el orden recibido (por fecha y `created_at`). */
+  movements: Movement[];
+  total: number;
+}
+
+export interface PendingByMonth {
+  groups: PendingGroup[];
+  count: number;
+  total: number;
+}
+
+/**
+ * Agrupa los previstos por mes, conservando el orden de `listPending` (por mes y fecha).
+ * Los que apuntan a un mes que no está en `months` se descartan.
+ */
+export function groupPendingByMonth(
+  pending: readonly Movement[],
+  months: readonly Month[],
+): PendingByMonth {
+  const monthById = new Map(months.map((m) => [m.id, m]));
+  const groups: PendingGroup[] = [];
+  const byMonth = new Map<string, PendingGroup>();
+  for (const m of pending) {
+    const month = monthById.get(m.month_id);
+    if (!month) continue;
+    let group = byMonth.get(month.id);
+    if (!group) {
+      group = { month, movements: [], total: 0 };
+      byMonth.set(month.id, group);
+      groups.push(group);
+    }
+    group.movements.push(m);
+  }
+  for (const g of groups) g.total = sumBy(g.movements, (m) => m.amount);
+  return {
+    groups,
+    count: sumBy(groups, (g) => g.movements.length),
+    total: sumBy(groups, (g) => g.total),
+  };
+}
+
+/** Lo que hay en los campos del mini formulario "Cobrado" (texto tal cual). */
+export interface ChargeFormValues {
+  amount: string;
+  date: string;
+}
+
+export type ChargeFormResult =
+  | { ok: true; value: { amount: number; date: string } }
+  | { ok: false; errors: Partial<Record<keyof ChargeFormValues, string>> };
+
+/**
+ * Valores iniciales: el importe previsto (con su signo) y hoy si cae dentro del mes;
+ * si no, la fecha del previsto.
+ */
+export function chargeFormFor(m: Movement, ym: number, today: Date = new Date()): ChargeFormValues {
+  return {
+    amount: amountText(m.amount),
+    date: ymFromDate(today) === ym ? defaultMovementDate(ym, today) : m.date,
+  };
+}
+
+/** Valida el mini formulario. El importe lleva su signo (negativo = ingreso). */
+export function parseChargeForm(v: ChargeFormValues, ym: number): ChargeFormResult {
+  const errors: Partial<Record<keyof ChargeFormValues, string>> = {};
+  const n = parseAmount(v.amount);
+  if (!Number.isFinite(n)) errors.amount = 'Escribe un importe.';
+  else if (r2(n) === 0) errors.amount = 'El importe no puede ser 0.';
+
+  const { min, max } = monthDateRange(ym);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || v.date < min || v.date > max) {
+    errors.date = `La fecha debe ser de ${ymLabel(ym)}.`;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, value: { amount: r2(n), date: v.date } };
+}

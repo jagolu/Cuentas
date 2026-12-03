@@ -12,3 +12,4 @@ export * from './movementForm';
 export * from './monthSettings';
 export * from './seed';
 export * from './visibility';
+export * from './bank';

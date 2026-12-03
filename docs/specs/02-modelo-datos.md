@@ -38,7 +38,9 @@ interface Repo {
   saveBudget(monthId, categoryId, patch): Promise<void>;
   // movimientos y banco
   saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
+  getMovement(id): Promise<Movement | null>;
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
+  listCleared({ after?, limit? }?): Promise<Movement[]>; // cobrados, created_at más reciente primero (spec 04)
   listConcepts(): Promise<string[]>;           // autocompletar: sin repetidos, el más reciente primero
   // histórico y copia
   history(): Promise<{ month; summary }[]>;   // carga en bloque, no N+1

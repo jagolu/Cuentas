@@ -27,6 +27,9 @@ Apuntados después del marcador (3)
 ```
 "Cambiar marcador" muestra los últimos 30 movimientos cobrados para elegir uno.
 
+- Los previstos de un mes **cerrado** salen en la lista con la etiqueta "cerrado", pero sin botón "Cobrado". Para cobrarlos hay que reabrir el mes.
+- Si no hay marcador, "Apuntados después del marcador" no muestra nada: solo un aviso y el botón "Elegir marcador".
+
 ## Flujo habitual
 Abro la app del banco → busco el movimiento 🚩 → apunto en la app los cargos posteriores → los previstos que aparezcan en el extracto los paso a "Cobrado" → marco el último cargo como nuevo 🚩.
 

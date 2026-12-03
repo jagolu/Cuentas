@@ -17,6 +17,7 @@ import type {
   BackupJson,
   CategoryInput,
   HistoryEntry,
+  ListClearedOptions,
   MonthData,
   MonthOverrides,
   MonthPatch,
@@ -343,6 +344,26 @@ export class SupabaseRepo implements Repo {
         (a, b) =>
           (ymById.get(a.month_id) ?? 0) - (ymById.get(b.month_id) ?? 0) || byDateThenCreated(a, b),
       );
+  }
+
+  async getMovement(id: string): Promise<Movement | null> {
+    const row = check(
+      await this.client.from('movements').select('*').eq('id', id).maybeSingle<Row>(),
+    );
+    return row ? toMovement(row) : null;
+  }
+
+  async listCleared(opts: ListClearedOptions = {}): Promise<Movement[]> {
+    const { after, limit } = opts;
+    let query = this.client
+      .from('movements')
+      .select('*')
+      .eq('status', 'cobrado')
+      .order('created_at', { ascending: false });
+    if (after !== undefined) query = query.gt('created_at', after);
+    // Sin límite, PostgREST corta en 1000 filas: de sobra para lo apuntado tras el marcador.
+    query = query.limit(limit ?? PAGE);
+    return list(await query.returns<Row[]>()).map(toMovement);
   }
 
   async setCheckpoint(id: string | null): Promise<void> {

@@ -26,6 +26,12 @@ export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string 
 export type MonthOverrides = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over'>>;
 export type MonthPatch = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over' | 'closed'>>;
 
+export interface ListClearedOptions {
+  /** `created_at` exclusivo. */
+  after?: string;
+  limit?: number;
+}
+
 export interface MonthPreview {
   /** Mes existente más reciente anterior; de él sale el arrastre. */
   prev: Month | null;
@@ -100,8 +106,15 @@ export interface Repo {
   saveMovement(m: MovementInput): Promise<string>;
   /** Si era el marcador del banco, el marcador pasa a `null`. */
   deleteMovement(id: string): Promise<void>;
+  /** `null` si no existe (p. ej. para pintar el marcador del banco). */
+  getMovement(id: string): Promise<Movement | null>;
   /** Previstos de todos los meses, por mes y fecha. */
   listPending(): Promise<Movement[]>;
+  /**
+   * Cobrados de todos los meses, el `created_at` más reciente primero.
+   * `after`: solo los creados después de ese `created_at` (apuntados tras el marcador).
+   */
+  listCleared(opts?: ListClearedOptions): Promise<Movement[]>;
   setCheckpoint(id: string | null): Promise<void>;
   /** Conceptos usados en cualquier mes, sin repetidos y el más reciente primero (autocompletar). */
   listConcepts(): Promise<string[]>;

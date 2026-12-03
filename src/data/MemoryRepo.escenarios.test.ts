@@ -309,6 +309,43 @@ describe('marcador del banco', () => {
     expect((await repo.getSettings()).bank_checkpoint_id).toBeNull();
   });
 
+  it('getMovement devuelve el movimiento o null', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612);
+    const id = await repo.saveMovement(
+      movement(dic.id, catId('Inútiles'), 49.99, { concept: 'amazon ana 2' }),
+    );
+    expect(await repo.getMovement(id)).toMatchObject({
+      id,
+      month_id: dic.id,
+      amount: 49.99,
+      concept: 'amazon ana 2',
+    });
+    expect(await repo.getMovement('no-existe')).toBeNull();
+  });
+
+  it('listCleared: solo cobrados, el más reciente primero, con límite y desde el marcador', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612); // 18 previstos: no cuentan
+    const ene = await repo.openMonth(202701);
+    const a = await repo.saveMovement(movement(dic.id, catId('Cafés'), 2, { concept: 'a' }));
+    const b = await repo.saveMovement(movement(dic.id, catId('Comida'), 60, { concept: 'b' }));
+    const c = await repo.saveMovement(
+      movement(ene.id, catId('Cafés'), 3, { concept: 'c', date: '2027-01-02' }),
+    );
+    // Pasar un previsto a cobrado no cambia su created_at (es anterior a todos).
+    const netflix = (await repo.listPending()).find((m) => m.concept === 'Netflix')!;
+    await repo.saveMovement({ ...netflix, status: 'cobrado' });
+
+    const all = await repo.listCleared();
+    expect(all.map((m) => m.id)).toEqual([c, b, a, netflix.id]);
+    expect((await repo.listCleared({ limit: 2 })).map((m) => m.id)).toEqual([c, b]);
+
+    const marcador = (await repo.getMovement(a))!;
+    const despues = await repo.listCleared({ after: marcador.created_at });
+    expect(despues.map((m) => m.id)).toEqual([c, b]);
+  });
+
   it('no se puede marcar un movimiento que no existe', async () => {
     const { repo } = await seeded();
     await expect(repo.setCheckpoint('no-existe')).rejects.toThrow('No existe el movimiento');

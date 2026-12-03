@@ -31,6 +31,7 @@ import type {
   BackupJson,
   CategoryInput,
   HistoryEntry,
+  ListClearedOptions,
   MonthData,
   MonthOverrides,
   MonthPatch,
@@ -335,6 +336,19 @@ export class MemoryRepo implements Repo {
             byDateThenCreated(a, b),
         ),
     );
+  }
+
+  async getMovement(id: string): Promise<Movement | null> {
+    const found = this.state.movements.find((m) => m.id === id);
+    return found ? clone(found) : null;
+  }
+
+  async listCleared(opts: ListClearedOptions = {}): Promise<Movement[]> {
+    const { after, limit } = opts;
+    const rows = this.state.movements
+      .filter((m) => m.status === 'cobrado' && (after === undefined || m.created_at > after))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return clone(limit === undefined ? rows : rows.slice(0, limit));
   }
 
   async setCheckpoint(id: string | null): Promise<void> {

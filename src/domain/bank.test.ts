@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { chargeFormFor, groupPendingByMonth, parseChargeForm } from './bank';
+import type { Month, Movement } from './types';
+
+const month = (id: string, ym: number, closed = false): Month => ({
+  id,
+  ym,
+  base_income: 2393,
+  savings: 500,
+  carry_over: 0,
+  closed,
+});
+
+const mov = (
+  id: string,
+  month_id: string,
+  amount: number,
+  extra: Partial<Movement> = {},
+): Movement => ({
+  id,
+  month_id,
+  category_id: 'c1',
+  date: '2026-12-01',
+  amount,
+  concept: id,
+  status: 'previsto',
+  recurring_id: null,
+  created_at: '2026-12-01T10:00:00.000Z',
+  ...extra,
+});
+
+describe('groupPendingByMonth', () => {
+  const nov = month('nov', 202611, true);
+  const dic = month('dic', 202612);
+
+  it('agrupa por mes en el orden recibido, con el total de cada grupo y el global', () => {
+    const pending = [
+      mov('seguro', 'nov', 85.4),
+      mov('lisboa', 'dic', 150),
+      mov('electricista', 'dic', 300),
+      mov('devolucion', 'dic', -0.1),
+      mov('luz', 'dic', 0.15),
+    ];
+    const { groups, count, total } = groupPendingByMonth(pending, [dic, nov]);
+    expect(groups.map((g) => g.month.ym)).toEqual([202611, 202612]);
+    expect(groups[0]!.movements.map((m) => m.id)).toEqual(['seguro']);
+    expect(groups[0]!.total).toBe(85.4);
+    expect(groups[0]!.month.closed).toBe(true);
+    expect(groups[1]!.movements).toHaveLength(4);
+    expect(groups[1]!.total).toBe(450.05);
+    expect(count).toBe(5);
+    expect(total).toBe(535.45);
+  });
+
+  it('descarta previstos de meses que ya no existen', () => {
+    const { groups, count, total } = groupPendingByMonth([mov('x', 'borrado', 10)], [dic]);
+    expect(groups).toEqual([]);
+    expect(count).toBe(0);
+    expect(total).toBe(0);
+  });
+});
+
+describe('chargeFormFor', () => {
+  const lisboa = mov('lisboa', 'dic', 150, { date: '2026-12-05' });
+
+  it('propone el importe previsto y hoy si hoy cae en el mes', () => {
+    expect(chargeFormFor(lisboa, 202612, new Date(2026, 11, 20))).toEqual({
+      amount: '150,00',
+      date: '2026-12-20',
+    });
+  });
+
+  it('fuera del mes propone la fecha del previsto', () => {
+    expect(chargeFormFor(lisboa, 202612, new Date(2027, 0, 3)).date).toBe('2026-12-05');
+  });
+
+  it('un ingreso previsto conserva el signo', () => {
+    expect(chargeFormFor(mov('dev', 'dic', -8), 202612, new Date(2026, 11, 1)).amount).toBe(
+      '-8,00',
+    );
+  });
+});
+
+describe('parseChargeForm', () => {
+  it('lee importes con coma y miles y redondea a 2 decimales', () => {
+    expect(parseChargeForm({ amount: '1.234,567', date: '2026-12-31' }, 202612)).toEqual({
+      ok: true,
+      value: { amount: 1234.57, date: '2026-12-31' },
+    });
+    expect(parseChargeForm({ amount: '-8', date: '2026-12-01' }, 202612)).toEqual({
+      ok: true,
+      value: { amount: -8, date: '2026-12-01' },
+    });
+  });
+
+  it('rechaza importe vacío, cero y fechas fuera del mes', () => {
+    expect(parseChargeForm({ amount: '', date: '2026-12-01' }, 202612)).toEqual({
+      ok: false,
+      errors: { amount: 'Escribe un importe.' },
+    });
+    expect(parseChargeForm({ amount: '0,001', date: '2027-01-01' }, 202612)).toEqual({
+      ok: false,
+      errors: {
+        amount: 'El importe no puede ser 0.',
+        date: 'La fecha debe ser de diciembre 2026.',
+      },
+    });
+  });
+});
