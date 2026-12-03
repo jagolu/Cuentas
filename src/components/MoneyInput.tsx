@@ -6,12 +6,24 @@ interface Props {
   value: string;
   onChange(value: string): void;
   invalid?: boolean;
+  /** Mensaje bajo el campo; también lo marca como inválido. */
+  error?: string;
   disabled?: boolean;
+  readOnly?: boolean;
 }
 
 /** Campo de importe con teclado decimal. */
-export function MoneyInput({ label, value, onChange, invalid = false, disabled = false }: Props) {
+export function MoneyInput({
+  label,
+  value,
+  onChange,
+  invalid = false,
+  error,
+  disabled = false,
+  readOnly = false,
+}: Props) {
   const id = useId();
+  const errorId = `${id}-error`;
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
@@ -25,9 +37,16 @@ export function MoneyInput({ label, value, onChange, invalid = false, disabled =
         autoComplete="off"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || Boolean(error) || undefined}
+        aria-describedby={error ? errorId : undefined}
         disabled={disabled}
+        readOnly={readOnly}
       />
+      {error && (
+        <span className="form-error" id={errorId}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }

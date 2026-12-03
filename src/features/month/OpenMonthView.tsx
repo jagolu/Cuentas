@@ -25,6 +25,8 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Se incrementa para recargar los datos tras un cambio (p. ej. un presupuesto). */
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +48,7 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [repo, month]);
+  }, [repo, month, version]);
 
   async function updateCarry(carry_over: number) {
     setBusy(true);
@@ -86,7 +88,13 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
         onUpdateCarry={updateCarry}
         busy={busy || month.closed}
       />
-      <CategoryList data={loaded.data} checkpointId={loaded.checkpointId} />
+      <CategoryList
+        data={loaded.data}
+        checkpointId={loaded.checkpointId}
+        monthId={month.id}
+        readOnly={month.closed}
+        onChanged={() => setVersion((v) => v + 1)}
+      />
     </>
   );
 }

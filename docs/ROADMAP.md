@@ -28,7 +28,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Navegación entre meses y "Abrir mes" con vista previa.
 - [x] Tarjeta resumen (Real/Esperado/%, colores, cuenta principal, pendientes).
 - [x] Lista de categorías con barra, remaining, EXTRA, chip de bolsa y detalle desplegable.
-- [ ] Editar `prevision` y `original` de una categoría en el mes.
+- [x] Editar `prevision` y `original` de una categoría en el mes.
 - [ ] Formulario de movimiento (crear, editar, borrar, Gasto/Ingreso, previsto/cobrado, autocompletar concepto).
 - [ ] Ajustes del mes: base, ahorro, arrastre, recalcular arrastre, cerrar y borrar.
 

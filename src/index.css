@@ -435,21 +435,21 @@ h1 {
   border-top: 1px solid var(--color-border);
 }
 
-.cat__budgets {
+.budget-editor {
   display: flex;
-  gap: 16px;
-  margin: 8px 0 0;
-  font-size: 0.875rem;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.cat__budgets dt {
-  color: var(--color-muted);
+.budget-editor__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
-.cat__budgets dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+.field__input:read-only {
+  background: var(--color-bg);
 }
 
 .mov {

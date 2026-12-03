@@ -1,15 +1,28 @@
 import { useId, useState } from 'react';
 import type { Category, CategoryRow, Movement } from '../../domain';
 import { categoryBar, categoryNote, dayMonth, eur, movementAmountText } from '../../domain';
+import { BudgetEditor } from './BudgetEditor';
 
 interface Props {
   row: CategoryRow<Category>;
   movements: Movement[];
   checkpointId: string | null;
+  monthId: string;
+  /** Mes cerrado: el detalle es de solo lectura. */
+  readOnly: boolean;
+  /** Algo del mes ha cambiado: hay que recargar. */
+  onChanged(): void;
 }
 
 /** Fila de categoría: nombre, chip de bolsa, total, barra y texto; al tocarla se despliega. */
-export function CategoryRowView({ row, movements, checkpointId }: Props) {
+export function CategoryRowView({
+  row,
+  movements,
+  checkpointId,
+  monthId,
+  readOnly,
+  onChanged,
+}: Props) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const bar = categoryBar(row);
@@ -59,16 +72,15 @@ export function CategoryRowView({ row, movements, checkpointId }: Props) {
 
       {open && (
         <div className="cat__detail" id={detailId}>
-          <dl className="cat__budgets">
-            <div>
-              <dt>Presupuesto previsto</dt>
-              <dd>{eur(row.prevision)}</dd>
-            </div>
-            <div>
-              <dt>Original</dt>
-              <dd>{eur(row.original)}</dd>
-            </div>
-          </dl>
+          <BudgetEditor
+            // Al guardar cambian los valores y el editor vuelve a partir de ellos.
+            key={`${row.prevision}/${row.original}`}
+            monthId={monthId}
+            categoryId={row.id}
+            values={{ prevision: row.prevision, original: row.original }}
+            readOnly={readOnly}
+            onSaved={onChanged}
+          />
           {movements.length === 0 ? (
             <p className="placeholder">Sin movimientos este mes.</p>
           ) : (

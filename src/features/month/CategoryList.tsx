@@ -6,6 +6,9 @@ interface Props {
   data: MonthData;
   /** Movimiento marcado como último revisado en el banco (🚩). */
   checkpointId: string | null;
+  monthId: string;
+  readOnly: boolean;
+  onChanged(): void;
 }
 
 const SECTIONS: { grp: Group; title: string }[] = [
@@ -14,7 +17,7 @@ const SECTIONS: { grp: Group; title: string }[] = [
 ];
 
 /** Secciones Fijos y Opcionales con una fila por categoría (spec 03). */
-export function CategoryList({ data, checkpointId }: Props) {
+export function CategoryList({ data, checkpointId, monthId, readOnly, onChanged }: Props) {
   const byCategory = new Map<string, Movement[]>();
   for (const m of data.movements) {
     const list = byCategory.get(m.category_id);
@@ -39,6 +42,9 @@ export function CategoryList({ data, checkpointId }: Props) {
                   row={row}
                   movements={byCategory.get(row.id) ?? []}
                   checkpointId={checkpointId}
+                  monthId={monthId}
+                  readOnly={readOnly}
+                  onChanged={onChanged}
                 />
               ))}
             </ul>
