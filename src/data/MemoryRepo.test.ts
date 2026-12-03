@@ -1,4 +1,4 @@
-// Pruebas de humo de MemoryRepo. Los escenarios detallados (arrastre, cascadas, marcador…) van aparte.
+// Pruebas de humo de MemoryRepo. Los escenarios detallados están en MemoryRepo.escenarios.test.ts.
 import { describe, expect, it } from 'vitest';
 import { SEED_CATEGORIES, SEED_RECURRING } from '../domain';
 import { DEMO_USER, MemoryRepo } from './MemoryRepo';
