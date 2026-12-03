@@ -23,4 +23,4 @@ Solo yo. Un único usuario con email y contraseña. No hay registro público.
 1. **Mismos números que el Excel.** Los casos de `06-casos-prueba.md` deben dar exactamente esos importes.
 2. **Lo previsto cuenta como gastado.** Si gasto menos, mejor; si gasto más, se ve el EXTRA.
 3. **Rápido de apuntar.** Añadir un gasto desde el móvil en menos de 10 segundos.
-4. **Gratis.** Vercel + Supabase en plan gratuito.
+4. **Gratis.** Cloudflare + Supabase en plan gratuito.

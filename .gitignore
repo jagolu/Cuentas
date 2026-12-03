@@ -3,7 +3,7 @@ dist/
 .env
 .env.local
 .env.*.local
-.vercel/
+.wrangler/
 coverage/
 playwright-report/
 test-results/

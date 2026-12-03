@@ -16,13 +16,19 @@ npm install
 npm run dev
 ```
 
-## Vercel (hosting)
+## Cloudflare Workers (hosting)
+La app se sirve como **Worker con assets estáticos** (sin código de servidor). La configuración está en `wrangler.jsonc`: publica `dist/` y, con `not_found_handling: "single-page-application"`, cualquier ruta de la SPA (`/mes/202612` al recargar) devuelve `index.html`.
+
 1. Sube el repo a GitHub (puede ser privado).
-2. https://vercel.com → **Add New → Project** → importa el repo. Framework: Vite (lo detecta solo).
-3. **Environment Variables:** `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-4. **Deploy.** Cada `git push` a `main` vuelve a desplegar.
-5. Para que funcionen las rutas de la SPA (`/mes/202612` al recargar), añade `vercel.json` con un rewrite de todo a `/index.html`.
-6. Si en Supabase Auth hay que configurar URLs (Authentication → URL Configuration), pon como Site URL tu dominio de Vercel.
+2. https://dash.cloudflare.com → **Workers & Pages → Create → Import a repository** → conecta GitHub y elige el repo.
+3. Configuración del build:
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy` (el valor por defecto)
+   - **Build variables** (Settings → Build → Variables and secrets): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Tienen que ser variables **de build**, porque Vite las incrusta al compilar; no basta con ponerlas como variables del Worker en tiempo de ejecución.
+4. **Deploy.** La URL será `https://cuentas.<tu-subdominio>.workers.dev`. Cada `git push` a `main` vuelve a desplegar.
+5. En Supabase (Authentication → URL Configuration), pon esa URL como **Site URL**.
+
+> El plan gratuito de Workers incluye 100.000 peticiones al día, y servir assets estáticos no cuenta contra ese límite.
 
 ## Instalar en el móvil
 Abre la URL en el navegador del móvil → "Añadir a pantalla de inicio".

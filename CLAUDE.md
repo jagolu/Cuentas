@@ -16,7 +16,7 @@ App web personal (un solo usuario: Javi) que sustituye una hoja de Google Sheets
 - **Datos y autenticación:** Supabase (Postgres + Auth con email/contraseña + RLS). Cliente `@supabase/supabase-js` v2.
 - **Tests:** Vitest. Playwright para los flujos e2e (fase 6).
 - **PWA:** `vite-plugin-pwa`, para poder instalarla en el móvil.
-- **Despliegue:** Vercel (hosting estático) + Supabase, ambos en plan gratuito. Ver `docs/specs/05-despliegue.md`.
+- **Despliegue:** Cloudflare Workers con assets estáticos (`wrangler.jsonc`) + Supabase, ambos en plan gratuito. Ver `docs/specs/05-despliegue.md`.
 
 ## Comandos
 

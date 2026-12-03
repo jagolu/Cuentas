@@ -6,7 +6,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Crear el proyecto Vite + React + TypeScript (strict) en la raíz, sin borrar `docs/`, `supabase/` ni `.claude/`.
 - [x] Añadir Vitest, ESLint (+ typescript-eslint, react-hooks) y Prettier. Scripts `test`, `typecheck`, `lint`, `build`.
 - [x] Estructura de carpetas de `CLAUDE.md`. Página de inicio "Cuentas" con las 4 pestañas vacías (React Router).
-- [x] `vercel.json` con el rewrite de SPA. `.env.example` ya existe.
+- [x] `vercel.json` con el rewrite de SPA (en la fase 6 se sustituyó por `wrangler.jsonc` de Cloudflare). `.env.example` ya existe.
 
 ## Fase 1 · Dominio (sin UI)
 - [x] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
