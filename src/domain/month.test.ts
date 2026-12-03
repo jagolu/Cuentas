@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { indexToYm, ymAdd, ymFirstDay, ymFromDate, ymLabel, ymToIndex } from './month';
+import { indexToYm, parseYm, ymAdd, ymFirstDay, ymFromDate, ymLabel, ymToIndex } from './month';
+
+describe('parseYm', () => {
+  it('lee el YYYYMM de la ruta', () => {
+    expect(parseYm('202612')).toBe(202612);
+    expect(parseYm('202701')).toBe(202701);
+  });
+
+  it('rechaza meses imposibles o textos que no son YYYYMM', () => {
+    for (const s of ['202613', '202600', '20261', '2026-12', 'abc', '', ' 202612', undefined]) {
+      expect(parseYm(s), String(s)).toBeNull();
+    }
+  });
+});
 
 describe('ymFromDate', () => {
   it('convierte una fecha en el entero YYYYMM', () => {

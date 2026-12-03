@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eur, parseAmount, r2, sumBy } from './money';
+import { amountText, eur, eurSigned, parseAmount, r2, sumBy } from './money';
 
 describe('r2', () => {
   it('redondea a 2 decimales evitando errores de coma flotante', () => {
@@ -39,6 +39,25 @@ describe('eur', () => {
     expect(eur(12.5)).toBe('12,50 €');
     expect(eur(-57.68)).toBe('-57,68 €');
     expect(eur(12345.6)).toBe('12.345,60 €');
+    expect(eur(2393)).toBe('2.393,00 €');
+    expect(eur(-1510.35)).toBe('-1.510,35 €');
     expect(eur(Number.NaN)).toBe('0,00 €');
+  });
+});
+
+describe('eurSigned', () => {
+  it('pone "+" delante de los positivos (arrastre +134,38 €)', () => {
+    expect(eurSigned(134.38)).toBe('+134,38 €');
+    expect(eurSigned(-3.11)).toBe('-3,11 €');
+    expect(eurSigned(0)).toBe('0,00 €');
+  });
+});
+
+describe('amountText', () => {
+  it('importe para un campo editable, sin €, y que parseAmount vuelve a leer', () => {
+    expect(amountText(134.38)).toBe('134,38');
+    expect(amountText(-3.1)).toBe('-3,10');
+    expect(amountText(12345.6)).toBe('12.345,60');
+    for (const n of [2393, 134.38, -3.1, 12345.6, 0]) expect(parseAmount(amountText(n))).toBe(n);
   });
 });

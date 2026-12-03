@@ -30,6 +30,14 @@ export const ymLabel = (ym: number): string =>
 export const ymFromDate = (d: Date = new Date()): number =>
   d.getFullYear() * 100 + d.getMonth() + 1;
 
+/** Lee un YYYYMM de la URL ("202612" → 202612). Devuelve null si no es un mes válido. */
+export function parseYm(s: string | undefined): number | null {
+  if (!s || !/^\d{6}$/.test(s)) return null;
+  const ym = Number(s);
+  const m = ym % 100;
+  return m >= 1 && m <= 12 ? ym : null;
+}
+
 /** Día 1 del mes en formato ISO: "2026-12-01". */
 export const ymFirstDay = (ym: number): string =>
   `${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}-01`;

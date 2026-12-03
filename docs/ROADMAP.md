@@ -25,7 +25,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Pantalla "primera vez" con "Cargar mi configuración del Excel".
 
 ## Fase 4 · Pantalla Mes (lo más importante)
-- [ ] Navegación entre meses y "Abrir mes" con vista previa.
+- [x] Navegación entre meses y "Abrir mes" con vista previa.
 - [ ] Tarjeta resumen (Real/Esperado/%, colores, cuenta principal, pendientes).
 - [ ] Lista de categorías con barra, remaining, EXTRA, chip de bolsa y detalle desplegable.
 - [ ] Editar `prevision` y `original` de una categoría en el mes.

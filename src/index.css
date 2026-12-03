@@ -8,6 +8,10 @@
   --color-demo-bg: #fef3c7;
   --color-demo-border: #f59e0b;
   --color-demo-text: #78350f;
+  /* Paleta semántica (spec 03) */
+  --previsto: #f59e0b;
+  --cobrado: #16a34a;
+  --extra: #dc2626;
   --space: 16px;
   --tab-bar-height: 60px;
   --touch-min: 44px;
@@ -169,6 +173,115 @@ h1 {
 .auth-loading {
   padding: var(--space);
   color: var(--color-muted);
+}
+
+/* ---------- Tarjetas ---------- */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+}
+
+.card__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.amount--pos {
+  color: var(--cobrado);
+}
+
+.amount--neg {
+  color: var(--extra);
+}
+
+/* ---------- Pantalla Mes ---------- */
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: var(--space);
+}
+
+.month-nav__title {
+  margin: 0;
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.month-nav__arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--color-primary);
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.month-nav__arrow:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.preview__note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+}
+
+.preview__list {
+  margin: 0;
+}
+
+.preview__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.preview__row dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.preview__row--strong {
+  font-weight: 700;
+}
+
+.preview__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.preview__fields legend {
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+.field__input--money {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--extra);
 }
 
 /* ---------- Barra de pestañas inferior ---------- */
