@@ -4,7 +4,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 
 ## Fase 0 · Proyecto base
 - [x] Crear el proyecto Vite + React + TypeScript (strict) en la raíz, sin borrar `docs/`, `supabase/` ni `.claude/`.
-- [ ] Añadir Vitest, ESLint (+ typescript-eslint, react-hooks) y Prettier. Scripts `test`, `typecheck`, `lint`, `build`.
+- [x] Añadir Vitest, ESLint (+ typescript-eslint, react-hooks) y Prettier. Scripts `test`, `typecheck`, `lint`, `build`.
 - [ ] Estructura de carpetas de `CLAUDE.md`. Página de inicio "Cuentas" con las 4 pestañas vacías (React Router).
 - [ ] `vercel.json` con el rewrite de SPA. `.env.example` ya existe.
 
