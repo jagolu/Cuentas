@@ -1,2 +1,2 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Normaliza los ficheros de texto y usa siempre LF (también en Windows), como espera Prettier
+* text=auto eol=lf
