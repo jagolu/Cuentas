@@ -4,6 +4,7 @@ Navegación inferior fija con 4 pestañas: **Mes · Banco · Histórico · Ajust
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
+- `--interno` azul (#2563eb), `--hucha` lila (#a855f7) y `--primero` amarillo (#eab308).
 
 ## Login
 Email + contraseña y botón "Entrar". No hay registro: el usuario se crea en el panel de Supabase. Si falla: "Email o contraseña incorrectos".
@@ -27,7 +28,9 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
    - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
    - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
    - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y el botón "+ Añadir aquí".
-3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco.
+3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado, azul = interno), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco y una etiqueta amarilla "1.º" el primer gasto imputado del mes.
+   - Las **huchas** (movimientos de un recurrente con cuotas) se pintan en **lila** (borde izquierdo y fondo suave). El punto sigue indicando el estado.
+   - Las huchas de una misma **superhucha** se agrupan en una sola línea lila con el alias, el número de huchas, la suma y un punto (previsto si queda alguna prevista, interno si todas son internas, cobrado en otro caso). Al tocarla se despliegan las huchas, cada una editable.
 4. **Botón flotante "+"**: abre el formulario de movimiento.
 
 **Formulario de movimiento** (modal):
@@ -35,8 +38,8 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
 - Concepto, con autocompletado a partir de los conceptos usados antes.
 - Categoría (desplegable agrupado Fijos/Opcionales; recuerda la última usada).
 - Fecha: hoy si cae dentro del mes; si no, el día 1.
-- Estado: segmentado Cobrado (por defecto) / Previsto.
-- Al editar, además: Borrar (con confirmación), "Marcar como último revisado en el banco" y, si está previsto, "Ya se ha cobrado" (pasa a cobrado y permite corregir el importe).
+- Estado: segmentado Cobrado (por defecto) / Previsto / Interno. Interno = no pasa por el banco (ajustes como el ingreso ficticio de −10 € que pasa un gasto al mes siguiente, o huchas internas): cuenta como gastado igual que cobrado, pero no sale en la pantalla Banco.
+- Al editar, además: Borrar (con confirmación), "Marcar como último revisado en el banco", "Marcar como primer gasto del mes" (o quitar la marca) y, si está previsto, "Ya se ha cobrado" (pasa a cobrado y permite corregir el importe).
 
 **Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación).
 
@@ -49,5 +52,5 @@ Lista de meses del más reciente al más antiguo, con: mes, resto (con color), f
 ## Ajustes (`/ajustes`)
 - **General:** base y ahorro por defecto.
 - **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual (si cambia, se recalculan `original = max(presupuesto, Σ recurrentes activos)` y `prevision = presupuesto` en el mes actual y los siguientes ya abiertos que no estén cerrados; los meses anteriores no se tocan; las categorías inactivas no se propagan), bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
-- **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
+- **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1 + superhucha opcional, con sugerencias de las existentes), "Nace como" (Previsto por defecto / Cobrado / Interno) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
 - **Datos:** "Descargar copia de seguridad (JSON)" y "Cerrar sesión".

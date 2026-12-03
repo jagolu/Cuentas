@@ -5,6 +5,7 @@ import {
   emptyCategoryForm,
   emptyRecurringForm,
   groupRecurringByCategory,
+  jarGroupSuggestions,
   monthInputToYm,
   nextSort,
   parseCategoryForm,
@@ -36,6 +37,8 @@ const rec = (id: string, category_id: string, sort: number, extra: Partial<Recur
     amount: 10,
     installments: null,
     start_ym: null,
+    initial_status: 'previsto' as const,
+    jar_group: null,
     active: true,
     sort,
     ...extra,
@@ -137,15 +140,29 @@ describe('formulario de recurrente', () => {
       isFund: false,
       installments: '',
       start_ym: '2026-12',
+      jar_group: '',
+      initial_status: 'previsto',
       active: true,
     });
   });
 
-  it('una hucha: N cuotas y mes de la cuota 1', () => {
-    const hucha = rec('Hucha pienso', 'c1', 0, { amount: 36, installments: 2, start_ym: 202612 });
+  it('una hucha: N cuotas, mes de la cuota 1, superhucha y estado al nacer', () => {
+    const hucha = rec('Hucha pienso', 'c1', 0, {
+      amount: 36,
+      installments: 2,
+      start_ym: 202612,
+      jar_group: 'Mascotas',
+      initial_status: 'interno',
+    });
     const form = recurringToForm(hucha, 202701);
-    expect(form).toMatchObject({ isFund: true, installments: '2', start_ym: '2026-12' });
-    expect(parseRecurringForm(form)).toEqual({
+    expect(form).toMatchObject({
+      isFund: true,
+      installments: '2',
+      start_ym: '2026-12',
+      jar_group: 'Mascotas',
+      initial_status: 'interno',
+    });
+    expect(parseRecurringForm({ ...form, jar_group: '  Mascotas ' })).toEqual({
       ok: true,
       value: {
         concept: 'Hucha pienso',
@@ -153,17 +170,21 @@ describe('formulario de recurrente', () => {
         amount: 36,
         installments: 2,
         start_ym: 202612,
+        initial_status: 'interno',
+        jar_group: 'Mascotas',
         active: true,
       },
     });
   });
 
-  it('si no es hucha, se descartan cuotas y mes', () => {
+  it('si no es hucha, se descartan cuotas, mes y superhucha', () => {
     const r = parseRecurringForm({
       ...emptyRecurringForm('c1', 202612),
       concept: ' Netflix ',
       amount: '12,99',
       installments: '3',
+      jar_group: 'Mascotas',
+      initial_status: 'cobrado',
     });
     expect(r).toEqual({
       ok: true,
@@ -173,9 +194,22 @@ describe('formulario de recurrente', () => {
         amount: 12.99,
         installments: null,
         start_ym: null,
+        initial_status: 'cobrado',
+        jar_group: null,
         active: true,
       },
     });
+  });
+
+  it('las superhuchas existentes se sugieren sin repetir y ordenadas', () => {
+    expect(
+      jarGroupSuggestions([
+        rec('a', 'c1', 0, { jar_group: 'Mascotas' }),
+        rec('b', 'c1', 1, { jar_group: ' Coche ' }),
+        rec('c', 'c1', 2, { jar_group: 'Mascotas' }),
+        rec('d', 'c1', 3),
+      ]),
+    ).toEqual(['Coche', 'Mascotas']);
   });
 
   it('errores: concepto, categoría, importe 0, cuotas < 2 y mes vacío', () => {
@@ -187,6 +221,8 @@ describe('formulario de recurrente', () => {
         isFund: true,
         installments: '1',
         start_ym: '',
+        jar_group: '',
+        initial_status: 'previsto',
         active: true,
       }),
     ).toEqual({

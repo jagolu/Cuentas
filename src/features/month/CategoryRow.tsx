@@ -1,12 +1,14 @@
 import { useId, useState } from 'react';
 import type { Category, CategoryRow, Movement } from '../../domain';
-import { categoryBar, categoryNote, dayMonth, eur, movementAmountText } from '../../domain';
+import { categoryBar, categoryNote, eur } from '../../domain';
 import { BudgetEditor } from './BudgetEditor';
+import { MovementEntries } from './MovementEntries';
+import type { MovementMarksInfo } from './MovementEntries';
 
 interface Props {
   row: CategoryRow<Category>;
   movements: Movement[];
-  checkpointId: string | null;
+  marks: MovementMarksInfo;
   monthId: string;
   /** Mes cerrado: el detalle es de solo lectura. */
   readOnly: boolean;
@@ -21,7 +23,7 @@ interface Props {
 export function CategoryRowView({
   row,
   movements,
-  checkpointId,
+  marks,
   monthId,
   readOnly,
   onChanged,
@@ -89,31 +91,7 @@ export function CategoryRowView({
           {movements.length === 0 ? (
             <p className="placeholder">Sin movimientos este mes.</p>
           ) : (
-            <ul className="mov-list">
-              {movements.map((m) => (
-                <li key={m.id}>
-                  <button className="mov" type="button" onClick={() => onEditMovement(m)}>
-                    <span
-                      className={`mov__dot mov__dot--${m.status}`}
-                      aria-label={m.status === 'previsto' ? 'Previsto' : 'Cobrado'}
-                      role="img"
-                    />
-                    <span className="mov__concept">
-                      {m.id === checkpointId && (
-                        <span role="img" aria-label="Último revisado en el banco">
-                          🚩{' '}
-                        </span>
-                      )}
-                      {m.concept}
-                    </span>
-                    <span className="mov__date">{dayMonth(m.date)}</span>
-                    <span className={`mov__amount${m.amount < 0 ? ' mov__amount--in' : ''}`}>
-                      {movementAmountText(m.amount)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <MovementEntries movements={movements} marks={marks} onEdit={onEditMovement} />
           )}
           {!readOnly && (
             <button className="button cat__add" type="button" onClick={() => onAdd(row.id)}>

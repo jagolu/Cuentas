@@ -1,11 +1,12 @@
 import type { MonthData } from '../../data/Repo';
 import type { Group, Movement } from '../../domain';
 import { CategoryRowView } from './CategoryRow';
+import type { MovementMarksInfo } from './MovementEntries';
 
 interface Props {
   data: MonthData;
-  /** Movimiento marcado como último revisado en el banco (🚩). */
-  checkpointId: string | null;
+  /** Marcas de los movimientos: 🚩 banco, primer gasto del mes, huchas y superhuchas. */
+  marks: MovementMarksInfo;
   monthId: string;
   readOnly: boolean;
   onChanged(): void;
@@ -21,7 +22,7 @@ const SECTIONS: { grp: Group; title: string }[] = [
 /** Secciones Fijos y Opcionales con una fila por categoría (spec 03). */
 export function CategoryList({
   data,
-  checkpointId,
+  marks,
   monthId,
   readOnly,
   onChanged,
@@ -51,7 +52,7 @@ export function CategoryList({
                   key={row.id}
                   row={row}
                   movements={byCategory.get(row.id) ?? []}
-                  checkpointId={checkpointId}
+                  marks={marks}
                   monthId={monthId}
                   readOnly={readOnly}
                   onChanged={onChanged}

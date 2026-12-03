@@ -1,7 +1,11 @@
 // Tipos del dominio. Los importes son `number` ya normalizados (Supabase puede devolver `numeric` como string).
 
 export type Group = 'fijo' | 'opcional';
-export type MovementStatus = 'previsto' | 'cobrado';
+/**
+ * previsto: aún no cobrado (naranja) · cobrado: ya en el banco (verde) ·
+ * interno: no pasa por el banco, p. ej. ajustes o huchas internas (azul). Cuenta como cobrado.
+ */
+export type MovementStatus = 'previsto' | 'cobrado' | 'interno';
 
 export interface Settings {
   base_income: number;
@@ -31,6 +35,10 @@ export interface Recurring {
   /** Huchas o anualidades: N cuotas, la 1/N cae en `start_ym`. */
   installments: number | null;
   start_ym: number | null;
+  /** Estado con el que nace el movimiento al abrir un mes. */
+  initial_status: MovementStatus;
+  /** Alias de la "superhucha": las huchas con el mismo texto se agrupan en el mes. */
+  jar_group: string | null;
   active: boolean;
   sort: number;
 }
@@ -44,6 +52,8 @@ export interface Month {
   /** Resto del mes anterior (+ sobró, − me pasé). */
   carry_over: number;
   closed: boolean;
+  /** Primer gasto imputado en el mes (el amarillo del Excel). */
+  first_movement_id: string | null;
 }
 
 export interface MonthBudget {

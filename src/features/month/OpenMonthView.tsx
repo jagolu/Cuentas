@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
-import type { Month, Movement } from '../../domain';
+import type { Month, Movement, Recurring } from '../../domain';
+import type { MovementMarksInfo } from './MovementEntries';
 import { CategoryList } from './CategoryList';
 import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
@@ -25,6 +26,8 @@ interface Loaded {
   previousResto: number | null;
   /** Conceptos usados antes, para autocompletar. */
   concepts: string[];
+  /** Recurrentes por id: qué movimientos son huchas y de qué superhucha. */
+  recurring: Map<string, Recurring>;
 }
 
 /** Formulario abierto: nuevo (con categoría opcional) o edición de un movimiento. */
@@ -54,8 +57,9 @@ export function OpenMonthView({
       repo.getSettings(),
       repo.previewNewMonth(month.ym),
       repo.listConcepts(),
+      repo.listRecurring(),
     ])
-      .then(([data, settings, preview, concepts]) => {
+      .then(([data, settings, preview, concepts, recurring]) => {
         if (cancelled) return;
         setLoaded({
           data,
@@ -64,6 +68,7 @@ export function OpenMonthView({
           // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
           previousResto: preview.prev ? preview.plan.month.carry_over : null,
           concepts,
+          recurring: new Map(recurring.map((r) => [r.id, r])),
         });
         setError(false);
       })
@@ -87,6 +92,12 @@ export function OpenMonthView({
     }
   }
 
+  /** Marca (o quita) el primer gasto imputado del mes. */
+  async function setFirstMovement(first_movement_id: string | null) {
+    await repo.saveMonth(month.id, { first_movement_id });
+    onMonthChange({ ...month, first_movement_id });
+  }
+
   if (error) {
     return (
       <div className="card">
@@ -103,6 +114,12 @@ export function OpenMonthView({
       </p>
     );
   }
+  const marks: MovementMarksInfo = {
+    checkpointId: loaded.checkpointId,
+    firstId: month.first_movement_id,
+    recurring: loaded.recurring,
+  };
+
   return (
     <>
       <SummaryCard
@@ -115,7 +132,7 @@ export function OpenMonthView({
       />
       <CategoryList
         data={loaded.data}
-        checkpointId={loaded.checkpointId}
+        marks={marks}
         monthId={month.id}
         readOnly={month.closed}
         onChanged={reload}
@@ -153,6 +170,7 @@ export function OpenMonthView({
           presetCategoryId={form.categoryId}
           concepts={loaded.concepts}
           checkpointId={loaded.checkpointId}
+          onSetFirst={setFirstMovement}
           onClose={() => setForm(null)}
           onDone={() => {
             setForm(null);

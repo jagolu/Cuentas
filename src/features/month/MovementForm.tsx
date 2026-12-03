@@ -32,6 +32,8 @@ interface Props {
   presetCategoryId?: string;
   concepts: string[];
   checkpointId: string | null;
+  /** Marca (id) o quita (null) el primer gasto imputado del mes. */
+  onSetFirst(id: string | null): Promise<void>;
   /** Se guardó, borró o marcó algo: recargar y cerrar. */
   onDone(): void;
   onClose(): void;
@@ -45,6 +47,7 @@ const KINDS = [
 const STATUSES = [
   { value: 'cobrado', label: 'Cobrado' },
   { value: 'previsto', label: 'Previsto' },
+  { value: 'interno', label: 'Interno' },
 ] as const;
 
 function initialCategory(categories: Category[], preset?: string): string {
@@ -63,6 +66,7 @@ export function MovementForm({
   presetCategoryId,
   concepts,
   checkpointId,
+  onSetFirst,
   onDone,
   onClose,
 }: Props) {
@@ -137,6 +141,7 @@ export function MovementForm({
   }
 
   const isCheckpoint = movement !== undefined && movement.id === checkpointId;
+  const isFirst = movement !== undefined && movement.id === month.first_movement_id;
 
   return (
     <Modal title={editing ? 'Editar movimiento' : 'Nuevo movimiento'} onClose={onClose}>
@@ -253,6 +258,11 @@ export function MovementForm({
               value={values.status}
               onChange={(v) => set('status', v)}
             />
+            {values.status === 'interno' && (
+              <span className="month-settings__hint">
+                No pasa por el banco (ajustes, huchas internas). Cuenta como gastado.
+              </span>
+            )}
           </div>
         </fieldset>
 
@@ -288,6 +298,18 @@ export function MovementForm({
                 onClick={() => void run(() => repo.setCheckpoint(movement.id))}
               >
                 🚩 Marcar como último revisado en el banco
+              </button>
+            )}
+            {!readOnly && (
+              <button
+                className="button"
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => onSetFirst(isFirst ? null : movement.id))}
+              >
+                {isFirst
+                  ? 'Quitar marca de primer gasto del mes'
+                  : 'Marcar como primer gasto del mes'}
               </button>
             )}
             {!readOnly &&

@@ -68,6 +68,7 @@ export function planNewMonth({
     savings: r2(settings.savings_default),
     carry_over: r2(previousResto),
     closed: false,
+    first_movement_id: null,
   };
 
   const budgets = active.map((c) => ({ category_id: c.id, ...categoryMonthBudget(c, recs) }));
@@ -81,7 +82,8 @@ export function planNewMonth({
       date,
       amount: r2(r.amount),
       concept: recurringConcept(r, ym),
-      status: 'previsto' as const,
+      // Lo normal es que nazca previsto; las huchas internas pueden nacer cobradas o internas.
+      status: r.initial_status ?? 'previsto',
       recurring_id: r.id,
     }));
 

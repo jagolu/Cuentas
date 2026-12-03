@@ -1,7 +1,7 @@
 // Ajustes (spec 03): formularios de general, categorías y recurrentes, y utilidades de la pantalla.
 import { amountText, parseAmount, r2 } from './money';
 import { bySortThenName } from './visibility';
-import type { Category, Group, Recurring, Settings } from './types';
+import type { Category, Group, MovementStatus, Recurring, Settings } from './types';
 
 type Errors<K extends string> = Partial<Record<K, string>>;
 export type FormResult<T, K extends string> =
@@ -129,6 +129,10 @@ export interface RecurringFormValues {
   installments: string;
   /** Mes de la cuota 1 en formato `<input type="month">` ("2026-12"). */
   start_ym: string;
+  /** Alias de la superhucha (solo huchas). */
+  jar_group: string;
+  /** "Nace como": estado del movimiento al abrir un mes. */
+  initial_status: MovementStatus;
   active: boolean;
 }
 
@@ -152,6 +156,8 @@ export const emptyRecurringForm = (category_id: string, ym: number): RecurringFo
   isFund: false,
   installments: '',
   start_ym: ymToMonthInput(ym),
+  jar_group: '',
+  initial_status: 'previsto',
   active: true,
 });
 
@@ -162,6 +168,8 @@ export const recurringToForm = (r: Recurring, ym: number): RecurringFormValues =
   isFund: r.installments != null,
   installments: r.installments != null ? String(r.installments) : '',
   start_ym: ymToMonthInput(r.start_ym ?? ym),
+  jar_group: r.jar_group ?? '',
+  initial_status: r.initial_status,
   active: r.active,
 });
 
@@ -178,12 +186,14 @@ export function parseRecurringForm(
 
   let installments: number | null = null;
   let start_ym: number | null = null;
+  let jar_group: string | null = null;
   if (v.isFund) {
     const text = v.installments.trim();
     installments = /^\d+$/.test(text) ? Number(text) : NaN;
     if (!(installments >= 2)) errors.installments = 'Una hucha tiene al menos 2 cuotas.';
     start_ym = monthInputToYm(v.start_ym);
     if (start_ym === null) errors.start_ym = 'Elige el mes de la cuota 1.';
+    jar_group = v.jar_group.trim() || null;
   }
 
   return done(
@@ -193,10 +203,18 @@ export function parseRecurringForm(
       amount: r2(n),
       installments,
       start_ym,
+      initial_status: v.initial_status,
+      jar_group,
       active: v.active,
     },
     errors,
   );
+}
+
+/** Superhuchas ya usadas, para sugerirlas en el formulario de recurrente. */
+export function jarGroupSuggestions(recurring: readonly Recurring[]): string[] {
+  const groups = new Set(recurring.map((r) => r.jar_group?.trim()).filter((g): g is string => !!g));
+  return [...groups].sort((a, b) => a.localeCompare(b, 'es'));
 }
 
 export interface RecurringGroup {

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { computeSummary } from './budget';
+import {
+  groupMovements,
+  isJarMovement,
+  jarGroupOf,
+  jarGroupStatus,
+  type RecurringById,
+} from './movementMarks';
+import type { Movement, MovementStatus } from './types';
+
+const mov = (
+  id: string,
+  amount: number,
+  status: MovementStatus = 'cobrado',
+  recurring_id: string | null = null,
+): Movement => ({
+  id,
+  month_id: 'm',
+  category_id: 'gato',
+  date: '2026-12-01',
+  amount,
+  concept: id,
+  status,
+  recurring_id,
+  created_at: `2026-12-01T00:00:0${id.length}Z`,
+});
+
+const recurring: RecurringById = new Map([
+  ['quasi', { installments: 12, jar_group: 'Mascotas' }],
+  ['termi', { installments: 12, jar_group: ' Mascotas ' }],
+  ['pienso', { installments: 2, jar_group: 'mascotas' }],
+  ['pipetaT', { installments: 3, jar_group: null }],
+  ['churus', { installments: null, jar_group: 'Mascotas' }],
+]);
+
+describe('huchas (lila) y superhuchas', () => {
+  it('es hucha si lo generó un recurrente con cuotas', () => {
+    expect(isJarMovement(mov('a', 4.5, 'previsto', 'quasi'), recurring)).toBe(true);
+    expect(isJarMovement(mov('b', 6, 'previsto', 'pipetaT'), recurring)).toBe(true);
+    expect(isJarMovement(mov('c', 33.74, 'previsto', 'churus'), recurring)).toBe(false);
+    expect(isJarMovement(mov('d', 10), recurring)).toBe(false);
+    expect(isJarMovement(mov('e', 10, 'previsto', 'borrado'), recurring)).toBe(false);
+  });
+
+  it('la superhucha solo cuenta para huchas y se recorta', () => {
+    expect(jarGroupOf(mov('a', 1, 'previsto', 'termi'), recurring)).toBe('Mascotas');
+    expect(jarGroupOf(mov('b', 1, 'previsto', 'pipetaT'), recurring)).toBeNull();
+    // Un recurrente sin cuotas no es hucha aunque tenga alias guardado.
+    expect(jarGroupOf(mov('c', 1, 'previsto', 'churus'), recurring)).toBeNull();
+  });
+
+  it('estado de la superhucha: previsto si queda alguna, interno si todas lo son, si no cobrado', () => {
+    expect(jarGroupStatus([{ status: 'interno' }, { status: 'previsto' }])).toBe('previsto');
+    expect(jarGroupStatus([{ status: 'interno' }, { status: 'interno' }])).toBe('interno');
+    expect(jarGroupStatus([{ status: 'interno' }, { status: 'cobrado' }])).toBe('cobrado');
+  });
+
+  it('agrupa las huchas de la misma superhucha en el sitio de la primera', () => {
+    const items = groupMovements(
+      [
+        mov('churus', 33.74, 'previsto', 'churus'),
+        mov('quasi', 4.5, 'interno', 'quasi'),
+        mov('pipetaT', 6, 'previsto', 'pipetaT'),
+        mov('termi', 4.5, 'interno', 'termi'),
+        mov('pienso', 36, 'previsto', 'pienso'),
+        mov('cafe', 2.4),
+      ],
+      recurring,
+    );
+    expect(
+      items.map((i) =>
+        i.kind === 'movement'
+          ? i.movement.id
+          : [i.name, i.movements.map((m) => m.id), i.total, i.status],
+      ),
+    ).toEqual([
+      'churus',
+      // 4,50 + 4,50 + 36 = 45 €; queda el pienso por cobrar → previsto.
+      ['Mascotas', ['quasi', 'termi', 'pienso'], 45, 'previsto'],
+      'pipetaT',
+      'cafe',
+    ]);
+  });
+});
+
+describe('estado interno (punto azul)', () => {
+  it('cuenta como gastado, igual que cobrado, pero no como pendiente de cobrar', () => {
+    const summary = computeSummary(
+      { base_income: 2393, savings: 500, carry_over: 0 },
+      [{ id: 'gato', grp: 'fijo', budget: 110 }],
+      { gato: { original: 110, prevision: 110 } },
+      [
+        mov('pipeta', 19.5, 'previsto'),
+        mov('vacuna', 4.5, 'interno'),
+        // Ajuste: el gasto de 10 € no cuenta este mes, con su ingreso ficticio de −10 €.
+        mov('ajuste', -10, 'interno'),
+        mov('churus', 33.74, 'cobrado'),
+      ],
+    );
+    const gato = summary.rows[0]!;
+    expect(gato.spent).toBe(47.74); // 19,50 + 4,50 − 10 + 33,74
+    expect(gato.pending).toBe(19.5);
+    expect(gato.remaining).toBe(62.26); // 110 − 47,74
+    expect(summary.pendingTotal).toBe(19.5);
+  });
+});

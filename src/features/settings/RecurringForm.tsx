@@ -2,10 +2,12 @@ import { useId, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
+import { Segmented } from '../../components/Segmented';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, Recurring, RecurringFormValues } from '../../domain';
+import type { Category, MovementStatus, Recurring, RecurringFormValues } from '../../domain';
 import {
   emptyRecurringForm,
+  jarGroupSuggestions,
   nextSort,
   parseRecurringForm,
   recurringToForm,
@@ -20,6 +22,12 @@ interface Props {
   onDone(): void;
   onClose(): void;
 }
+
+const STATUSES = [
+  { value: 'previsto', label: 'Previsto' },
+  { value: 'cobrado', label: 'Cobrado' },
+  { value: 'interno', label: 'Interno' },
+] as const;
 
 /** Crear o editar un recurrente (spec 03), con la opción de hucha o anualidad. */
 export function RecurringForm({ categories, recurring, item, onDone, onClose }: Props) {
@@ -167,8 +175,42 @@ export function RecurringForm({ categories, recurring, item, onDone, onClose }: 
                 />
                 {errors.start_ym && <span className="form-error">{errors.start_ym}</span>}
               </div>
+              <div className="field">
+                <label className="field__label" htmlFor={`${ids}-jar`}>
+                  Superhucha (opcional)
+                </label>
+                <input
+                  id={`${ids}-jar`}
+                  className="field__input"
+                  type="text"
+                  list={`${ids}-jars`}
+                  autoComplete="off"
+                  placeholder="p. ej. Mascotas"
+                  value={values.jar_group}
+                  onChange={(e) => set('jar_group', e.target.value)}
+                />
+                <datalist id={`${ids}-jars`}>
+                  {jarGroupSuggestions(recurring).map((g) => (
+                    <option key={g} value={g} />
+                  ))}
+                </datalist>
+              </div>
             </div>
           )}
+
+          <div className="field">
+            <span className="field__label">Nace como</span>
+            <Segmented<MovementStatus>
+              label="Nace como"
+              options={STATUSES}
+              value={values.initial_status}
+              onChange={(v) => set('initial_status', v)}
+            />
+            <span className="month-settings__hint">
+              Estado del movimiento al abrir cada mes. «Interno» (azul) es un cálculo interno que no
+              aparece en el banco.
+            </span>
+          </div>
 
           <Checkbox label="Activo" checked={values.active} onChange={(v) => set('active', v)} />
         </fieldset>

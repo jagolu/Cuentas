@@ -1,5 +1,6 @@
 // Escenarios de MemoryRepo con números reales (spec 06, caso A: diciembre 2026 con la plantilla → resto 16,89).
 import { describe, expect, it } from 'vitest';
+import { r2 } from '../domain';
 import { MemoryRepo } from './MemoryRepo';
 import type { MovementInput } from './Repo';
 
@@ -350,6 +351,71 @@ describe('marcador del banco', () => {
     const { repo } = await seeded();
     await expect(repo.setCheckpoint('no-existe')).rejects.toThrow('No existe el movimiento');
     expect((await repo.getSettings()).bank_checkpoint_id).toBeNull();
+  });
+
+  it('los internos (punto azul) no salen en el banco ni como pendientes ni como cobrados', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612);
+    const cobrado = await repo.saveMovement(movement(dic.id, catId('Cafés'), 2));
+    // Ajuste: ingreso ficticio de −10 € en Ajustes y el gasto de 10 € en otro sitio.
+    const ajuste = await repo.saveMovement(
+      movement(dic.id, catId('Ajustes'), -10, { status: 'interno' }),
+    );
+    expect((await repo.listCleared()).map((m) => m.id)).toEqual([cobrado]);
+    expect((await repo.listPending()).some((m) => m.id === ajuste)).toBe(false);
+    const data = await repo.monthData(dic);
+    expect(data.summary.rows.find((r) => r.id === catId('Ajustes'))!.total).toBe(-10);
+  });
+});
+
+describe('primer gasto del mes (amarillo)', () => {
+  it('se marca uno por mes y pasa a null al borrar ese movimiento', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612);
+    const ene = await repo.openMonth(202701);
+    const primero = await repo.saveMovement(movement(dic.id, catId('Cafés'), 2));
+    const enEne = await repo.saveMovement(
+      movement(ene.id, catId('Cafés'), 3, { date: '2027-01-04' }),
+    );
+
+    await repo.saveMonth(dic.id, { first_movement_id: primero });
+    await repo.saveMonth(ene.id, { first_movement_id: enEne });
+    expect((await repo.getMonth(202612))!.first_movement_id).toBe(primero);
+    expect((await repo.getMonth(202701))!.first_movement_id).toBe(enEne);
+
+    await repo.deleteMovement(primero);
+    expect((await repo.getMonth(202612))!.first_movement_id).toBeNull();
+    expect((await repo.getMonth(202701))!.first_movement_id).toBe(enEne);
+
+    await repo.saveMonth(ene.id, { first_movement_id: null });
+    expect((await repo.getMonth(202701))!.first_movement_id).toBeNull();
+    await expect(repo.saveMonth(ene.id, { first_movement_id: 'no-existe' })).rejects.toThrow(
+      'No existe el movimiento',
+    );
+  });
+});
+
+describe('recurrentes que nacen cobrados o internos', () => {
+  it('al abrir el mes cada hucha nace con su estado y solo los previstos quedan pendientes', async () => {
+    const { repo } = await seeded();
+    const recs = await repo.listRecurring();
+    const quasi = recs.find((r) => r.concept === 'Hucha vacuna Quasi')!;
+    const pienso = recs.find((r) => r.concept === 'Hucha pienso')!;
+    await repo.saveRecurring({ ...quasi, initial_status: 'interno', jar_group: ' Mascotas ' });
+    await repo.saveRecurring({ ...pienso, initial_status: 'cobrado', jar_group: 'Mascotas' });
+
+    const dic = await repo.openMonth(202612);
+    const { movements, summary } = await repo.monthData(dic);
+    const estado = (concept: string) => movements.find((m) => m.concept === concept)?.status;
+    expect(estado('Hucha vacuna Quasi (12/12)')).toBe('interno');
+    expect(estado('Hucha pienso (1/2)')).toBe('cobrado');
+    expect(estado('Hucha vacuna Termi (3/12)')).toBe('previsto');
+    expect((await repo.listRecurring()).find((r) => r.id === quasi.id)!.jar_group).toBe('Mascotas');
+    // El resto del mes no cambia (caso A: 16,89 €); solo baja lo pendiente: 4,50 + 36 = 40,50 €.
+    expect(summary.real.resto).toBe(16.89);
+    const normal = await seeded();
+    const base = await normal.repo.monthData(await normal.repo.openMonth(202612));
+    expect(r2(base.summary.pendingTotal - summary.pendingTotal)).toBe(40.5);
   });
 });
 

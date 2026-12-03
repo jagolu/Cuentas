@@ -9,6 +9,7 @@ const month = (ym: number, closed = false): Month => ({
   savings: 500,
   carry_over: 0,
   closed,
+  first_movement_id: null,
 });
 
 type HistSummary = Pick<Summary, 'expected' | 'real' | 'pct' | 'savings'>;

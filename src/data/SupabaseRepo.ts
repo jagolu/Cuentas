@@ -159,6 +159,7 @@ export class SupabaseRepo implements Repo {
       ...rest,
       concept: rest.concept.trim(),
       amount: r2(rest.amount),
+      jar_group: rest.jar_group?.trim() || null,
     });
   }
 
@@ -278,6 +279,7 @@ export class SupabaseRepo implements Repo {
     const values = defined({
       ...roundOverrides(patch),
       closed: patch.closed,
+      first_movement_id: patch.first_movement_id,
     });
     check(await this.client.from('months').update(values).eq('id', id));
   }
@@ -328,7 +330,7 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteMovement(id: string): Promise<void> {
-    // Si era el marcador del banco, la FK lo deja a null.
+    // Si era el marcador del banco o el primer gasto del mes, las FK lo dejan a null.
     check(await this.client.from('movements').delete().eq('id', id));
   }
 

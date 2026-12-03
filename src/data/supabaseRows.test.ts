@@ -28,7 +28,14 @@ describe('num', () => {
 
 describe('openMonthArgs (parámetros de la RPC open_month)', () => {
   const plan: MonthPlan = {
-    month: { ym: 202612, base_income: 2393, savings: 500, carry_over: 16.89, closed: false },
+    month: {
+      ym: 202612,
+      base_income: 2393,
+      savings: 500,
+      carry_over: 16.89,
+      closed: false,
+      first_movement_id: null,
+    },
     budgets: [{ category_id: 'gato', original: 104.24, prevision: 110 }],
     movements: [
       {
@@ -121,6 +128,14 @@ describe('filas de Supabase → tipos del dominio', () => {
     });
   });
 
+  it('recurrente: estado al nacer y superhucha (antes de la migración 0004 no vienen)', () => {
+    const base = { id: 'r1', category_id: 'c1', concept: 'Vacuna', amount: 4.5 };
+    expect(toRecurring(base)).toMatchObject({ initial_status: 'previsto', jar_group: null });
+    expect(
+      toRecurring({ ...base, initial_status: 'interno', jar_group: 'Mascotas' }),
+    ).toMatchObject({ initial_status: 'interno', jar_group: 'Mascotas' });
+  });
+
   it('mes', () => {
     expect(
       toMonth({
@@ -140,7 +155,9 @@ describe('filas de Supabase → tipos del dominio', () => {
       savings: 300,
       carry_over: -57.68,
       closed: false,
+      first_movement_id: null,
     });
+    expect(toMonth({ id: 'm1', ym: 202612, first_movement_id: 'x1' }).first_movement_id).toBe('x1');
   });
 
   it('presupuesto del mes', () => {

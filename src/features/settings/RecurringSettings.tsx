@@ -38,6 +38,12 @@ export function RecurringSettings({ categories, recurring, onChanged }: Props) {
                         hucha {r.installments} cuotas
                       </span>
                     )}
+                    {r.installments != null && r.jar_group && (
+                      <span className="chip chip--hucha">{r.jar_group}</span>
+                    )}
+                    {r.initial_status !== 'previsto' && (
+                      <span className="chip chip--muted">nace {r.initial_status}</span>
+                    )}
                     {!r.active && <span className="chip chip--muted">inactivo</span>}
                   </span>
                   <span className={`mov__amount${r.amount < 0 ? ' mov__amount--in' : ''}`}>

@@ -24,6 +24,8 @@ const rec = (
   amount,
   installments: null,
   start_ym: null,
+  initial_status: 'previsto',
+  jar_group: null,
   active: true,
   sort: 0,
   ...extra,
@@ -52,6 +54,7 @@ describe('planNewMonth', () => {
       savings: 200,
       carry_over: 134.38,
       closed: false,
+      first_movement_id: null,
     });
   });
 
@@ -91,6 +94,26 @@ describe('planNewMonth', () => {
       recurring,
     });
     expect(p.month.carry_over).toBe(0);
+  });
+
+  it('cada recurrente nace con su estado: previsto, cobrado o interno (punto azul)', () => {
+    const p = planNewMonth({
+      ym: 202612,
+      settings: { base_income: 2393, savings_default: 0 },
+      categories: [category('gato', 110)],
+      recurring: [
+        rec('Pipeta', 'gato', 19.5, { sort: 1 }),
+        rec('Vacuna', 'gato', 4.5, { sort: 2, initial_status: 'interno', jar_group: 'Mascotas' }),
+        rec('Pienso', 'gato', 36, { sort: 3, initial_status: 'cobrado', jar_group: 'Mascotas' }),
+      ],
+    });
+    expect(p.movements.map((m) => [m.concept, m.status])).toEqual([
+      ['Pipeta', 'previsto'],
+      ['Vacuna', 'interno'],
+      ['Pienso', 'cobrado'],
+    ]);
+    // El estado al nacer no cambia el presupuesto: 19,50 + 4,50 + 36 = 60 < 110.
+    expect(p.budgets).toEqual([{ category_id: 'gato', original: 110, prevision: 110 }]);
   });
 });
 

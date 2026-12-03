@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Movement } from '../../domain';
-import { dayMonth, movementAmountText } from '../../domain';
+import { STATUS_LABEL, dayMonth, movementAmountText } from '../../domain';
 
 interface Props {
   movement: Movement;
@@ -17,7 +17,7 @@ export function MovementLine({ movement: m, detail, flag = false, action }: Prop
     <div className="bank-mov">
       <span
         className={`mov__dot mov__dot--${m.status}`}
-        aria-label={m.status === 'previsto' ? 'Previsto' : 'Cobrado'}
+        aria-label={STATUS_LABEL[m.status]}
         role="img"
       />
       <span className="bank-mov__main">

@@ -1,0 +1,141 @@
+import { useId, useState } from 'react';
+import type { Movement, MovementStatus, RecurringById } from '../../domain';
+import {
+  STATUS_LABEL,
+  dayMonth,
+  groupMovements,
+  isJarMovement,
+  movementAmountText,
+} from '../../domain';
+
+/** Lo que hace falta para pintar las marcas de un movimiento. */
+export interface MovementMarksInfo {
+  /** Último revisado en el banco (🚩). */
+  checkpointId: string | null;
+  /** Primer gasto imputado del mes (amarillo). */
+  firstId: string | null;
+  /** Recurrentes por id: dicen qué es hucha (lila) y a qué superhucha pertenece. */
+  recurring: RecurringById;
+}
+
+function StatusDot({ status }: { status: MovementStatus }) {
+  return (
+    <span className={`mov__dot mov__dot--${status}`} aria-label={STATUS_LABEL[status]} role="img" />
+  );
+}
+
+function AmountText({ amount }: { amount: number }) {
+  return (
+    <span className={`mov__amount${amount < 0 ? ' mov__amount--in' : ''}`}>
+      {movementAmountText(amount)}
+    </span>
+  );
+}
+
+interface EntryProps {
+  movement: Movement;
+  marks: MovementMarksInfo;
+  onEdit(m: Movement): void;
+}
+
+function MovementButton({ movement: m, marks, onEdit }: EntryProps) {
+  const jar = isJarMovement(m, marks.recurring);
+  return (
+    <button className={`mov${jar ? ' mov--hucha' : ''}`} type="button" onClick={() => onEdit(m)}>
+      <StatusDot status={m.status} />
+      <span className="mov__concept">
+        {m.id === marks.firstId && (
+          <span className="mov__first" role="img" aria-label="Primer gasto del mes">
+            1.º
+          </span>
+        )}
+        {m.id === marks.checkpointId && (
+          <span role="img" aria-label="Último revisado en el banco">
+            🚩{' '}
+          </span>
+        )}
+        {m.concept}
+      </span>
+      <span className="mov__date">{dayMonth(m.date)}</span>
+      <AmountText amount={m.amount} />
+    </button>
+  );
+}
+
+interface JarProps {
+  name: string;
+  movements: Movement[];
+  total: number;
+  status: MovementStatus;
+  marks: MovementMarksInfo;
+  onEdit(m: Movement): void;
+}
+
+/** Superhucha: una línea con la suma; al tocarla se ven sus huchas (un nivel más). */
+function JarGroupEntry({ name, movements, total, status, marks, onEdit }: JarProps) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <>
+      <button
+        className="mov mov--hucha"
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <StatusDot status={status} />
+        <span className="mov__jar">
+          {open ? '▾' : '▸'} {name}
+          <span className="mov__count">
+            {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+          </span>
+        </span>
+        <span />
+        <AmountText amount={total} />
+      </button>
+      {open && (
+        <ul className="mov-list mov-list--jar" id={listId}>
+          {movements.map((m) => (
+            <li key={m.id}>
+              <MovementButton movement={m} marks={marks} onEdit={onEdit} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+interface Props {
+  movements: Movement[];
+  marks: MovementMarksInfo;
+  onEdit(m: Movement): void;
+}
+
+/** Movimientos de una categoría, con las huchas de una misma superhucha agrupadas. */
+export function MovementEntries({ movements, marks, onEdit }: Props) {
+  const items = groupMovements(movements, marks.recurring);
+  return (
+    <ul className="mov-list">
+      {items.map((item) =>
+        item.kind === 'movement' ? (
+          <li key={item.movement.id}>
+            <MovementButton movement={item.movement} marks={marks} onEdit={onEdit} />
+          </li>
+        ) : (
+          <li key={`jar:${item.name}`}>
+            <JarGroupEntry
+              name={item.name}
+              movements={item.movements}
+              total={item.total}
+              status={item.status}
+              marks={marks}
+              onEdit={onEdit}
+            />
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}

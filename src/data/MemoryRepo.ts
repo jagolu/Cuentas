@@ -175,6 +175,8 @@ export class MemoryRepo implements Repo {
       amount: r2(input.amount),
       installments: input.installments,
       start_ym: input.start_ym,
+      initial_status: input.initial_status,
+      jar_group: input.jar_group?.trim() || null,
       active: input.active,
       sort: input.sort,
     };
@@ -265,6 +267,10 @@ export class MemoryRepo implements Repo {
     if (patch.savings !== undefined) month.savings = r2(patch.savings);
     if (patch.carry_over !== undefined) month.carry_over = r2(patch.carry_over);
     if (patch.closed !== undefined) month.closed = patch.closed;
+    if (patch.first_movement_id !== undefined) {
+      if (patch.first_movement_id !== null) this.movementOrThrow(patch.first_movement_id);
+      month.first_movement_id = patch.first_movement_id;
+    }
     this.persist();
   }
 
@@ -390,12 +396,20 @@ export class MemoryRepo implements Repo {
     }
   }
 
-  /** Borra movimientos y limpia el marcador del banco si apuntaba a uno (on delete set null). */
+  /**
+   * Borra movimientos y limpia el marcador del banco y el primer gasto del mes si apuntaban
+   * a uno (on delete set null).
+   */
   private removeMovements(predicate: (m: Movement) => boolean): void {
     const removed = new Set(this.state.movements.filter(predicate).map((m) => m.id));
     this.state.movements = this.state.movements.filter((m) => !removed.has(m.id));
     const checkpoint = this.state.settings.bank_checkpoint_id;
     if (checkpoint && removed.has(checkpoint)) this.state.settings.bank_checkpoint_id = null;
+    for (const month of this.state.months) {
+      if (month.first_movement_id && removed.has(month.first_movement_id)) {
+        month.first_movement_id = null;
+      }
+    }
   }
 
   private monthOrThrow(id: string): Month {
@@ -429,6 +443,16 @@ export class MemoryRepo implements Repo {
     try {
       const parsed = JSON.parse(raw) as Partial<State>;
       const state = { ...emptyState(), ...parsed };
+      // Datos del modo demo guardados antes de la migración 0004: campos nuevos con su valor por defecto.
+      state.months = state.months.map((m) => ({
+        ...m,
+        first_movement_id: m.first_movement_id ?? null,
+      }));
+      state.recurring = state.recurring.map((r) => ({
+        ...r,
+        initial_status: r.initial_status ?? 'previsto',
+        jar_group: r.jar_group ?? null,
+      }));
       this.lastTimestamp = Math.max(
         0,
         ...state.movements.map((m) => Date.parse(m.created_at) || 0),

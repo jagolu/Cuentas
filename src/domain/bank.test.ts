@@ -9,6 +9,7 @@ const month = (id: string, ym: number, closed = false): Month => ({
   savings: 500,
   carry_over: 0,
   closed,
+  first_movement_id: null,
 });
 
 const mov = (

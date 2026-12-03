@@ -48,6 +48,13 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Mes: el original es de solo lectura; se cambia desde Ajustes y se aplica al mes actual y a los siguientes abiertos (no a los anteriores ni a los cerrados), junto con el previsto.
 - [x] Formulario de movimiento: el signo del importe activa Gasto/Ingreso automáticamente.
 
+## Fase 8 · Marcas y superhuchas (diciembre 2026)
+- [x] Marca amarilla "1.º" para el primer gasto imputado del mes (`months.first_movement_id`, una por mes).
+- [x] Estado "Interno" (punto azul) para ajustes y huchas que no pasan por el banco: cuenta como gastado y no sale en Banco.
+- [x] Recurrentes: "Nace como" Previsto / Cobrado / Interno.
+- [x] Huchas en lila y agrupadas por "superhucha" (alias) en el detalle de la categoría, con un nivel desplegable.
+- [x] Migración `0004_marcas_y_superhuchas.sql`.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).

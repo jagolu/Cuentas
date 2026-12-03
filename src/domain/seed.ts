@@ -70,6 +70,8 @@ const RECURRING_DATA: readonly RecurringData[] = [
 export const SEED_RECURRING: readonly SeedRecurring[] = RECURRING_DATA.map((r, i) => ({
   installments: null,
   start_ym: null,
+  initial_status: 'previsto' as const,
+  jar_group: null,
   ...r,
   sort: i + 1,
 }));

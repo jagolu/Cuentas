@@ -36,6 +36,7 @@ export function num(value: unknown): number {
 const str = (value: unknown): string => (value == null ? '' : String(value));
 const strOrNull = (value: unknown): string | null => (value == null ? null : String(value));
 const intOrNull = (value: unknown): number | null => (value == null ? null : Number(value));
+const status = (value: unknown): MovementStatus => str(value) as MovementStatus;
 
 export const toSettings = (r: Row): Settings => ({
   base_income: num(r.base_income),
@@ -61,6 +62,8 @@ export const toRecurring = (r: Row): Recurring => ({
   amount: num(r.amount),
   installments: intOrNull(r.installments),
   start_ym: intOrNull(r.start_ym),
+  initial_status: status(r.initial_status ?? 'previsto'),
+  jar_group: strOrNull(r.jar_group),
   active: Boolean(r.active),
   sort: Number(r.sort) || 0,
 });
@@ -72,6 +75,7 @@ export const toMonth = (r: Row): Month => ({
   savings: num(r.savings),
   carry_over: num(r.carry_over),
   closed: Boolean(r.closed),
+  first_movement_id: strOrNull(r.first_movement_id),
 });
 
 export const toBudget = (r: Row): MonthBudget => ({
@@ -88,7 +92,7 @@ export const toMovement = (r: Row): Movement => ({
   date: str(r.date),
   amount: num(r.amount),
   concept: str(r.concept),
-  status: str(r.status) as MovementStatus,
+  status: status(r.status),
   recurring_id: strOrNull(r.recurring_id),
   created_at: str(r.created_at),
 });

@@ -17,10 +17,17 @@
   --previsto: #f59e0b;
   --cobrado: #16a34a;
   --extra: #dc2626;
+  /* Interno (no pasa por el banco: ajustes, huchas internas), huchas y primer gasto del mes. */
+  --interno: #2563eb;
+  --hucha: #a855f7;
+  --hucha-bg: #f5edff;
+  --primero: #eab308;
   /* Variantes para texto, con contraste AA (≥ 4,5:1) sobre --color-surface. */
   --previsto-text: #b45309;
   --cobrado-text: #15803d;
   --extra-text: #c81e1e;
+  --hucha-text: #7e22ce;
+  --primero-text: #713f12;
   --space: 16px;
   --tab-bar-height: 60px;
   --touch-min: 44px;
@@ -53,9 +60,13 @@
     --color-demo-border: #b7791f;
     --color-demo-text: #fcd34d;
     --cobrado: #22c55e;
+    --interno: #60a5fa;
+    --hucha: #c084fc;
+    --hucha-bg: #2a1d38;
     --previsto-text: #fbbf24;
     --cobrado-text: #4ade80;
     --extra-text: #f87171;
+    --hucha-text: #d8b4fe;
   }
 }
 
@@ -427,6 +438,11 @@ h1 {
   background: var(--color-bg);
 }
 
+.chip--hucha {
+  color: var(--hucha-text);
+  background: var(--hucha-bg);
+}
+
 .bar {
   display: flex;
   height: 8px;
@@ -741,6 +757,49 @@ h1 {
 
 .mov__dot--cobrado {
   background: var(--cobrado);
+}
+
+.mov__dot--interno {
+  background: var(--interno);
+}
+
+/* Huchas en lila: borde izquierdo y fondo suave; el punto sigue diciendo el estado. */
+.mov--hucha {
+  padding-left: 8px;
+  background: var(--hucha-bg);
+  box-shadow: inset 3px 0 0 var(--hucha);
+}
+
+.mov__jar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--hucha-text);
+}
+
+.mov__count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.mov-list--jar {
+  margin: 0 0 4px 16px;
+  padding-left: 8px;
+  border-left: 2px solid var(--hucha);
+}
+
+/* Primer gasto imputado en el mes (el amarillo del Excel). */
+.mov__first {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--primero-text);
+  background: var(--primero);
+  border-radius: 999px;
 }
 
 .mov__concept {

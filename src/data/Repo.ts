@@ -24,7 +24,9 @@ export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string 
 
 /** Lo que se puede corregir en la vista previa antes de abrir un mes. */
 export type MonthOverrides = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over'>>;
-export type MonthPatch = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over' | 'closed'>>;
+export type MonthPatch = Partial<
+  Pick<Month, 'base_income' | 'savings' | 'carry_over' | 'closed' | 'first_movement_id'>
+>;
 
 export interface ListClearedOptions {
   /** `created_at` exclusivo. */
@@ -104,7 +106,7 @@ export interface Repo {
 
   // movimientos y banco
   saveMovement(m: MovementInput): Promise<string>;
-  /** Si era el marcador del banco, el marcador pasa a `null`. */
+  /** Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. */
   deleteMovement(id: string): Promise<void>;
   /** `null` si no existe (p. ej. para pintar el marcador del banco). */
   getMovement(id: string): Promise<Movement | null>;
