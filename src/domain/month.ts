@@ -1,6 +1,35 @@
-// Helpers de meses como entero YYYYMM (p. ej. 202612).
-// Portado de docs/reference/logic.js. El resto de helpers (ymAdd, ymLabel…) llega en la fase 1.
+// Helpers de meses como entero YYYYMM (p. ej. 202612). Portado de docs/reference/logic.js.
+
+/** Índice absoluto de mes (año × 12 + mes − 1), para sumar y restar meses. */
+export const ymToIndex = (ym: number): number => Math.floor(ym / 100) * 12 + ((ym % 100) - 1);
+export const indexToYm = (i: number): number => Math.floor(i / 12) * 100 + (i % 12) + 1;
+
+/** Suma (o resta, con n negativo) meses a un YYYYMM. */
+export const ymAdd = (ym: number, n: number): number => indexToYm(ymToIndex(ym) + n);
+
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+] as const;
+
+/** "diciembre 2026" */
+export const ymLabel = (ym: number): string =>
+  `${MESES[(ym % 100) - 1] ?? '?'} ${Math.floor(ym / 100)}`;
 
 /** Mes (YYYYMM) de una fecha, en hora local. Por defecto, el mes actual. */
 export const ymFromDate = (d: Date = new Date()): number =>
   d.getFullYear() * 100 + d.getMonth() + 1;
+
+/** Día 1 del mes en formato ISO: "2026-12-01". */
+export const ymFirstDay = (ym: number): string =>
+  `${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}-01`;

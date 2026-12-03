@@ -9,7 +9,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] `vercel.json` con el rewrite de SPA. `.env.example` ya existe.
 
 ## Fase 1 · Dominio (sin UI)
-- [ ] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
+- [x] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
 - [ ] Portar `docs/reference/seed.js` a `src/domain/seed.ts`.
 - [ ] Portar **todos** los tests de `docs/reference/logic.test.mjs` a Vitest. Deben pasar los casos A–E de la spec 06.
 

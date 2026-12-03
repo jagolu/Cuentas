@@ -1,0 +1,151 @@
+// Tipos del dominio. Los importes son `number` ya normalizados (Supabase puede devolver `numeric` como string).
+
+export type Group = 'fijo' | 'opcional';
+export type MovementStatus = 'previsto' | 'cobrado';
+
+export interface Settings {
+  base_income: number;
+  savings_default: number;
+  bank_checkpoint_id: string | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  grp: Group;
+  /** Presupuesto mensual "libre" (bloque "Static PREV"). */
+  budget: number;
+  /** Categorías con el mismo texto comparten presupuesto. */
+  pool: string | null;
+  /** Se paga desde otra cuenta (Caja Rural). */
+  external: boolean;
+  sort: number;
+  active: boolean;
+}
+
+export interface Recurring {
+  id: string;
+  category_id: string;
+  concept: string;
+  amount: number;
+  /** Huchas o anualidades: N cuotas, la 1/N cae en `start_ym`. */
+  installments: number | null;
+  start_ym: number | null;
+  active: boolean;
+  sort: number;
+}
+
+export interface Month {
+  id: string;
+  /** YYYYMM, p. ej. 202612 */
+  ym: number;
+  base_income: number;
+  savings: number;
+  /** Resto del mes anterior (+ sobró, − me pasé). */
+  carry_over: number;
+  closed: boolean;
+}
+
+export interface MonthBudget {
+  month_id: string;
+  category_id: string;
+  original: number;
+  prevision: number;
+}
+
+export interface Movement {
+  id: string;
+  month_id: string;
+  category_id: string;
+  /** Fecha ISO `YYYY-MM-DD`. */
+  date: string;
+  /** Positivo = gasto. Negativo = ingreso o devolución. */
+  amount: number;
+  concept: string;
+  status: MovementStatus;
+  recurring_id: string | null;
+  created_at: string;
+}
+
+// ---------- Entradas mínimas de los cálculos ----------
+
+/** Lo que necesitan los cálculos de una categoría (una `Category` completa también vale). */
+export interface CalcCategory {
+  id: string;
+  grp: Group;
+  budget?: number;
+  pool?: string | null;
+  external?: boolean;
+}
+
+export type CalcMovement = Pick<Movement, 'category_id' | 'amount' | 'status'>;
+export type BudgetValues = Pick<MonthBudget, 'original' | 'prevision'>;
+/** Presupuestos del mes por `category_id`. */
+export type BudgetMap = Partial<Record<string, BudgetValues>>;
+export type MonthTotals = Pick<Month, 'base_income' | 'savings' | 'carry_over'>;
+
+// ---------- Resultados ----------
+
+export interface CategoryCalc {
+  original: number;
+  prevision: number;
+  /** Suma de movimientos, incluidos los previstos. */
+  spent: number;
+  /** Parte de `spent` que aún no se ha cobrado. */
+  pending: number;
+  /** Presupuesto aún sin gastar: la línea "(PREV)". */
+  remaining: number;
+  /** "EXTRA-->": exceso sobre el presupuesto original. */
+  extra: number;
+  /** Lo que se pasa pero lo cubre otra categoría de la bolsa. */
+  covered: number;
+  /** spent + remaining: lo que cuenta en el resumen. */
+  total: number;
+}
+
+export type CategoryRow<C extends CalcCategory = CalcCategory> = C & CategoryCalc;
+
+export interface PoolInfo {
+  name: string;
+  members: string[];
+  prevision: number;
+  spent: number;
+  original: number;
+  extra: number;
+}
+
+export interface GroupTotals {
+  fijos: number;
+  opcionales: number;
+  ahorro: number;
+  resto: number;
+}
+
+export interface Summary<C extends CalcCategory = CalcCategory> {
+  base: number;
+  carry: number;
+  savings: number;
+  rows: CategoryRow<C>[];
+  pools: Record<string, PoolInfo>;
+  expected: GroupTotals;
+  real: GroupTotals;
+  pct: { fijos: number; opcionales: number; ahorro: number };
+  /** "Caixa" = Base − Σ total de categorías externas. */
+  toMainAccount: number;
+  /** Σ importes de movimientos previstos. */
+  pendingTotal: number;
+  /** Σ remaining: previsto pero aún sin apuntar. */
+  budgetLeft: number;
+}
+
+// ---------- Abrir mes ----------
+
+export type NewMonth = Omit<Month, 'id'>;
+export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
+export type NewMovement = Omit<Movement, 'id' | 'month_id' | 'created_at'>;
+
+export interface MonthPlan {
+  month: NewMonth;
+  budgets: NewMonthBudget[];
+  movements: NewMovement[];
+}
