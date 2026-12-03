@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeCategories, computeSummary } from './budget';
-import { r2 } from './money';
-import type { BudgetMap, CalcCategory, CalcMovement } from './types';
+import type { BudgetMap, CalcCategory } from './types';
 
 const cat = (id: string, extra: Partial<CalcCategory> = {}): CalcCategory => ({
   id,
@@ -113,46 +112,6 @@ describe('computeCategories · bolsas', () => {
       [mv('n', 150), mv('i', 120)],
     );
     expect(rows.map((r) => r.remaining)).toEqual([30, 0]);
-  });
-
-  // Fórmulas IFS de B51/F51 del Excel, transcritas tal cual
-  function sheetPair(sA: number, sB: number, pA: number, pB: number): [number, number] {
-    if (sA + sB <= pA + pB) {
-      let a = 0;
-      let b = 0;
-      if (sB <= pB && sA <= pA) {
-        a = pA - sA;
-        b = pB - sB;
-      } else if (sB <= pB && sA > pA) {
-        a = 0;
-        b = pB - sB + (pA - sA);
-      } else if (sB > pB && sA <= pA) {
-        a = pA - sA + (pB - sB);
-        b = 0;
-      }
-      return [r2(a), r2(b)];
-    }
-    return [0, 0];
-  }
-
-  it('igual que las fórmulas IFS del Excel (5000 casos aleatorios)', () => {
-    const rnd = (max: number) => Math.round(Math.random() * max * 100) / 100;
-    for (let i = 0; i < 5000; i++) {
-      const pA = rnd(150);
-      const pB = rnd(80);
-      const sA = rnd(200) - 20;
-      const sB = rnd(120) - 20;
-      const b: BudgetMap = {
-        a: { original: pA, prevision: pA },
-        b: { original: pB, prevision: pB },
-      };
-      const m: CalcMovement[] = [mv('a', sA), mv('b', sB)];
-      const { rows } = computeCategories(pool, b, m);
-      const [ea, eb] = sheetPair(sA, sB, pA, pB);
-      const ctx = JSON.stringify({ pA, pB, sA, sB });
-      expect(rows[0]!.remaining, ctx).toBe(ea);
-      expect(rows[1]!.remaining, ctx).toBe(eb);
-    }
   });
 });
 

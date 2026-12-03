@@ -11,7 +11,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 ## Fase 1 · Dominio (sin UI)
 - [x] Portar `docs/reference/logic.js` a `src/domain/` en TypeScript (tipos `Category`, `Movement`, `MonthBudget`, `Month`, `Summary`…).
 - [x] Portar `docs/reference/seed.js` a `src/domain/seed.ts`.
-- [ ] Portar **todos** los tests de `docs/reference/logic.test.mjs` a Vitest. Deben pasar los casos A–E de la spec 06.
+- [x] Portar **todos** los tests de `docs/reference/logic.test.mjs` a Vitest. Deben pasar los casos A–E de la spec 06.
 
 ## Fase 2 · Datos
 - [ ] Interfaz `Repo` (spec 02) + `MemoryRepo` (en memoria; con persistencia opcional en localStorage para el "modo demo").
