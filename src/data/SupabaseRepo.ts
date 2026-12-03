@@ -1,0 +1,444 @@
+// Repositorio sobre Supabase (Postgres + Auth + RLS). Esquema: supabase/migrations/0001_init.sql.
+// RLS filtra por usuario, así que las consultas no necesitan `user_id` (lo rellena `default auth.uid()`).
+// Los cálculos se hacen igual que en MemoryRepo, con derive.ts.
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
+import {
+  SEED_CATEGORIES,
+  SEED_RECURRING,
+  SEED_SETTINGS,
+  planNewMonth,
+  r2,
+  ymLabel,
+} from '../domain';
+import type { BudgetValues, Month, Movement, Settings } from '../domain';
+import { buildHistory, buildMonthData, byDateThenCreated } from './derive';
+import type {
+  BackupJson,
+  CategoryInput,
+  HistoryEntry,
+  MonthData,
+  MonthOverrides,
+  MonthPatch,
+  MonthPreview,
+  MovementInput,
+  RecurringInput,
+  Repo,
+  User,
+} from './Repo';
+import { toBudget, toCategory, toMonth, toMovement, toRecurring, toSettings } from './supabaseRows';
+import type { Row } from './supabaseRows';
+
+/** PostgREST devuelve como mucho 1000 filas por petición: las listas grandes se piden por páginas. */
+const PAGE = 1000;
+
+type Result<T> = { data: T; error: PostgrestError | null };
+
+function check<T>({ data, error }: Result<T>): T {
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Resultado de una lista: sin error, `null` se trata como lista vacía. */
+function list<T>(res: Result<T[] | null>): T[] {
+  return check(res) ?? [];
+}
+
+/** Resultado de `.single()`: tiene que haber fila. */
+function one<T>(res: Result<T | null>): T {
+  const data = check(res);
+  if (data == null) throw new Error('Supabase no devolvió la fila esperada.');
+  return data;
+}
+
+/** Valores que se pueden escribir tal cual (sin `undefined`, importes redondeados). */
+function defined<T extends object>(obj: T): Partial<T> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
+
+export class SupabaseRepo implements Repo {
+  constructor(private readonly client: SupabaseClient) {}
+
+  // ---------- auth ----------
+
+  async currentUser(): Promise<User | null> {
+    const { data, error } = await this.client.auth.getSession();
+    if (error) throw new Error(error.message);
+    const user = data.session?.user;
+    return user ? { id: user.id, email: user.email ?? '' } : null;
+  }
+
+  async signIn(email: string, password: string): Promise<User> {
+    const { data, error } = await this.client.auth.signInWithPassword({ email, password });
+    if (error || !data.user) throw new Error('Email o contraseña incorrectos');
+    return { id: data.user.id, email: data.user.email ?? email };
+  }
+
+  async signOut(): Promise<void> {
+    const { error } = await this.client.auth.signOut();
+    if (error) throw new Error(error.message);
+  }
+
+  // ---------- settings ----------
+
+  /** La fila de settings se crea al primer acceso (spec 02). */
+  async getSettings(): Promise<Settings> {
+    const row = check(await this.client.from('settings').select('*').maybeSingle<Row>());
+    if (row) return toSettings(row);
+    const created = one(await this.client.from('settings').insert({}).select('*').single<Row>());
+    return toSettings(created);
+  }
+
+  async saveSettings(patch: Partial<Settings>): Promise<void> {
+    await this.getSettings();
+    const values = defined({
+      base_income: patch.base_income === undefined ? undefined : r2(patch.base_income),
+      savings_default: patch.savings_default === undefined ? undefined : r2(patch.savings_default),
+      bank_checkpoint_id: patch.bank_checkpoint_id,
+    });
+    check(
+      await this.client
+        .from('settings')
+        .update({ ...values, updated_at: new Date().toISOString() })
+        .eq('user_id', await this.userId()),
+    );
+  }
+
+  // ---------- categorías ----------
+
+  async listCategories() {
+    const rows = list(
+      await this.client.from('categories').select('*').order('sort').order('name').returns<Row[]>(),
+    );
+    return rows.map(toCategory);
+  }
+
+  async saveCategory(input: CategoryInput): Promise<string> {
+    const { id, ...rest } = input;
+    const values = {
+      ...rest,
+      name: rest.name.trim(),
+      budget: r2(rest.budget),
+      pool: rest.pool?.trim() || null,
+    };
+    return this.insertOrUpdate('categories', id, values);
+  }
+
+  async deleteCategory(id: string): Promise<void> {
+    const { count, error } = await this.client
+      .from('movements')
+      .select('id', { count: 'exact', head: true })
+      .eq('category_id', id);
+    if (error) throw new Error(error.message);
+    if (count) throw new Error('La categoría tiene movimientos: desactívala en vez de borrarla.');
+    // Sus recurrentes y presupuestos se borran en cascada.
+    check(await this.client.from('categories').delete().eq('id', id));
+  }
+
+  // ---------- recurrentes ----------
+
+  async listRecurring() {
+    const rows = list(
+      await this.client.from('recurring').select('*').order('sort').order('id').returns<Row[]>(),
+    );
+    return rows.map(toRecurring);
+  }
+
+  async saveRecurring(input: RecurringInput): Promise<string> {
+    const { id, ...rest } = input;
+    return this.insertOrUpdate('recurring', id, {
+      ...rest,
+      concept: rest.concept.trim(),
+      amount: r2(rest.amount),
+    });
+  }
+
+  async deleteRecurring(id: string): Promise<void> {
+    // Los movimientos que generó se quedan con recurring_id = null (on delete set null).
+    check(await this.client.from('recurring').delete().eq('id', id));
+  }
+
+  async isEmpty(): Promise<boolean> {
+    const { count, error } = await this.client
+      .from('categories')
+      .select('id', { count: 'exact', head: true });
+    if (error) throw new Error(error.message);
+    return !count;
+  }
+
+  async seedFromExcel(): Promise<void> {
+    if (!(await this.isEmpty())) {
+      throw new Error(
+        'Ya hay categorías: la configuración del Excel solo se carga la primera vez.',
+      );
+    }
+    const inserted = list(
+      await this.client
+        .from('categories')
+        .insert(
+          SEED_CATEGORIES.map((c) => ({
+            name: c.name,
+            grp: c.grp,
+            budget: c.budget,
+            pool: c.pool,
+            external: c.external,
+            sort: c.sort,
+            active: true,
+          })),
+        )
+        .select('id, name')
+        .returns<Row[]>(),
+    );
+    try {
+      const idByName = new Map(inserted.map((r) => [String(r.name), String(r.id)]));
+      const idByKey = new Map(SEED_CATEGORIES.map((c) => [c.key, idByName.get(c.name)]));
+      const recurring = SEED_RECURRING.map(({ cat, ...r }) => {
+        const category_id = idByKey.get(cat);
+        if (!category_id) throw new Error(`Recurrente sin categoría en el seed: ${cat}`);
+        return { ...r, category_id, active: true };
+      });
+      check(await this.client.from('recurring').insert(recurring));
+      await this.saveSettings(SEED_SETTINGS);
+    } catch (e) {
+      // Deshacer: borrar las categorías borra en cascada los recurrentes ya insertados.
+      await this.client
+        .from('categories')
+        .delete()
+        .in(
+          'id',
+          inserted.map((r) => String(r.id)),
+        );
+      throw e;
+    }
+  }
+
+  // ---------- meses ----------
+
+  async listMonths(): Promise<Month[]> {
+    const rows = list(
+      await this.client
+        .from('months')
+        .select('*')
+        .order('ym', { ascending: false })
+        .returns<Row[]>(),
+    );
+    return rows.map(toMonth);
+  }
+
+  async getMonth(ym: number): Promise<Month | null> {
+    const row = check(await this.client.from('months').select('*').eq('ym', ym).maybeSingle<Row>());
+    return row ? toMonth(row) : null;
+  }
+
+  async previewNewMonth(ym: number): Promise<MonthPreview> {
+    const [settings, categories, recurring, prevRow] = await Promise.all([
+      this.getSettings(),
+      this.listCategories(),
+      this.listRecurring(),
+      this.client
+        .from('months')
+        .select('*')
+        .lt('ym', ym)
+        .order('ym', { ascending: false })
+        .limit(1)
+        .maybeSingle<Row>()
+        .then(check),
+    ]);
+    const prev = prevRow ? toMonth(prevRow) : null;
+    const previousResto = prev ? (await this.monthData(prev)).summary.real.resto : 0;
+    const plan = planNewMonth({ ym, settings, categories, recurring, previousResto });
+    return { prev, plan };
+  }
+
+  async openMonth(ym: number, overrides: MonthOverrides = {}): Promise<Month> {
+    if (await this.getMonth(ym)) throw new Error(`${ymLabel(ym)} ya está abierto.`);
+    const { plan } = await this.previewNewMonth(ym);
+    const values = { ...plan.month, ...roundOverrides(overrides) };
+
+    const { data, error } = await this.client
+      .from('months')
+      .insert(values)
+      .select('*')
+      .single<Row>();
+    if (error?.code === '23505') throw new Error(`${ymLabel(ym)} ya está abierto.`);
+    if (error || !data) throw new Error(error?.message ?? 'No se pudo abrir el mes.');
+    const month = toMonth(data);
+
+    // Provisional hasta la RPC open_month (migración 0002): si falla un paso, se borra el mes
+    // y con él, en cascada, lo que se hubiera insertado.
+    try {
+      if (plan.budgets.length) {
+        check(
+          await this.client
+            .from('month_budgets')
+            .insert(plan.budgets.map((b) => ({ ...b, month_id: month.id }))),
+        );
+      }
+      if (plan.movements.length) {
+        check(
+          await this.client
+            .from('movements')
+            .insert(plan.movements.map((m) => ({ ...m, month_id: month.id }))),
+        );
+      }
+    } catch (e) {
+      await this.client.from('months').delete().eq('id', month.id);
+      throw e;
+    }
+    return month;
+  }
+
+  async saveMonth(id: string, patch: MonthPatch): Promise<void> {
+    const values = defined({
+      ...roundOverrides(patch),
+      closed: patch.closed,
+    });
+    check(await this.client.from('months').update(values).eq('id', id));
+  }
+
+  async deleteMonth(id: string): Promise<void> {
+    // Presupuestos y movimientos se borran en cascada; el marcador del banco pasa a null.
+    check(await this.client.from('months').delete().eq('id', id));
+  }
+
+  async monthData(month: Month): Promise<MonthData> {
+    const [categories, budgets, movements] = await Promise.all([
+      this.listCategories(),
+      this.selectAll('month_budgets', { month_id: month.id }),
+      this.selectAll('movements', { month_id: month.id }),
+    ]);
+    return buildMonthData(month, categories, budgets.map(toBudget), movements.map(toMovement));
+  }
+
+  async saveBudget(
+    monthId: string,
+    categoryId: string,
+    patch: Partial<BudgetValues>,
+  ): Promise<void> {
+    const values = defined({
+      original: patch.original === undefined ? undefined : r2(patch.original),
+      prevision: patch.prevision === undefined ? undefined : r2(patch.prevision),
+    });
+    // Upsert: si la fila no existía (categoría creada a mitad de mes), lo que no venga queda en 0.
+    check(
+      await this.client
+        .from('month_budgets')
+        .upsert(
+          { month_id: monthId, category_id: categoryId, ...values },
+          { onConflict: 'month_id,category_id' },
+        ),
+    );
+  }
+
+  // ---------- movimientos y banco ----------
+
+  async saveMovement(input: MovementInput): Promise<string> {
+    const { id, ...rest } = input;
+    return this.insertOrUpdate('movements', id, {
+      ...rest,
+      amount: r2(rest.amount),
+      concept: rest.concept.trim(),
+    });
+  }
+
+  async deleteMovement(id: string): Promise<void> {
+    // Si era el marcador del banco, la FK lo deja a null.
+    check(await this.client.from('movements').delete().eq('id', id));
+  }
+
+  async listPending(): Promise<Movement[]> {
+    const [months, rows] = await Promise.all([
+      this.listMonths(),
+      this.selectAll('movements', { status: 'previsto' }),
+    ]);
+    const ymById = new Map(months.map((m) => [m.id, m.ym]));
+    return rows
+      .map(toMovement)
+      .sort(
+        (a, b) =>
+          (ymById.get(a.month_id) ?? 0) - (ymById.get(b.month_id) ?? 0) || byDateThenCreated(a, b),
+      );
+  }
+
+  async setCheckpoint(id: string | null): Promise<void> {
+    await this.saveSettings({ bank_checkpoint_id: id });
+  }
+
+  // ---------- histórico y copia ----------
+
+  async history(): Promise<HistoryEntry[]> {
+    const { months, categories, month_budgets, movements } = await this.loadAll();
+    return buildHistory(months, categories, month_budgets, movements);
+  }
+
+  async exportAll(): Promise<BackupJson> {
+    const [settings, all] = await Promise.all([this.getSettings(), this.loadAll()]);
+    return { version: 1, exported_at: new Date().toISOString(), settings, ...all };
+  }
+
+  // ---------- internos ----------
+
+  /** Carga en bloque (unas pocas peticiones, no una por mes). */
+  private async loadAll() {
+    const [categories, recurring, months, budgets, movements] = await Promise.all([
+      this.listCategories(),
+      this.listRecurring(),
+      this.listMonths(),
+      this.selectAll('month_budgets'),
+      this.selectAll('movements'),
+    ]);
+    return {
+      categories,
+      recurring,
+      months,
+      month_budgets: budgets.map(toBudget),
+      movements: movements.map(toMovement),
+    };
+  }
+
+  /**
+   * Todas las filas de una tabla que cumplan `eq` (columna = valor), de 1000 en 1000.
+   * Se ordena por la clave primaria para que la paginación sea estable.
+   */
+  private async selectAll(
+    table: 'movements' | 'month_budgets',
+    eq: Record<string, string> = {},
+  ): Promise<Row[]> {
+    const key = table === 'movements' ? ['id'] : ['month_id', 'category_id'];
+    const out: Row[] = [];
+    for (let from = 0; ; from += PAGE) {
+      let query = this.client.from(table).select('*');
+      for (const [column, value] of Object.entries(eq)) query = query.eq(column, value);
+      for (const column of key) query = query.order(column);
+      const page = list(await query.range(from, from + PAGE - 1).returns<Row[]>());
+      out.push(...page);
+      if (page.length < PAGE) return out;
+    }
+  }
+
+  private async insertOrUpdate(
+    table: string,
+    id: string | undefined,
+    values: object,
+  ): Promise<string> {
+    if (id) {
+      check(await this.client.from(table).update(values).eq('id', id));
+      return id;
+    }
+    const row = one(await this.client.from(table).insert(values).select('id').single<Row>());
+    return String(row.id);
+  }
+
+  private async userId(): Promise<string> {
+    const user = await this.currentUser();
+    if (!user) throw new Error('No hay sesión iniciada.');
+    return user.id;
+  }
+}
+
+function roundOverrides(o: MonthOverrides): MonthOverrides {
+  return defined({
+    base_income: o.base_income === undefined ? undefined : r2(o.base_income),
+    savings: o.savings === undefined ? undefined : r2(o.savings),
+    carry_over: o.carry_over === undefined ? undefined : r2(o.carry_over),
+  });
+}

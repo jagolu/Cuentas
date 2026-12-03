@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import {
+  num,
+  toBudget,
+  toCategory,
+  toMonth,
+  toMovement,
+  toRecurring,
+  toSettings,
+} from './supabaseRows';
+
+describe('num', () => {
+  it('convierte numeric de Postgres (string o number) a number con 2 decimales', () => {
+    expect(num('1234.56')).toBe(1234.56);
+    expect(num('-8.10')).toBe(-8.1);
+    expect(num(19.5)).toBe(19.5);
+    expect(num('0.105')).toBe(0.11);
+  });
+
+  it('null, undefined o basura cuentan como 0', () => {
+    expect(num(null)).toBe(0);
+    expect(num(undefined)).toBe(0);
+    expect(num('abc')).toBe(0);
+  });
+});
+
+describe('filas de Supabase → tipos del dominio', () => {
+  it('settings', () => {
+    expect(
+      toSettings({
+        user_id: 'u',
+        base_income: '2393.00',
+        savings_default: '500.00',
+        bank_checkpoint_id: null,
+        updated_at: '2026-12-03T10:00:00Z',
+      }),
+    ).toEqual({ base_income: 2393, savings_default: 500, bank_checkpoint_id: null });
+  });
+
+  it('categoría: quita user_id y created_at y normaliza budget', () => {
+    expect(
+      toCategory({
+        id: 'c1',
+        user_id: 'u',
+        name: 'Jueguitos',
+        grp: 'opcional',
+        budget: '100.00',
+        pool: 'Javi',
+        external: false,
+        sort: 9,
+        active: true,
+        created_at: 'x',
+      }),
+    ).toEqual({
+      id: 'c1',
+      name: 'Jueguitos',
+      grp: 'opcional',
+      budget: 100,
+      pool: 'Javi',
+      external: false,
+      sort: 9,
+      active: true,
+    });
+  });
+
+  it('recurrente con y sin cuotas', () => {
+    const base = {
+      id: 'r1',
+      user_id: 'u',
+      category_id: 'c1',
+      concept: 'Hucha pienso',
+      amount: '36.00',
+      active: true,
+      sort: 11,
+      created_at: 'x',
+    };
+    expect(toRecurring({ ...base, installments: 2, start_ym: 202612 })).toMatchObject({
+      amount: 36,
+      installments: 2,
+      start_ym: 202612,
+    });
+    expect(toRecurring({ ...base, installments: null, start_ym: null })).toMatchObject({
+      installments: null,
+      start_ym: null,
+    });
+  });
+
+  it('mes', () => {
+    expect(
+      toMonth({
+        id: 'm1',
+        user_id: 'u',
+        ym: 202612,
+        base_income: '2393',
+        savings: '300.00',
+        carry_over: '-57.68',
+        closed: false,
+        created_at: 'x',
+      }),
+    ).toEqual({
+      id: 'm1',
+      ym: 202612,
+      base_income: 2393,
+      savings: 300,
+      carry_over: -57.68,
+      closed: false,
+    });
+  });
+
+  it('presupuesto del mes', () => {
+    expect(
+      toBudget({
+        month_id: 'm1',
+        category_id: 'c1',
+        user_id: 'u',
+        original: '30.00',
+        prevision: '50.00',
+      }),
+    ).toEqual({ month_id: 'm1', category_id: 'c1', original: 30, prevision: 50 });
+  });
+
+  it('movimiento: importe negativo y fecha tal cual', () => {
+    expect(
+      toMovement({
+        id: 'x1',
+        user_id: 'u',
+        month_id: 'm1',
+        category_id: 'c1',
+        date: '2026-12-10',
+        amount: '-44.99',
+        concept: 'devolución',
+        status: 'cobrado',
+        recurring_id: null,
+        created_at: '2026-12-10T09:00:00.123456+00:00',
+      }),
+    ).toEqual({
+      id: 'x1',
+      month_id: 'm1',
+      category_id: 'c1',
+      date: '2026-12-10',
+      amount: -44.99,
+      concept: 'devolución',
+      status: 'cobrado',
+      recurring_id: null,
+      created_at: '2026-12-10T09:00:00.123456+00:00',
+    });
+  });
+});
