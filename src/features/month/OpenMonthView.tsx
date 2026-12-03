@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
+import { CategoryList } from './CategoryList';
 import { SummaryCard } from './SummaryCard';
 
 interface Props {
@@ -13,11 +14,12 @@ interface Props {
 interface Loaded {
   data: MonthData;
   savingsDefault: number;
+  checkpointId: string | null;
   /** Resto actual del mes anterior; null si no hay mes anterior. */
   previousResto: number | null;
 }
 
-/** Mes abierto: por ahora, la tarjeta resumen. */
+/** Mes abierto: tarjeta resumen y lista de categorías. */
 export function OpenMonthView({ month, onMonthChange }: Props) {
   const repo = useRepo();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -32,6 +34,7 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
         setLoaded({
           data,
           savingsDefault: settings.savings_default,
+          checkpointId: settings.bank_checkpoint_id,
           // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
           previousResto: preview.prev ? preview.plan.month.carry_over : null,
         });
@@ -74,13 +77,16 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
     );
   }
   return (
-    <SummaryCard
-      summary={loaded.data.summary}
-      carryOver={month.carry_over}
-      savingsDefault={loaded.savingsDefault}
-      previousResto={loaded.previousResto}
-      onUpdateCarry={updateCarry}
-      busy={busy || month.closed}
-    />
+    <>
+      <SummaryCard
+        summary={loaded.data.summary}
+        carryOver={month.carry_over}
+        savingsDefault={loaded.savingsDefault}
+        previousResto={loaded.previousResto}
+        onUpdateCarry={updateCarry}
+        busy={busy || month.closed}
+      />
+      <CategoryList data={loaded.data} checkpointId={loaded.checkpointId} />
+    </>
   );
 }

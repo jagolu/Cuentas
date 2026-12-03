@@ -6,5 +6,6 @@ export * from './budget';
 export * from './openMonth';
 export * from './preview';
 export * from './summaryView';
+export * from './categoryView';
 export * from './seed';
 export * from './visibility';
