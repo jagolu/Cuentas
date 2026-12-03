@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planNewMonth } from './openMonth';
+import { categoryBudgetUpdates, categoryMonthBudget, planNewMonth } from './openMonth';
 import type { Category, Recurring } from './types';
 
 const category = (id: string, budget: number, active = true): Category => ({
@@ -91,5 +91,59 @@ describe('planNewMonth', () => {
       recurring,
     });
     expect(p.month.carry_over).toBe(0);
+  });
+});
+
+describe('categoryMonthBudget', () => {
+  it('Cafés 30 € sin recurrentes → original 30, previsto 30', () => {
+    expect(categoryMonthBudget(category('cafes', 30), [])).toEqual({ original: 30, prevision: 30 });
+  });
+
+  it('Común 0 € con recurrentes 450 + 120,50 → original 570,50, previsto 0', () => {
+    const recs = [rec('alquiler', 'comun', 450), rec('luz', 'comun', 120.5)];
+    expect(categoryMonthBudget(category('comun', 0), recs)).toEqual({
+      original: 570.5,
+      prevision: 0,
+    });
+  });
+
+  it('ignora recurrentes inactivos y de otras categorías', () => {
+    const recs = [
+      rec('a', 'cafes', 50, { active: false }),
+      rec('b', 'otra', 80),
+      rec('c', 'cafes', 20),
+    ];
+    expect(categoryMonthBudget(category('cafes', 30), recs)).toEqual({
+      original: 30,
+      prevision: 30,
+    });
+  });
+});
+
+describe('categoryBudgetUpdates · cambiar el presupuesto en Ajustes', () => {
+  const months = [
+    { id: 'm11', ym: 202611, closed: false },
+    { id: 'm12', ym: 202612, closed: false },
+    { id: 'm02', ym: 202702, closed: true },
+    { id: 'm01', ym: 202701, closed: false },
+  ];
+
+  it('Cafés de 30 a 45 en dic 2026: cambia dic y ene, no nov ni feb (cerrado)', () => {
+    expect(categoryBudgetUpdates(category('cafes', 45), [], months, 202612)).toEqual([
+      { month_id: 'm12', values: { original: 45, prevision: 45 } },
+      { month_id: 'm01', values: { original: 45, prevision: 45 } },
+    ]);
+  });
+
+  it('el original no baja de la suma de recurrentes', () => {
+    const recs = [rec('netflix', 'subs', 17.99)];
+    expect(categoryBudgetUpdates(category('subs', 10), recs, months, 202612)[0]).toEqual({
+      month_id: 'm12',
+      values: { original: 17.99, prevision: 10 },
+    });
+  });
+
+  it('una categoría inactiva no se propaga', () => {
+    expect(categoryBudgetUpdates(category('viejo', 45, false), [], months, 202612)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chargeFormFor, groupPendingByMonth, parseChargeForm } from './bank';
+import { chargeFormFor, groupPendingByMonth, parseChargeForm, parsePlannedAmount } from './bank';
 import type { Month, Movement } from './types';
 
 const month = (id: string, ym: number, closed = false): Month => ({
@@ -104,6 +104,37 @@ describe('parseChargeForm', () => {
         amount: 'El importe no puede ser 0.',
         date: 'La fecha debe ser de diciembre 2026.',
       },
+    });
+  });
+});
+
+describe('parsePlannedAmount · cambiar el importe de un previsto desde Banco', () => {
+  it('Electricista previsto a 300 €: pasa a 275,50 €', () => {
+    expect(parsePlannedAmount('275,50', 300)).toEqual({ ok: true, value: 275.5, changed: true });
+  });
+
+  it('acepta 1.234,56, redondea y respeta el signo (ingreso previsto)', () => {
+    expect(parsePlannedAmount('1.234,567', 1000)).toMatchObject({ ok: true, value: 1234.57 });
+    expect(parsePlannedAmount('-8', -10)).toMatchObject({ ok: true, value: -8, changed: true });
+  });
+
+  it('mismo importe → válido pero sin cambios', () => {
+    expect(parsePlannedAmount('300,00', 300)).toEqual({ ok: true, value: 300, changed: false });
+  });
+
+  it('vacío, texto o 0 son errores', () => {
+    expect(parsePlannedAmount('', 300)).toEqual({
+      ok: false,
+      error: 'Escribe un importe.',
+      changed: false,
+    });
+    expect(parsePlannedAmount('abc', 300)).toMatchObject({
+      ok: false,
+      error: 'Escribe un importe.',
+    });
+    expect(parsePlannedAmount('0,00', 300)).toMatchObject({
+      ok: false,
+      error: 'El importe no puede ser 0.',
     });
   });
 });

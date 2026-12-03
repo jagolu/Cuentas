@@ -1,27 +1,26 @@
-// Editar `prevision` y `original` de una categoría en un mes (spec 03, detalle de categoría).
+// Editar `prevision` de una categoría en un mes (spec 03, detalle de categoría).
+// El `original` no se edita en el mes: sale del presupuesto mensual de Ajustes.
 import { parseAmount, r2 } from './money';
 import type { BudgetValues } from './types';
 
-type Field = keyof BudgetValues;
-
 export interface BudgetPatchResult {
   /** Solo los campos que cambian; vacío si hay errores. */
-  patch: Partial<BudgetValues>;
-  errors: Partial<Record<Field, string>>;
+  patch: Partial<Pick<BudgetValues, 'prevision'>>;
+  errors: { prevision?: string };
   /** Hay algo que guardar (y todo es válido). */
   changed: boolean;
 }
 
-/** Valida los textos de los dos campos y calcula qué hay que guardar. */
-export function budgetPatch(current: BudgetValues, text: Record<Field, string>): BudgetPatchResult {
-  const patch: Partial<BudgetValues> = {};
-  const errors: Partial<Record<Field, string>> = {};
-  for (const field of ['prevision', 'original'] as const) {
-    const n = parseAmount(text[field]);
-    if (!Number.isFinite(n)) errors[field] = 'Escribe un importe.';
-    else if (n < 0) errors[field] = 'No puede ser negativo.';
-    else if (r2(n) !== r2(current[field])) patch[field] = r2(n);
+/** Valida el texto del presupuesto previsto y calcula qué hay que guardar. */
+export function budgetPatch(
+  current: Pick<BudgetValues, 'prevision'>,
+  text: { prevision: string },
+): BudgetPatchResult {
+  const n = parseAmount(text.prevision);
+  if (!Number.isFinite(n)) {
+    return { patch: {}, errors: { prevision: 'Escribe un importe.' }, changed: false };
   }
-  if (Object.keys(errors).length > 0) return { patch: {}, errors, changed: false };
-  return { patch, errors, changed: Object.keys(patch).length > 0 };
+  if (n < 0) return { patch: {}, errors: { prevision: 'No puede ser negativo.' }, changed: false };
+  if (r2(n) === r2(current.prevision)) return { patch: {}, errors: {}, changed: false };
+  return { patch: { prevision: r2(n) }, errors: {}, changed: true };
 }

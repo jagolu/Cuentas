@@ -12,8 +12,10 @@ import type {
   MovementStatus,
 } from '../../domain';
 import {
+  amountForKindChange,
   defaultMovementDate,
   emptyMovementForm,
+  kindForAmountChange,
   monthDateRange,
   movementToForm,
   parseMovementForm,
@@ -151,7 +153,13 @@ export function MovementForm({
             <MoneyInput
               label="Importe"
               value={values.amount}
-              onChange={(v) => set('amount', v)}
+              onChange={(amount) =>
+                setValues((prev) => ({
+                  ...prev,
+                  amount,
+                  kind: kindForAmountChange(prev.amount, amount, prev.kind),
+                }))
+              }
               error={errors.amount}
               inputRef={amountRef}
             />
@@ -159,7 +167,13 @@ export function MovementForm({
               label="Tipo"
               options={KINDS}
               value={values.kind}
-              onChange={(v) => set('kind', v)}
+              onChange={(kind) =>
+                setValues((prev) => ({
+                  ...prev,
+                  kind,
+                  amount: amountForKindChange(prev.amount, kind),
+                }))
+              }
             />
           </div>
 

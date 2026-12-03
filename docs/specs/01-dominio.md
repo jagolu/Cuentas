@@ -12,7 +12,7 @@
   - `previsto`: todavía no se ha cobrado, pero **cuenta como gastado** (el naranja del Excel);
   - `cobrado`: ya está en el banco (el verde).
 - **Presupuesto del mes por categoría** (`month_budgets`):
-  - `original`: lo esperado al abrir el mes = `max(category.budget, suma de sus recurrentes)`. Se usa para el "Expected" y para calcular el EXTRA.
+  - `original`: lo esperado al abrir el mes = `max(category.budget, suma de sus recurrentes)`. Se usa para el "Expected" y para calcular el EXTRA. No se edita en la pantalla Mes: solo cambia al modificar el presupuesto de la categoría en Ajustes, y entonces se recalcula (junto con `prevision`) en el mes actual y los siguientes abiertos y no cerrados.
   - `prevision`: presupuesto libre ajustable durante el mes. Arranca igual que `category.budget`. Ejemplo: en noviembre puse Jueguitos a 0 porque ya no iba a gastar más.
 
 ## 2. Cálculo por categoría

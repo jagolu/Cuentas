@@ -2,7 +2,44 @@
 import { recurringConcept } from './installments';
 import { r2, sumBy } from './money';
 import { ymFirstDay } from './month';
-import type { Category, MonthPlan, Recurring, Settings } from './types';
+import type { BudgetValues, Category, Month, MonthPlan, Recurring, Settings } from './types';
+
+/**
+ * Presupuesto de una categoría en un mes según su configuración.
+ * original: lo que se espera gastar en total (para "Expected") = max(budget, Σ recurrentes activos).
+ * prevision: solo el presupuesto "libre" de la categoría. Las categorías que son pura suma
+ * de recurrentes (Común, Mensualidades…) no tienen línea "(PREV)", igual que en el Excel.
+ */
+export function categoryMonthBudget(
+  category: Pick<Category, 'id' | 'budget'>,
+  recurring: readonly Recurring[],
+): BudgetValues {
+  const recSum = sumBy(
+    recurring.filter((r) => r.active !== false && r.category_id === category.id),
+    (r) => r.amount,
+  );
+  const budget = r2(Number(category.budget) || 0);
+  return { original: r2(Math.max(budget, recSum)), prevision: budget };
+}
+
+/**
+ * Al cambiar el presupuesto mensual de una categoría en Ajustes, a qué meses ya abiertos se
+ * aplica: desde `fromYm` (el mes actual) en adelante y sin tocar los cerrados. Los meses
+ * anteriores conservan sus valores. Las categorías inactivas no se propagan.
+ */
+export function categoryBudgetUpdates(
+  category: Pick<Category, 'id' | 'budget' | 'active'>,
+  recurring: readonly Recurring[],
+  months: readonly Pick<Month, 'id' | 'ym' | 'closed'>[],
+  fromYm: number,
+): { month_id: string; values: BudgetValues }[] {
+  if (!category.active) return [];
+  const values = categoryMonthBudget(category, recurring);
+  return months
+    .filter((m) => m.ym >= fromYm && !m.closed)
+    .sort((a, b) => a.ym - b.ym)
+    .map((m) => ({ month_id: m.id, values }));
+}
 
 export interface PlanNewMonthInput {
   ym: number;
@@ -33,17 +70,7 @@ export function planNewMonth({
     closed: false,
   };
 
-  const budgets = active.map((c) => {
-    const recSum = sumBy(
-      recs.filter((r) => r.category_id === c.id),
-      (r) => r.amount,
-    );
-    // original: lo que se espera gastar en total (para "Expected").
-    // prevision: solo el presupuesto "libre" de la categoría. Las categorías que son pura suma
-    // de recurrentes (Común, Mensualidades…) no tienen línea "(PREV)", igual que en el Excel.
-    const budget = r2(Number(c.budget) || 0);
-    return { category_id: c.id, original: r2(Math.max(budget, recSum)), prevision: budget };
-  });
+  const budgets = active.map((c) => ({ category_id: c.id, ...categoryMonthBudget(c, recs) }));
 
   const date = ymFirstDay(ym);
   const movements = recs

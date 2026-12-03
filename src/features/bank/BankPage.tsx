@@ -5,6 +5,7 @@ import { eur, groupPendingByMonth, ymLabel } from '../../domain';
 import { ChargeForm } from './ChargeForm';
 import { CheckpointPicker } from './CheckpointPicker';
 import { MovementLine } from './MovementLine';
+import { PlannedAmountForm } from './PlannedAmountForm';
 
 interface Loaded {
   months: Month[];
@@ -21,6 +22,7 @@ export function BankPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [charging, setCharging] = useState<Movement | null>(null);
+  const [editing, setEditing] = useState<Movement | null>(null);
   const [picking, setPicking] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -130,13 +132,23 @@ export function BankPage() {
                     detail={lookups.category.get(m.category_id)}
                     action={
                       g.month.closed ? undefined : (
-                        <button
-                          className="button bank__charge"
-                          type="button"
-                          onClick={() => setCharging(m)}
-                        >
-                          Cobrado
-                        </button>
+                        <span className="bank__actions">
+                          <button
+                            className="button bank__charge"
+                            type="button"
+                            aria-label={`Cambiar importe de ${m.concept}`}
+                            onClick={() => setEditing(m)}
+                          >
+                            Importe
+                          </button>
+                          <button
+                            className="button bank__charge"
+                            type="button"
+                            onClick={() => setCharging(m)}
+                          >
+                            Cobrado
+                          </button>
+                        </span>
                       )
                     }
                   />
@@ -171,6 +183,16 @@ export function BankPage() {
           onClose={() => setCharging(null)}
           onDone={() => {
             setCharging(null);
+            reload();
+          }}
+        />
+      )}
+      {editing && (
+        <PlannedAmountForm
+          movement={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
             reload();
           }}
         />

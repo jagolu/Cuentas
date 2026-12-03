@@ -43,6 +43,11 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
 - [x] Desplegar siguiendo la spec 05 y probar en el móvil.
 
+## Fase 7 · Ajustes de uso (diciembre 2026)
+- [x] Banco: cambiar el importe de un previsto sin cobrarlo.
+- [x] Mes: el original es de solo lectura; se cambia desde Ajustes y se aplica al mes actual y a los siguientes abiertos (no a los anteriores ni a los cerrados), junto con el previsto.
+- [x] Formulario de movimiento: el signo del importe activa Gasto/Ingreso automáticamente.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).

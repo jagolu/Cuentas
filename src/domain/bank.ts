@@ -68,6 +68,22 @@ export function chargeFormFor(m: Movement, ym: number, today: Date = new Date())
   };
 }
 
+export type PlannedAmountResult = { ok: true; value: number } | { ok: false; error: string };
+
+/**
+ * Cambiar el importe de un previsto sin cobrarlo (pantalla Banco). El importe lleva su signo
+ * (negativo = ingreso). `changed` es falso si queda igual que estaba.
+ */
+export function parsePlannedAmount(
+  text: string,
+  current: number,
+): PlannedAmountResult & { changed: boolean } {
+  const n = parseAmount(text);
+  if (!Number.isFinite(n)) return { ok: false, error: 'Escribe un importe.', changed: false };
+  if (r2(n) === 0) return { ok: false, error: 'El importe no puede ser 0.', changed: false };
+  return { ok: true, value: r2(n), changed: r2(n) !== r2(current) };
+}
+
 /** Valida el mini formulario. El importe lleva su signo (negativo = ingreso). */
 export function parseChargeForm(v: ChargeFormValues, ym: number): ChargeFormResult {
   const errors: Partial<Record<keyof ChargeFormValues, string>> = {};

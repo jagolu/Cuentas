@@ -9,6 +9,8 @@ interface Props {
   invalid?: boolean;
   /** Mensaje bajo el campo; también lo marca como inválido. */
   error?: string;
+  /** Texto de ayuda bajo el campo. */
+  hint?: string;
   disabled?: boolean;
   readOnly?: boolean;
   autoFocus?: boolean;
@@ -22,6 +24,7 @@ export function MoneyInput({
   onChange,
   invalid = false,
   error,
+  hint,
   disabled = false,
   readOnly = false,
   autoFocus = false,
@@ -29,6 +32,8 @@ export function MoneyInput({
 }: Props) {
   const id = useId();
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ');
   return (
     <div className="field">
       <label className="field__label" htmlFor={id}>
@@ -43,7 +48,7 @@ export function MoneyInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={invalid || Boolean(error) || undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy || undefined}
         disabled={disabled}
         readOnly={readOnly}
         autoFocus={autoFocus}
@@ -52,6 +57,11 @@ export function MoneyInput({
       {error && (
         <span className="form-error" id={errorId}>
           {error}
+        </span>
+      )}
+      {hint && (
+        <span className="month-settings__hint" id={hintId}>
+          {hint}
         </span>
       )}
     </div>

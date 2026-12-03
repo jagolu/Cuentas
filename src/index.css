@@ -918,6 +918,23 @@ h1 {
   font-size: 0.875rem;
 }
 
+.bank__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* Móvil: con dos botones el concepto no cabe; los botones bajan a su propia línea. */
+@media (max-width: 480px) {
+  .bank-mov:has(> .bank__actions) {
+    grid-template-columns: 12px 1fr auto;
+  }
+
+  .bank-mov > .bank__actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
+}
+
 .bank-picker {
   max-height: 60vh;
   overflow-y: auto;

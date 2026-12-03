@@ -13,15 +13,17 @@ interface Props {
   onSaved(): void;
 }
 
-/** Campos "Presupuesto previsto" (`prevision`) y "Original" de la categoría en este mes. */
+/**
+ * Campo "Presupuesto previsto" (`prevision`) de la categoría en este mes. El "Original" se
+ * muestra pero no se edita aquí: sale del presupuesto mensual de Ajustes.
+ */
 export function BudgetEditor({ monthId, categoryId, values, readOnly, onSaved }: Props) {
   const repo = useRepo();
   const [prevision, setPrevision] = useState(() => amountText(values.prevision));
-  const [original, setOriginal] = useState(() => amountText(values.original));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const result = budgetPatch(values, { prevision, original });
+  const result = budgetPatch(values, { prevision });
 
   async function handleSave() {
     if (!result.changed) return;
@@ -56,11 +58,10 @@ export function BudgetEditor({ monthId, categoryId, values, readOnly, onSaved }:
         />
         <MoneyInput
           label="Original"
-          value={original}
-          onChange={setOriginal}
-          error={result.errors.original}
-          readOnly={readOnly}
-          disabled={busy}
+          value={amountText(values.original)}
+          onChange={() => undefined}
+          readOnly
+          hint="Se cambia en Ajustes › Categorías."
         />
       </div>
       {error && (

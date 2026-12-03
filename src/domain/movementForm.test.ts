@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountForKindChange,
   defaultMovementDate,
   emptyMovementForm,
+  kindForAmountChange,
   monthDateRange,
   movementToForm,
   parseMovementForm,
@@ -35,6 +37,45 @@ const form = (v: Partial<MovementFormValues> = {}): MovementFormValues => ({
   ...v,
 });
 
+describe('kindForAmountChange · el signo del importe mueve el interruptor', () => {
+  it('al escribir "-" se activa Ingreso', () => {
+    expect(kindForAmountChange('', '-', 'gasto')).toBe('ingreso');
+    expect(kindForAmountChange('8', '-8', 'gasto')).toBe('ingreso');
+  });
+
+  it('seguir escribiendo un negativo mantiene Ingreso', () => {
+    expect(kindForAmountChange('-8', '-8,5', 'ingreso')).toBe('ingreso');
+  });
+
+  it('al quitar el "-" de "-8" se activa Gasto', () => {
+    expect(kindForAmountChange('-8', '8', 'ingreso')).toBe('gasto');
+    expect(kindForAmountChange('-12,50', '12,50', 'ingreso')).toBe('gasto');
+  });
+
+  it('borrar el "-" sin dejar número no cambia nada (aún no es positivo)', () => {
+    expect(kindForAmountChange('-', '', 'ingreso')).toBe('ingreso');
+    expect(kindForAmountChange('-0', '0', 'ingreso')).toBe('ingreso');
+  });
+
+  it('elegir Ingreso a mano y escribir "8" lo respeta', () => {
+    expect(kindForAmountChange('', '8', 'ingreso')).toBe('ingreso');
+    expect(kindForAmountChange('8', '85', 'ingreso')).toBe('ingreso');
+  });
+});
+
+describe('amountForKindChange · tocar el interruptor a mano', () => {
+  it('pasar a Gasto con "-8" escrito quita el "-"', () => {
+    expect(amountForKindChange('-8', 'gasto')).toBe('8');
+    expect(amountForKindChange(' - 12,50', 'gasto')).toBe('12,50');
+  });
+
+  it('en el resto de casos el texto no cambia', () => {
+    expect(amountForKindChange('8', 'gasto')).toBe('8');
+    expect(amountForKindChange('8', 'ingreso')).toBe('8');
+    expect(amountForKindChange('-8', 'ingreso')).toBe('-8');
+  });
+});
+
 describe('parseMovementForm', () => {
   it('formulario nuevo: Gasto y Cobrado por defecto', () => {
     expect(emptyMovementForm('gato', '2026-12-03')).toEqual({
@@ -65,10 +106,10 @@ describe('parseMovementForm', () => {
     expect(r.ok && r.value.amount).toBe(-8);
   });
 
-  it('escribir "-8" invierte el interruptor: Gasto + "-8" → −8', () => {
-    const r = parseMovementForm(form({ amount: '-8' }), 202612);
+  it('el interruptor manda sobre el signo escrito: Ingreso + "-8" → −8, Gasto + "-8" → 8', () => {
+    const r = parseMovementForm(form({ amount: '-8', kind: 'ingreso' }), 202612);
     expect(r.ok && r.value.amount).toBe(-8);
-    const r2 = parseMovementForm(form({ amount: '-8', kind: 'ingreso' }), 202612);
+    const r2 = parseMovementForm(form({ amount: '-8' }), 202612);
     expect(r2.ok && r2.value.amount).toBe(8);
   });
 

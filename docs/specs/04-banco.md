@@ -7,7 +7,7 @@
 
 ## Cómo funciona en la app
 1. **Marcador:** `settings.bank_checkpoint_id` apunta al último movimiento revisado. Hay uno solo, global (no uno por mes). Se pone desde el formulario de un movimiento ("Marcar como último revisado") o desde la pantalla Banco.
-2. **Previstos pendientes:** todos los movimientos `previsto` de **todos** los meses abiertos, agrupados por mes. Cada uno tiene un botón **"Cobrado"**, que abre un mini formulario con el importe real (por defecto, el previsto) y la fecha, y lo pasa a `cobrado`.
+2. **Previstos pendientes:** todos los movimientos `previsto` de **todos** los meses abiertos, agrupados por mes. Cada uno tiene un botón **"Cobrado"**, que abre un mini formulario con el importe real (por defecto, el previsto) y la fecha, y lo pasa a `cobrado`. Al lado, un botón **"Importe"** permite cambiar el importe del previsto sin cobrarlo (sigue en `previsto`).
 3. **Apuntados desde la última revisión:** los movimientos `cobrado` con `created_at` posterior al del marcador. Sirve para comprobar qué se metió después.
 
 ## Pantalla `/banco`
@@ -27,7 +27,7 @@ Apuntados después del marcador (3)
 ```
 "Cambiar marcador" muestra los últimos 30 movimientos cobrados para elegir uno.
 
-- Los previstos de un mes **cerrado** salen en la lista con la etiqueta "cerrado", pero sin botón "Cobrado". Para cobrarlos hay que reabrir el mes.
+- Los previstos de un mes **cerrado** salen en la lista con la etiqueta "cerrado", pero sin botones "Cobrado" ni "Importe". Para cobrarlos hay que reabrir el mes.
 - Si no hay marcador, "Apuntados después del marcador" no muestra nada: solo un aviso y el botón "Elegir marcador".
 
 ## Flujo habitual

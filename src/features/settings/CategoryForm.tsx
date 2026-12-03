@@ -3,6 +3,7 @@ import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Segmented } from '../../components/Segmented';
+import { applyCategoryBudget } from '../../data/applyCategoryBudget';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, CategoryFormValues, Group } from '../../domain';
 import {
@@ -62,7 +63,13 @@ export function CategoryForm({ categories, category, recurringCount, onDone, onC
     setAttempted(true);
     if (!result.ok) return;
     const value = result.value;
-    void run(() => repo.saveCategory({ id: category?.id, ...value }));
+    void run(async () => {
+      const id = await repo.saveCategory({ id: category?.id, ...value });
+      // El presupuesto cambiado se aplica al mes actual y a los siguientes ya abiertos.
+      if (value.budget !== (category?.budget ?? 0)) {
+        await applyCategoryBudget(repo, { id, budget: value.budget, active: value.active });
+      }
+    });
   }
 
   async function remove() {
@@ -127,6 +134,7 @@ export function CategoryForm({ categories, category, recurringCount, onDone, onC
             value={values.budget}
             onChange={(v) => set('budget', v)}
             error={errors.budget}
+            hint="Si lo cambias, se aplica al mes actual y a los siguientes ya abiertos (no a los anteriores ni a los cerrados)."
           />
 
           <div className="field">
@@ -214,8 +222,7 @@ export function CategoryForm({ categories, category, recurringCount, onDone, onC
                     : recurringCount > 1
                       ? ` y sus ${recurringCount} recurrentes`
                       : ''}
-                  ? No se puede
-                  deshacer.
+                  ? No se puede deshacer.
                 </span>
                 <button
                   className="button button--danger"

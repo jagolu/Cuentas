@@ -26,12 +26,12 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
    - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
    - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
    - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
-   - Al tocar la fila se despliega: los campos presupuesto previsto (`prevision`) y original, la lista de movimientos y el botón "+ Añadir aquí".
+   - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y el botón "+ Añadir aquí".
 3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco.
 4. **Botón flotante "+"**: abre el formulario de movimiento.
 
 **Formulario de movimiento** (modal):
-- Importe (`inputmode="decimal"`, con foco automático) e interruptor Gasto/Ingreso.
+- Importe (`inputmode="decimal"`, con foco automático) e interruptor Gasto/Ingreso. Al escribir, si el importe pasa a negativo se activa "Ingreso", y si vuelve a un número positivo se activa "Gasto". Si se elige "Gasto" a mano con un "-" escrito, se quita el "-". El interruptor decide el signo que se guarda.
 - Concepto, con autocompletado a partir de los conceptos usados antes.
 - Categoría (desplegable agrupado Fijos/Opcionales; recuerda la última usada).
 - Fecha: hoy si cae dentro del mes; si no, el día 1.
@@ -48,6 +48,6 @@ Lista de meses del más reciente al más antiguo, con: mes, resto (con color), f
 
 ## Ajustes (`/ajustes`)
 - **General:** base y ahorro por defecto.
-- **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual, bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
+- **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual (si cambia, se recalculan `original = max(presupuesto, Σ recurrentes activos)` y `prevision = presupuesto` en el mes actual y los siguientes ya abiertos que no estén cerrados; los meses anteriores no se tocan; las categorías inactivas no se propagan), bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
 - **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
 - **Datos:** "Descargar copia de seguridad (JSON)" y "Cerrar sesión".

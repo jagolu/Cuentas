@@ -59,9 +59,35 @@ export function movementToForm(m: MovementFields): MovementFormValues {
   };
 }
 
+const isNegativeText = (s: string): boolean => s.trim().startsWith('-');
+
 /**
- * Valida el formulario. El interruptor decide el signo (ingreso = negativo);
- * si además se escribe "-", el signo se invierte.
+ * Al escribir el importe, el signo mueve el interruptor: pasar a negativo activa "Ingreso"
+ * y volver a un número positivo activa "Gasto". Si el signo no cambia, se respeta lo elegido
+ * (p. ej. elegir "Ingreso" y escribir "8").
+ */
+export function kindForAmountChange(
+  prevText: string,
+  nextText: string,
+  kind: MovementKind,
+): MovementKind {
+  const wasNegative = isNegativeText(prevText);
+  if (!wasNegative && isNegativeText(nextText)) return 'ingreso';
+  if (wasNegative && !isNegativeText(nextText) && parseAmount(nextText) > 0) return 'gasto';
+  return kind;
+}
+
+/**
+ * Al tocar el interruptor a mano: si se elige "Gasto" con un importe negativo escrito,
+ * se le quita el "-" para que el campo y el interruptor digan lo mismo.
+ */
+export function amountForKindChange(amount: string, kind: MovementKind): string {
+  return kind === 'gasto' && isNegativeText(amount) ? amount.trim().slice(1).trimStart() : amount;
+}
+
+/**
+ * Valida el formulario. El interruptor decide el signo (ingreso = negativo); el "-" escrito
+ * solo sirve para activar "Ingreso" (ver `kindForAmountChange`), no lo vuelve a invertir.
  */
 export function parseMovementForm(v: MovementFormValues, ym: number): MovementFormResult {
   const errors: Partial<Record<keyof MovementFormValues, string>> = {};
@@ -83,7 +109,7 @@ export function parseMovementForm(v: MovementFormValues, ym: number): MovementFo
   return {
     ok: true,
     value: {
-      amount: r2(v.kind === 'ingreso' ? -n : n),
+      amount: r2(v.kind === 'ingreso' ? -Math.abs(n) : Math.abs(n)),
       concept,
       category_id: v.category_id,
       date: v.date,
