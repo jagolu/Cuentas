@@ -1,6 +1,6 @@
 # 02 · Modelo de datos
 
-SQL completo: `supabase/migrations/0001_init.sql`. Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`).
+SQL completo: `supabase/migrations/0001_init.sql`. Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
 
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
