@@ -1,13 +1,20 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { createRepo } from './data/createRepo';
+import { RepoProvider } from './data/RepoContext';
 import './index.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta el elemento #root');
 
+// Supabase si hay VITE_SUPABASE_* en .env.local; si no, modo demo.
+const repoContext = createRepo(import.meta.env);
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <RepoProvider value={repoContext}>
+      <App />
+    </RepoProvider>
   </StrictMode>,
 );

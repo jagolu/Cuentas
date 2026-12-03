@@ -18,7 +18,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Tests de `MemoryRepo`: sembrar, abrir mes (arrastre del anterior), editar presupuesto, borrar mes en cascada, marcador del banco a null al borrar.
 - [x] `SupabaseRepo` con `@supabase/supabase-js`. Normalizar `numeric` → `number`.
 - [x] Migración `0002_open_month_rpc.sql`: función `open_month` atómica (o justificar la alternativa).
-- [ ] Selección automática: si hay variables `VITE_SUPABASE_*` → Supabase; si no → modo demo, con un aviso visible.
+- [x] Selección automática: si hay variables `VITE_SUPABASE_*` → Supabase; si no → modo demo, con un aviso visible.
 
 ## Fase 3 · Login y primera vez
 - [ ] Pantalla de login + sesión persistente + cerrar sesión.
