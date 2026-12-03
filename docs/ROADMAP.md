@@ -34,7 +34,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 
 ## Fase 5 · Banco, Ajustes e Histórico
 - [x] Pantalla Banco (spec 04): marcador, previstos pendientes con "Cobrado", apuntados después.
-- [ ] Ajustes: general, categorías (CRUD, desactivar), recurrentes (CRUD, huchas), copia de seguridad en JSON.
+- [x] Ajustes: general, categorías (CRUD, desactivar), recurrentes (CRUD, huchas), copia de seguridad en JSON.
 - [ ] Histórico: lista de meses con resumen (carga en bloque).
 
 ## Fase 6 · Pulido y despliegue

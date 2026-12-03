@@ -1,39 +1,77 @@
-import { useState } from 'react';
-import { useAuth } from '../auth/AuthContext';
+import { useEffect, useState } from 'react';
+import { useRepo } from '../../data/RepoContext';
+import type { Category, Recurring, Settings } from '../../domain';
+import { CategorySettings } from './CategorySettings';
+import { DataSettings } from './DataSettings';
+import { GeneralSettings } from './GeneralSettings';
+import { RecurringSettings } from './RecurringSettings';
 
+interface Loaded {
+  settings: Settings;
+  categories: Category[];
+  recurring: Recurring[];
+}
+
+/** Ajustes (spec 03): general, categorías, recurrentes y datos. */
 export function SettingsPage() {
-  const { auth, signOut } = useAuth();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const repo = useRepo();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = () => setVersion((v) => v + 1);
 
-  async function handleSignOut() {
-    setBusy(true);
-    setError(null);
-    try {
-      await signOut();
-    } catch {
-      setError('No se pudo cerrar la sesión. Inténtalo de nuevo.');
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([repo.getSettings(), repo.listCategories(), repo.listRecurring()])
+      .then(([settings, categories, recurring]) => {
+        if (cancelled) return;
+        setLoaded({ settings, categories, recurring });
+        setError(false);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repo, version]);
 
   return (
-    <section>
+    <section className="settings">
       <h1>Ajustes</h1>
-      <p className="placeholder">El resto de ajustes llega en la fase 5.</p>
-
-      <h2 className="section-title">Datos</h2>
-      {auth.status === 'signed-in' && (
-        <p className="placeholder">Sesión iniciada como {auth.user.email}</p>
-      )}
       {error && (
         <p className="form-error" role="alert">
-          {error}
+          No se pudieron cargar los ajustes. Comprueba la conexión.
         </p>
       )}
-      <button className="button" type="button" onClick={handleSignOut} disabled={busy}>
-        {busy ? 'Cerrando sesión…' : 'Cerrar sesión'}
-      </button>
+      {!loaded && !error && (
+        <p className="placeholder" role="status">
+          Cargando…
+        </p>
+      )}
+      {loaded && (
+        <>
+          <h2 className="section-title">General</h2>
+          <GeneralSettings settings={loaded.settings} onSaved={reload} />
+
+          <h2 className="section-title">Categorías</h2>
+          <CategorySettings
+            categories={loaded.categories}
+            recurring={loaded.recurring}
+            onChanged={reload}
+          />
+
+          <h2 className="section-title">Recurrentes</h2>
+          <RecurringSettings
+            categories={loaded.categories}
+            recurring={loaded.recurring}
+            onChanged={reload}
+          />
+        </>
+      )}
+
+      <h2 className="section-title">Datos</h2>
+      <DataSettings />
     </section>
   );
 }

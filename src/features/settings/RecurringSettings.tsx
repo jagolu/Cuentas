@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import type { Category, Recurring } from '../../domain';
+import { groupRecurringByCategory, movementAmountText, ymLabel } from '../../domain';
+import { RecurringForm } from './RecurringForm';
+
+interface Props {
+  categories: Category[];
+  recurring: Recurring[];
+  onChanged(): void;
+}
+
+/** Lista de recurrentes agrupada por categoría, con alta y edición. */
+export function RecurringSettings({ categories, recurring, onChanged }: Props) {
+  const [form, setForm] = useState<{ item?: Recurring } | null>(null);
+  const groups = groupRecurringByCategory(recurring, categories);
+
+  return (
+    <>
+      <p className="month-settings__hint">
+        Los cambios se aplican a los meses que abras a partir de ahora.
+      </p>
+      {groups.length === 0 && <p className="placeholder">Aún no hay recurrentes.</p>}
+      {groups.map((g) => (
+        <div className="card settings-group" key={g.category.id}>
+          <h3 className="settings-group__title">{g.category.name}</h3>
+          <ul className="mov-list">
+            {g.items.map((r) => (
+              <li key={r.id}>
+                <button
+                  className={`settings-row${r.active ? '' : ' settings-row--off'}`}
+                  type="button"
+                  onClick={() => setForm({ item: r })}
+                >
+                  <span className="settings-row__name">
+                    {r.concept}
+                    {r.installments != null && r.start_ym != null && (
+                      <span className="chip" title={`Cuota 1: ${ymLabel(r.start_ym)}`}>
+                        hucha {r.installments} cuotas
+                      </span>
+                    )}
+                    {!r.active && <span className="chip chip--muted">inactivo</span>}
+                  </span>
+                  <span className={`mov__amount${r.amount < 0 ? ' mov__amount--in' : ''}`}>
+                    {movementAmountText(r.amount)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <button
+        className="button settings-add"
+        type="button"
+        disabled={categories.length === 0}
+        onClick={() => setForm({})}
+      >
+        + Nuevo recurrente
+      </button>
+
+      {form && (
+        <RecurringForm
+          categories={categories}
+          recurring={recurring}
+          item={form.item}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            onChanged();
+          }}
+        />
+      )}
+    </>
+  );
+}

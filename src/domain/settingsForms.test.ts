@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import {
+  backupFileName,
+  categoryToForm,
+  emptyCategoryForm,
+  emptyRecurringForm,
+  groupRecurringByCategory,
+  monthInputToYm,
+  nextSort,
+  parseCategoryForm,
+  parseGeneralSettings,
+  parseRecurringForm,
+  poolSuggestions,
+  recurringToForm,
+  ymToMonthInput,
+} from './settingsForms';
+import type { Category, Recurring } from './types';
+
+const cat = (id: string, name: string, extra: Partial<Category> = {}): Category => ({
+  id,
+  name,
+  grp: 'opcional',
+  budget: 0,
+  pool: null,
+  external: false,
+  sort: 0,
+  active: true,
+  ...extra,
+});
+
+const rec = (id: string, category_id: string, sort: number, extra: Partial<Recurring> = {}) =>
+  ({
+    id,
+    category_id,
+    concept: id,
+    amount: 10,
+    installments: null,
+    start_ym: null,
+    active: true,
+    sort,
+    ...extra,
+  }) satisfies Recurring;
+
+describe('parseGeneralSettings', () => {
+  it('lee base y ahorro con formato es-ES', () => {
+    expect(parseGeneralSettings({ base_income: '2.393,00',savings_default: '500,5' })).toEqual({
+      ok: true,
+      value: { base_income: 2393, savings_default: 500.5 },
+    });
+  });
+
+  it('no admite vacíos ni negativos', () => {
+    expect(parseGeneralSettings({ base_income: '', savings_default: '-1' })).toEqual({
+      ok: false,
+      errors: { base_income: 'Escribe un importe.', savings_default: 'No puede ser negativo.' },
+    });
+  });
+});
+
+describe('formulario de categoría', () => {
+  const comida = cat('c1', 'Comida', { sort: 3, budget: 250, pool: 'Casa' });
+  const cafes = cat('c2', 'Cafés', { sort: 7, pool: 'Javi' });
+  const all = [comida, cafes];
+
+  it('una nueva va al final, opcional, activa y sin bolsa', () => {
+    expect(emptyCategoryForm(all)).toEqual({
+      name: '',
+      grp: 'opcional',
+      budget: '',
+      pool: '',
+      external: false,
+      active: true,
+      sort: '8',
+    });
+  });
+
+  it('ida y vuelta de una categoría existente', () => {
+    const form = categoryToForm(comida);
+    expect(form.budget).toBe('250,00');
+    expect(form.pool).toBe('Casa');
+    expect(parseCategoryForm(form, all, comida.id)).toEqual({
+      ok: true,
+      value: {
+        name: 'Comida',
+        grp: 'opcional',
+        budget: 250,
+        pool: 'Casa',
+        external: false,
+        active: true,
+        sort: 3,
+      },
+    });
+  });
+
+  it('presupuesto vacío = 0, bolsa vacía = null y recorta espacios', () => {
+    const r = parseCategoryForm(
+      { ...emptyCategoryForm(all), name: '  Gato ', pool: '   ', budget: '' },
+      all,
+    );
+    expect(r).toMatchObject({ ok: true, value: { name: 'Gato', budget: 0, pool: null } });
+  });
+
+  it('errores: nombre vacío o repetido, presupuesto negativo, orden no entero', () => {
+    expect(
+      parseCategoryForm(
+        { ...emptyCategoryForm(all), name: 'cafés', budget: '-5', sort: '1,5' },
+        all,
+      ),
+    ).toEqual({
+      ok: false,
+      errors: {
+        name: 'Ya hay una categoría con ese nombre.',
+        budget: 'No puede ser negativo.',
+        sort: 'Escribe un número entero.',
+      },
+    });
+    expect(parseCategoryForm({ ...emptyCategoryForm(all), name: ' ' }, all)).toMatchObject({
+      ok: false,
+      errors: { name: 'Escribe un nombre.' },
+    });
+  });
+
+  it('las bolsas existentes se sugieren sin repetir y ordenadas', () => {
+    expect(poolSuggestions([comida, cafes, cat('c3', 'Jueguitos', { pool: 'Javi' })])).toEqual([
+      'Casa',
+      'Javi',
+    ]);
+  });
+});
+
+describe('formulario de recurrente', () => {
+  it('uno nuevo no es hucha y la cuota 1 propuesta es el mes indicado', () => {
+    expect(emptyRecurringForm('c1', 202612)).toEqual({
+      concept: '',
+      category_id: 'c1',
+      amount: '',
+      isFund: false,
+      installments: '',
+      start_ym: '2026-12',
+      active: true,
+    });
+  });
+
+  it('una hucha: N cuotas y mes de la cuota 1', () => {
+    const hucha = rec('Hucha pienso', 'c1', 0, { amount: 36, installments: 2, start_ym: 202612 });
+    const form = recurringToForm(hucha, 202701);
+    expect(form).toMatchObject({ isFund: true, installments: '2', start_ym: '2026-12' });
+    expect(parseRecurringForm(form)).toEqual({
+      ok: true,
+      value: {
+        concept: 'Hucha pienso',
+        category_id: 'c1',
+        amount: 36,
+        installments: 2,
+        start_ym: 202612,
+        active: true,
+      },
+    });
+  });
+
+  it('si no es hucha, se descartan cuotas y mes', () => {
+    const r = parseRecurringForm({
+      ...emptyRecurringForm('c1', 202612),
+      concept: ' Netflix ',
+      amount: '12,99',
+      installments: '3',
+    });
+    expect(r).toEqual({
+      ok: true,
+      value: {
+        concept: 'Netflix',
+        category_id: 'c1',
+        amount: 12.99,
+        installments: null,
+        start_ym: null,
+        active: true,
+      },
+    });
+  });
+
+  it('errores: concepto, categoría, importe 0, cuotas < 2 y mes vacío', () => {
+    expect(
+      parseRecurringForm({
+        concept: '',
+        category_id: '',
+        amount: '0',
+        isFund: true,
+        installments: '1',
+        start_ym: '',
+        active: true,
+      }),
+    ).toEqual({
+      ok: false,
+      errors: {
+        concept: 'Escribe un concepto.',
+        category_id: 'Elige una categoría.',
+        amount: 'El importe no puede ser 0.',
+        installments: 'Una hucha tiene al menos 2 cuotas.',
+        start_ym: 'Elige el mes de la cuota 1.',
+      },
+    });
+  });
+});
+
+describe('utilidades', () => {
+  it('nextSort: el mayor + 1, o 0 si no hay nada', () => {
+    expect(nextSort([])).toBe(0);
+    expect(nextSort([{ sort: 4 }, { sort: 9 }, { sort: 2 }])).toBe(10);
+  });
+
+  it('meses para <input type="month">', () => {
+    expect(ymToMonthInput(202601)).toBe('2026-01');
+    expect(monthInputToYm('2027-03')).toBe(202703);
+    expect(monthInputToYm('')).toBeNull();
+    expect(monthInputToYm('2027-13')).toBeNull();
+  });
+
+  it('agrupa recurrentes por categoría en el orden de las categorías', () => {
+    const gato = cat('g', 'Gato', { sort: 9 });
+    const casa = cat('k', 'Casa', { sort: 1 });
+    const vacia = cat('v', 'Vacía', { sort: 5 });
+    const groups = groupRecurringByCategory(
+      [rec('pipeta', 'g', 2), rec('luz', 'k', 0), rec('churus', 'g', 1), rec('huérfano', 'x', 0)],
+      [gato, vacia, casa],
+    );
+    expect(groups.map((g) => [g.category.name, g.items.map((r) => r.id)])).toEqual([
+      ['Casa', ['luz']],
+      ['Gato', ['churus', 'pipeta']],
+    ]);
+  });
+
+  it('nombre del fichero de copia con la fecha local', () => {
+    expect(backupFileName(new Date(2026, 11, 3, 23, 59))).toBe('cuentas-2026-12-03.json');
+  });
+});

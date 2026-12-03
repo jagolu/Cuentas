@@ -13,3 +13,4 @@ export * from './monthSettings';
 export * from './seed';
 export * from './visibility';
 export * from './bank';
+export * from './settingsForms';

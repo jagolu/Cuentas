@@ -1,0 +1,233 @@
+import { useId, useState } from 'react';
+import { Checkbox } from '../../components/Checkbox';
+import { Modal } from '../../components/Modal';
+import { MoneyInput } from '../../components/MoneyInput';
+import { useRepo } from '../../data/RepoContext';
+import type { Category, Recurring, RecurringFormValues } from '../../domain';
+import {
+  emptyRecurringForm,
+  nextSort,
+  parseRecurringForm,
+  recurringToForm,
+  ymFromDate,
+} from '../../domain';
+
+interface Props {
+  categories: Category[];
+  recurring: Recurring[];
+  /** Si viene, se edita; si no, se crea. */
+  item?: Recurring;
+  onDone(): void;
+  onClose(): void;
+}
+
+/** Crear o editar un recurrente (spec 03), con la opción de hucha o anualidad. */
+export function RecurringForm({ categories, recurring, item, onDone, onClose }: Props) {
+  const repo = useRepo();
+  const ids = useId();
+  const [values, setValues] = useState<RecurringFormValues>(() => {
+    const ym = ymFromDate();
+    if (item) return recurringToForm(item, ym);
+    return emptyRecurringForm(categories.find((c) => c.active)?.id ?? '', ym);
+  });
+  const [attempted, setAttempted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const result = parseRecurringForm(values);
+  const errors = attempted && !result.ok ? result.errors : {};
+  const set = <K extends keyof RecurringFormValues>(key: K, v: RecurringFormValues[K]) =>
+    setValues((prev) => ({ ...prev, [key]: v }));
+
+  const options = categories.filter((c) => c.active || c.id === item?.category_id);
+  const groups = [
+    { label: 'Fijos', items: options.filter((c) => c.grp === 'fijo') },
+    { label: 'Opcionales', items: options.filter((c) => c.grp === 'opcional') },
+  ];
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo completar la acción.');
+      setBusy(false);
+    }
+  }
+
+  function submit() {
+    setAttempted(true);
+    if (!result.ok) return;
+    const value = result.value;
+    void run(() =>
+      repo.saveRecurring({ id: item?.id, sort: item?.sort ?? nextSort(recurring), ...value }),
+    );
+  }
+
+  return (
+    <Modal title={item ? 'Editar recurrente' : 'Nuevo recurrente'} onClose={onClose}>
+      <form
+        className="mov-form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <fieldset className="mov-form__fields" disabled={busy}>
+          <div className="field">
+            <label className="field__label" htmlFor={`${ids}-concept`}>
+              Concepto
+            </label>
+            <input
+              id={`${ids}-concept`}
+              className="field__input"
+              type="text"
+              autoComplete="off"
+              value={values.concept}
+              onChange={(e) => set('concept', e.target.value)}
+              aria-invalid={Boolean(errors.concept) || undefined}
+            />
+            {errors.concept && <span className="form-error">{errors.concept}</span>}
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor={`${ids}-category`}>
+              Categoría
+            </label>
+            <select
+              id={`${ids}-category`}
+              className="field__input"
+              value={values.category_id}
+              onChange={(e) => set('category_id', e.target.value)}
+              aria-invalid={Boolean(errors.category_id) || undefined}
+            >
+              {!values.category_id && <option value="">Elige una categoría</option>}
+              {groups.map(
+                (g) =>
+                  g.items.length > 0 && (
+                    <optgroup key={g.label} label={g.label}>
+                      {g.items.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                          {c.active ? '' : ' (inactiva)'}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ),
+              )}
+            </select>
+            {errors.category_id && <span className="form-error">{errors.category_id}</span>}
+          </div>
+
+          <MoneyInput
+            label="Importe (negativo si es un ingreso)"
+            value={values.amount}
+            onChange={(v) => set('amount', v)}
+            error={errors.amount}
+          />
+
+          <Checkbox
+            label="Es hucha o anualidad"
+            hint="Se apunta como «Concepto (k/N)» y la cuenta vuelve a empezar cada N meses."
+            checked={values.isFund}
+            onChange={(v) => set('isFund', v)}
+          />
+          {values.isFund && (
+            <div className="settings-fund">
+              <div className="field">
+                <label className="field__label" htmlFor={`${ids}-n`}>
+                  N.º de cuotas
+                </label>
+                <input
+                  id={`${ids}-n`}
+                  className="field__input"
+                  type="text"
+                  inputMode="numeric"
+                  value={values.installments}
+                  onChange={(e) => set('installments', e.target.value)}
+                  aria-invalid={Boolean(errors.installments) || undefined}
+                />
+                {errors.installments && (
+                  <span className="form-error">{errors.installments}</span>
+                )}
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor={`${ids}-start`}>
+                  Mes de la cuota 1
+                </label>
+                <input
+                  id={`${ids}-start`}
+                  className="field__input"
+                  type="month"
+                  value={values.start_ym}
+                  onChange={(e) => set('start_ym', e.target.value)}
+                  aria-invalid={Boolean(errors.start_ym) || undefined}
+                />
+                {errors.start_ym && <span className="form-error">{errors.start_ym}</span>}
+              </div>
+            </div>
+          )}
+
+          <Checkbox label="Activo" checked={values.active} onChange={(v) => set('active', v)} />
+        </fieldset>
+
+        <p className="month-settings__hint">
+          Los cambios se aplican a los meses que abras a partir de ahora.
+        </p>
+
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <div className="mov-form__actions">
+          <button className="button button--primary" type="submit" disabled={busy}>
+            {busy ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+
+        {item && (
+          <div className="mov-form__extra">
+            {confirmDelete ? (
+              <div className="mov-form__confirm" role="alert">
+                <span>
+                  ¿Borrar «{item.concept}»? Los movimientos ya apuntados se quedan como están.
+                </span>
+                <button
+                  className="button button--danger"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(() => repo.deleteRecurring(item.id))}
+                >
+                  Sí, borrar
+                </button>
+                <button
+                  className="button"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(false)}
+                >
+                  Cancelar
+                </button>
+              </div>
+            ) : (
+              <button
+                className="button button--danger-outline"
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Borrar
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
