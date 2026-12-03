@@ -38,7 +38,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Histórico: lista de meses con resumen (carga en bloque).
 
 ## Fase 6 · Pulido y despliegue
-- [ ] PWA (`vite-plugin-pwa`): manifest, iconos y funcionamiento sin conexión de la interfaz.
+- [x] PWA (`vite-plugin-pwa`): manifest, iconos y funcionamiento sin conexión de la interfaz.
 - [ ] Modo oscuro, accesibilidad básica (labels, foco, contraste) y repaso en móvil (375 px).
 - [ ] Tests e2e con Playwright en modo demo: abrir mes → añadir gasto → ver el resto actualizado → marcar como cobrado.
 - [ ] Desplegar siguiendo la spec 05 y probar en el móvil.
