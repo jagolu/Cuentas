@@ -21,7 +21,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Selección automática: si hay variables `VITE_SUPABASE_*` → Supabase; si no → modo demo, con un aviso visible.
 
 ## Fase 3 · Login y primera vez
-- [ ] Pantalla de login + sesión persistente + cerrar sesión.
+- [x] Pantalla de login + sesión persistente + cerrar sesión.
 - [ ] Pantalla "primera vez" con "Cargar mi configuración del Excel".
 
 ## Fase 4 · Pantalla Mes (lo más importante)

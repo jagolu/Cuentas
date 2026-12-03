@@ -75,6 +75,96 @@ h1 {
   color: var(--color-muted);
 }
 
+.section-title {
+  margin: 24px 0 8px;
+  font-size: 1.125rem;
+}
+
+/* ---------- Formularios y botones ---------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field__input {
+  min-height: var(--touch-min);
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 1rem; /* 16px: evita el zoom automático de iOS */
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.field__input:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.button {
+  min-height: var(--touch-min);
+  padding: 8px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button--primary {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.form-error {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+/* ---------- Login ---------- */
+.login {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.login__card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 360px;
+  margin: auto;
+  padding: 24px var(--space);
+}
+
+.login__title {
+  margin: 0 0 8px;
+  text-align: center;
+  color: var(--color-primary);
+}
+
+.auth-loading {
+  padding: var(--space);
+  color: var(--color-muted);
+}
+
 /* ---------- Barra de pestañas inferior ---------- */
 .tab-bar {
   position: fixed;

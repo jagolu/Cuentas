@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { createRepo } from './data/createRepo';
 import { RepoProvider } from './data/RepoContext';
+import { AuthProvider } from './features/auth/AuthContext';
 import './index.css';
 
 const root = document.getElementById('root');
@@ -14,7 +15,9 @@ const repoContext = createRepo(import.meta.env);
 createRoot(root).render(
   <StrictMode>
     <RepoProvider value={repoContext}>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </RepoProvider>
   </StrictMode>,
 );
