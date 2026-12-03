@@ -10,21 +10,34 @@ import { OpenMonthView } from './OpenMonthView';
 export function MonthPage() {
   const ym = parseYm(useParams().ym);
   if (ym === null) return <Navigate to={`/mes/${ymFromDate()}`} replace />;
+  // `key` reinicia el estado al cambiar de mes.
+  return <MonthBody key={ym} ym={ym} />;
+}
 
+/** `‹ diciembre 2026 › ⚙`. El ⚙ solo aparece con el mes abierto. */
+function MonthHeader({ ym, onSettings }: { ym: number; onSettings?: () => void }) {
   return (
-    <section>
-      <header className="month-nav">
-        <Link className="month-nav__arrow" to={`/mes/${ymAdd(ym, -1)}`} aria-label="Mes anterior">
-          ‹
-        </Link>
-        <h1 className="month-nav__title">{ymLabel(ym)}</h1>
-        <Link className="month-nav__arrow" to={`/mes/${ymAdd(ym, 1)}`} aria-label="Mes siguiente">
-          ›
-        </Link>
-      </header>
-      {/* `key` reinicia el estado al cambiar de mes. */}
-      <MonthBody key={ym} ym={ym} />
-    </section>
+    <header className="month-nav">
+      <Link className="month-nav__arrow" to={`/mes/${ymAdd(ym, -1)}`} aria-label="Mes anterior">
+        ‹
+      </Link>
+      <h1 className="month-nav__title">{ymLabel(ym)}</h1>
+      <Link className="month-nav__arrow" to={`/mes/${ymAdd(ym, 1)}`} aria-label="Mes siguiente">
+        ›
+      </Link>
+      {onSettings ? (
+        <button
+          className="month-nav__gear"
+          type="button"
+          onClick={onSettings}
+          aria-label="Ajustes del mes"
+        >
+          ⚙
+        </button>
+      ) : (
+        <span className="month-nav__gear" aria-hidden="true" />
+      )}
+    </header>
   );
 }
 
@@ -35,6 +48,7 @@ function MonthBody({ ym }: { ym: number }) {
   const repo = useRepo();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,39 +65,62 @@ function MonthBody({ ym }: { ym: number }) {
     };
   }, [repo, ym, attempt]);
 
-  switch (state.kind) {
-    case 'loading':
-      return (
-        <p className="placeholder" role="status">
-          Cargando…
+  return (
+    <section>
+      <MonthHeader
+        ym={ym}
+        onSettings={state.kind === 'open' ? () => setSettingsOpen(true) : undefined}
+      />
+      {state.kind === 'open' && state.month.closed && (
+        <p className="month-closed" role="status">
+          🔒 Mes cerrado: solo lectura. Puedes reabrirlo desde ⚙.
         </p>
-      );
-    case 'error':
-      return (
-        <div className="card">
-          <p className="form-error" role="alert">
-            No se pudo cargar el mes. Comprueba la conexión.
+      )}
+      {renderBody()}
+    </section>
+  );
+
+  function renderBody() {
+    switch (state.kind) {
+      case 'loading':
+        return (
+          <p className="placeholder" role="status">
+            Cargando…
           </p>
-          <button
-            className="button"
-            type="button"
-            onClick={() => {
-              setState({ kind: 'loading' });
-              setAttempt((n) => n + 1);
+        );
+      case 'error':
+        return (
+          <div className="card">
+            <p className="form-error" role="alert">
+              No se pudo cargar el mes. Comprueba la conexión.
+            </p>
+            <button
+              className="button"
+              type="button"
+              onClick={() => {
+                setState({ kind: 'loading' });
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Reintentar
+            </button>
+          </div>
+        );
+      case 'missing':
+        return <MonthPreviewCard ym={ym} onOpened={(month) => setState({ kind: 'open', month })} />;
+      case 'open':
+        return (
+          <OpenMonthView
+            month={state.month}
+            onMonthChange={(month) => setState({ kind: 'open', month })}
+            settingsOpen={settingsOpen}
+            onCloseSettings={() => setSettingsOpen(false)}
+            onDeleted={() => {
+              setSettingsOpen(false);
+              setState({ kind: 'missing' });
             }}
-          >
-            Reintentar
-          </button>
-        </div>
-      );
-    case 'missing':
-      return <MonthPreviewCard ym={ym} onOpened={(month) => setState({ kind: 'open', month })} />;
-    case 'open':
-      return (
-        <OpenMonthView
-          month={state.month}
-          onMonthChange={(month) => setState({ kind: 'open', month })}
-        />
-      );
+          />
+        );
+    }
   }
 }

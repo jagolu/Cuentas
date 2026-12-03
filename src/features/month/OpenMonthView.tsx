@@ -3,6 +3,7 @@ import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Month, Movement } from '../../domain';
 import { CategoryList } from './CategoryList';
+import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
 import { SummaryCard } from './SummaryCard';
 
@@ -10,6 +11,10 @@ interface Props {
   month: Month;
   /** El mes ha cambiado en el repositorio (p. ej. al actualizar el arrastre). */
   onMonthChange(month: Month): void;
+  /** Ajustes del mes (⚙) abiertos desde la cabecera. */
+  settingsOpen: boolean;
+  onCloseSettings(): void;
+  onDeleted(): void;
 }
 
 interface Loaded {
@@ -26,7 +31,13 @@ interface Loaded {
 type FormState = { movement?: Movement; categoryId?: string } | null;
 
 /** Mes abierto: tarjeta resumen, lista de categorías y formulario de movimiento. */
-export function OpenMonthView({ month, onMonthChange }: Props) {
+export function OpenMonthView({
+  month,
+  onMonthChange,
+  settingsOpen,
+  onCloseSettings,
+  onDeleted,
+}: Props) {
   const repo = useRepo();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
@@ -121,6 +132,17 @@ export function OpenMonthView({ month, onMonthChange }: Props) {
         >
           +
         </button>
+      )}
+
+      {settingsOpen && (
+        <MonthSettings
+          month={month}
+          movementCount={loaded.data.movements.length}
+          previousResto={loaded.previousResto}
+          onChange={onMonthChange}
+          onDeleted={onDeleted}
+          onClose={onCloseSettings}
+        />
       )}
 
       {form && (

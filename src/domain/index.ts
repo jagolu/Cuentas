@@ -9,5 +9,6 @@ export * from './summaryView';
 export * from './categoryView';
 export * from './budgetEdit';
 export * from './movementForm';
+export * from './monthSettings';
 export * from './seed';
 export * from './visibility';

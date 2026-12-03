@@ -30,7 +30,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Lista de categorías con barra, remaining, EXTRA, chip de bolsa y detalle desplegable.
 - [x] Editar `prevision` y `original` de una categoría en el mes.
 - [x] Formulario de movimiento (crear, editar, borrar, Gasto/Ingreso, previsto/cobrado, autocompletar concepto).
-- [ ] Ajustes del mes: base, ahorro, arrastre, recalcular arrastre, cerrar y borrar.
+- [x] Ajustes del mes: base, ahorro, arrastre, recalcular arrastre, cerrar y borrar.
 
 ## Fase 5 · Banco, Ajustes e Histórico
 - [ ] Pantalla Banco (spec 04): marcador, previstos pendientes con "Cobrado", apuntados después.
