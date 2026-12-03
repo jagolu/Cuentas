@@ -43,7 +43,7 @@ const rec = (id: string, category_id: string, sort: number, extra: Partial<Recur
 
 describe('parseGeneralSettings', () => {
   it('lee base y ahorro con formato es-ES', () => {
-    expect(parseGeneralSettings({ base_income: '2.393,00',savings_default: '500,5' })).toEqual({
+    expect(parseGeneralSettings({ base_income: '2.393,00', savings_default: '500,5' })).toEqual({
       ok: true,
       value: { base_income: 2393, savings_default: 500.5 },
     });

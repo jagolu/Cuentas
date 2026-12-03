@@ -5,8 +5,7 @@ import type { Category, Group, Recurring, Settings } from './types';
 
 type Errors<K extends string> = Partial<Record<K, string>>;
 export type FormResult<T, K extends string> =
-  | { ok: true; value: T }
-  | { ok: false; errors: Errors<K> };
+  { ok: true; value: T } | { ok: false; errors: Errors<K> };
 
 const done = <T, K extends string>(value: T, errors: Errors<K>): FormResult<T, K> =>
   Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value };
@@ -214,9 +213,7 @@ export function groupRecurringByCategory(
     .sort(bySortThenName)
     .map((category) => ({
       category,
-      items: recurring
-        .filter((r) => r.category_id === category.id)
-        .sort((a, b) => a.sort - b.sort),
+      items: recurring.filter((r) => r.category_id === category.id).sort((a, b) => a.sort - b.sort),
     }))
     .filter((g) => g.items.length > 0);
 }

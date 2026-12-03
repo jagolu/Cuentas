@@ -6,9 +6,7 @@ import { useRepo } from '../../data/RepoContext';
 import type { User } from '../../data/Repo';
 
 export type AuthState =
-  | { status: 'loading' }
-  | { status: 'signed-out' }
-  | { status: 'signed-in'; user: User };
+  { status: 'loading' } | { status: 'signed-out' } | { status: 'signed-in'; user: User };
 
 interface AuthContextValue {
   auth: AuthState;

@@ -151,9 +151,7 @@ export function RecurringForm({ categories, recurring, item, onDone, onClose }: 
                   onChange={(e) => set('installments', e.target.value)}
                   aria-invalid={Boolean(errors.installments) || undefined}
                 />
-                {errors.installments && (
-                  <span className="form-error">{errors.installments}</span>
-                )}
+                {errors.installments && <span className="form-error">{errors.installments}</span>}
               </div>
               <div className="field">
                 <label className="field__label" htmlFor={`${ids}-start`}>

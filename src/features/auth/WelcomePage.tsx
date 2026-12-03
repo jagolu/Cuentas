@@ -21,9 +21,7 @@ export function WelcomePage({ onSeeded, onStartEmpty }: Props) {
       await repo.seedFromExcel();
       onSeeded();
     } catch (e) {
-      setError(
-        `No se pudo cargar la configuración. ${e instanceof Error ? e.message : ''}`.trim(),
-      );
+      setError(`No se pudo cargar la configuración. ${e instanceof Error ? e.message : ''}`.trim());
       setBusy(false);
     }
   }
