@@ -14,3 +14,4 @@ export * from './seed';
 export * from './visibility';
 export * from './bank';
 export * from './settingsForms';
+export * from './historyView';

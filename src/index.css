@@ -1004,6 +1004,77 @@ h1 {
   gap: 12px;
 }
 
+/* ---------- Pantalla Histórico ---------- */
+.history__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-row {
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.history-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.history-row__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.history-row__month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.history-row__month .chip {
+  text-transform: none;
+}
+
+.history-row__resto {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-row__groups {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.history-row__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-row__label,
+.history-row__pct {
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.history-row__real {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ---------- Barra de pestañas inferior ---------- */
 .tab-bar {
   position: fixed;
