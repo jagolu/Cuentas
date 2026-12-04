@@ -501,6 +501,11 @@ export class SupabaseRepo implements Repo {
     check(await this.client.from('debt_payments').delete().eq('id', id));
   }
 
+  async listDebtMovements(): Promise<Movement[]> {
+    const rows = await this.selectAll('movements', {}, ['debt_payment_id']);
+    return rows.map(toMovement);
+  }
+
   async replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void> {
     const result = replan(await this.listDebtPayments(), id, paidAmount, mode);
     // RPC de la migración 0007: todos los cambios en una sola transacción.
@@ -562,12 +567,15 @@ export class SupabaseRepo implements Repo {
   private async selectAll(
     table: 'movements' | 'month_budgets' | 'debt_payments',
     eq: Record<string, string> = {},
+    /** Columnas que no pueden ser nulas. */
+    notNull: readonly string[] = [],
   ): Promise<Row[]> {
     const key = table === 'month_budgets' ? ['month_id', 'category_id'] : ['id'];
     const out: Row[] = [];
     for (let from = 0; ; from += PAGE) {
       let query = this.client.from(table).select('*');
       for (const [column, value] of Object.entries(eq)) query = query.eq(column, value);
+      for (const column of notNull) query = query.not(column, 'is', null);
       for (const column of key) query = query.order(column);
       const page = list(await query.range(from, from + PAGE - 1).returns<Row[]>());
       out.push(...page);

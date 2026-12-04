@@ -458,6 +458,10 @@ export class MemoryRepo implements Repo {
     this.persist();
   }
 
+  async listDebtMovements(): Promise<Movement[]> {
+    return clone(this.state.movements.filter((m) => m.debt_payment_id !== null));
+  }
+
   async replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void> {
     // replan() falla antes de tocar el estado si el abono no existe: la operación es atómica.
     const result = replan(this.state.debt_payments, id, paidAmount, mode);

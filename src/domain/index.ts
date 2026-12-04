@@ -18,3 +18,4 @@ export * from './historyView';
 export * from './movementMarks';
 export * from './monthCategory';
 export * from './atrasos';
+export * from './atrasosView';

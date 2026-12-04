@@ -12,6 +12,11 @@ interface Props {
   /** Lo que pagó de verdad (`pagadoReal`). */
   paid: number;
   onDone(): void;
+  /**
+   * Si viene, cerrar sin elegir cancela (no se ha guardado nada todavía). Si no, cerrar deja el
+   * abono pagado sin planificar la diferencia (el movimiento ya se guardó).
+   */
+  onCancel?(): void;
 }
 
 const STATUS_LABEL: Record<DebtPayment['status'], string> = {
@@ -24,7 +29,7 @@ const STATUS_LABEL: Record<DebtPayment['status'], string> = {
  * Replanificar (spec 07 §6): ha pagado menos de lo planificado. Se elige dónde va lo que falta.
  * Cerrar sin elegir deja el abono pagado con lo que pagó y la diferencia sin planificar.
  */
-export function ReplanModal({ debt, payment, payments, paid, onDone }: Props) {
+export function ReplanModal({ debt, payment, payments, paid, onDone, onCancel }: Props) {
   const repo = useRepo();
   const [mode, setMode] = useState<ReplanMode>('extra');
   const [busy, setBusy] = useState(false);
@@ -65,7 +70,14 @@ export function ReplanModal({ debt, payment, payments, paid, onDone }: Props) {
     run(() => repo.saveDebtPayment({ ...payment, status: 'pagado', amount: paid }));
 
   return (
-    <Modal title={`Replanificar: ${debt.name}`} onClose={() => !busy && void leaveUnplanned()}>
+    <Modal
+      title={`Replanificar: ${debt.name}`}
+      onClose={() => {
+        if (busy) return;
+        if (onCancel) onCancel();
+        else void leaveUnplanned();
+      }}
+    >
       <div className="mov-form">
         <p>
           Ha pagado <strong>{eur(paid)}</strong> de {eur(payment.amount)} ({ymLabel(payment.ym)}).

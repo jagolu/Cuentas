@@ -1,0 +1,460 @@
+import { useState } from 'react';
+import {
+  addPaymentsToMonth,
+  deletePayment,
+  forgivePayment,
+  linkedPrevisto,
+  noPayment,
+} from '../../data/debtActions';
+import { useRepo } from '../../data/RepoContext';
+import type { Category, Debt, DebtPayment, Month, Movement, PaymentView } from '../../domain';
+import {
+  addableToMonth,
+  debtSummary,
+  defaultPlanStart,
+  eur,
+  paymentView,
+  ymLabel,
+} from '../../domain';
+import { DebtForm } from './DebtForm';
+import { PaidForm } from './PaidForm';
+import { PaymentForm } from './PaymentForm';
+import { PlanForm } from './PlanForm';
+import { ReplanModal } from './ReplanModal';
+
+interface Props {
+  debt: Debt;
+  debts: Debt[];
+  /** Todos los abonos (Replanificar los necesita). */
+  payments: DebtPayment[];
+  /** Movimientos enlazados a abonos. */
+  debtMovements: Movement[];
+  months: Month[];
+  categories: Category[];
+  /** Mes natural actual. */
+  ym: number;
+  onBack(): void;
+  onChanged(): void;
+}
+
+type Dialog =
+  | { kind: 'payment'; payment?: DebtPayment }
+  | { kind: 'plan' }
+  | { kind: 'paid'; payment: DebtPayment }
+  /** `noPay`: "No ha pagado". `saved`: el movimiento ya se guardó (cerrar no cancela). */
+  | { kind: 'replan'; payment: DebtPayment; paid: number; noPay: boolean; saved: boolean }
+  | { kind: 'debt' };
+
+const CHIP: Record<PaymentView, string> = {
+  pendiente: 'chip chip--previsto',
+  atrasado: 'chip chip--atrasado',
+  pagado: 'chip chip--pagado',
+  perdonado: 'chip chip--muted',
+};
+
+/** Detalle de una deuda (spec 07 §6): datos, avisos, abonos y sus acciones. */
+export function DebtDetail({
+  debt,
+  debts,
+  payments,
+  debtMovements,
+  months,
+  categories,
+  ym,
+  onBack,
+  onChanged,
+}: Props) {
+  const repo = useRepo();
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const own = payments.filter((p) => p.debt_id === debt.id);
+  const summary = debtSummary(debt, payments, ym);
+  const linkedIds = debtMovements.map((m) => m.debt_payment_id ?? '');
+  const addable = addableToMonth(debt, payments, months, linkedIds);
+  const addableIds = new Set(addable.map((a) => a.payment.id));
+  const category = categories.find((c) => c.id === debt.category_id);
+  const previsto = (p: DebtPayment) => linkedPrevisto(debtMovements, p.id);
+  const hasMovement = (p: DebtPayment) => debtMovements.some((m) => m.debt_payment_id === p.id);
+
+  async function run(action: () => Promise<unknown>, after: () => void = onChanged) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      setConfirm(null);
+      after();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo completar la acción.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const close = () => setDialog(null);
+  const doneAndReload = () => {
+    setDialog(null);
+    onChanged();
+  };
+
+  return (
+    <section className="atrasos">
+      <button className="button atrasos__back" type="button" onClick={onBack}>
+        ← Atrasos
+      </button>
+      <h1>{debt.name}</h1>
+
+      <div className="card">
+        <dl className="summary__foot">
+          <div>
+            <dt>{debt.direction === 'me_deben' ? 'Me debe' : 'Le debo'}</dt>
+            <dd>{eur(debt.total)}</dd>
+          </div>
+          <div>
+            <dt>Pagado</dt>
+            <dd>{eur(summary.paid)}</dd>
+          </div>
+          <div>
+            <dt>Resto</dt>
+            <dd>{eur(summary.remaining)}</dd>
+          </div>
+          <div>
+            <dt>Categoría en el Mes</dt>
+            <dd>{category?.name ?? 'ninguna'}</dd>
+          </div>
+        </dl>
+        {debt.note && <p className="month-settings__hint">{debt.note}</p>}
+        {!category && (
+          <p className="month-settings__hint">Sin categoría, sus abonos no entran en el Mes.</p>
+        )}
+        {debt.closed && <span className="chip chip--muted atrasos__closed">saldada</span>}
+        {summary.unplanned !== 0 && (
+          <p className="summary__warn" role="status">
+            {summary.unplanned > 0
+              ? `Faltan ${eur(summary.unplanned)} por planificar`
+              : `Sobran ${eur(-summary.unplanned)} planificados`}
+          </p>
+        )}
+        {summary.overdue !== 0 && (
+          <p className="atrasos__overdue" role="status">
+            Atrasado {eur(summary.overdue)}
+          </p>
+        )}
+        {addable.length > 0 && (
+          <div className="summary__warn">
+            <span>
+              {addable.length === 1
+                ? '1 abono de un mes abierto sin añadir al Mes'
+                : `${addable.length} abonos de meses abiertos sin añadir al Mes`}
+            </span>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => addPaymentsToMonth(repo, debt, addable))}
+            >
+              {addable.length === 1 ? 'Añadir al mes' : 'Añadir todos'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      <h2 className="section-title">Abonos ({own.length})</h2>
+      {own.length === 0 ? (
+        <p className="placeholder">Sin abonos.</p>
+      ) : (
+        <ul className="atrasos__payments">
+          {own.map((p) => {
+            const view = paymentView(p, ym);
+            const linked = previsto(p);
+            const pending = p.status === 'pendiente';
+            return (
+              <li className="card atrasos__payment" key={p.id}>
+                <div className="atrasos__payment-head">
+                  <span className="settings-row__name">
+                    <span className="atrasos__month">{ymLabel(p.ym)}</span>
+                    <span className={CHIP[view]}>{view}</span>
+                    {hasMovement(p) && (
+                      <span title="Tiene movimiento en el Mes" aria-label="con movimiento">
+                        🔗
+                      </span>
+                    )}
+                  </span>
+                  <span className={`mov__amount${p.amount < 0 ? ' mov__amount--in' : ''}`}>
+                    {eur(p.amount)}
+                  </span>
+                </div>
+                {p.concept && <span className="month-settings__hint">{p.concept}</span>}
+                <div className="atrasos__actions">
+                  {pending && (
+                    <>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setDialog({ kind: 'paid', payment: p })}
+                      >
+                        Pagado
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          setDialog({
+                            kind: 'replan',
+                            payment: p,
+                            paid: 0,
+                            noPay: true,
+                            saved: false,
+                          })
+                        }
+                      >
+                        No ha pagado
+                      </button>
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void run(() => forgivePayment(repo, p, linked))}
+                      >
+                        Perdonar
+                      </button>
+                      {addableIds.has(p.id) && (
+                        <button
+                          className="button"
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(() =>
+                              addPaymentsToMonth(
+                                repo,
+                                debt,
+                                addable.filter((a) => a.payment.id === p.id),
+                              ),
+                            )
+                          }
+                        >
+                          Añadir al mes
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <button
+                    className="button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setDialog({ kind: 'payment', payment: p })}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    className="button button--danger-outline"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirm(p.id)}
+                  >
+                    Borrar
+                  </button>
+                </div>
+                {confirm === p.id && (
+                  <div className="mov-form__confirm" role="alert">
+                    {linked ? (
+                      <>
+                        <span>Tiene un previsto en {ymLabel(p.ym)}. ¿Lo borro también?</span>
+                        <button
+                          className="button button--danger"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void run(() => deletePayment(repo, p, linked, true))}
+                        >
+                          Borrar los dos
+                        </button>
+                        <button
+                          className="button"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void run(() => deletePayment(repo, p, linked, false))}
+                        >
+                          Solo el abono
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span>¿Borrar el abono de {ymLabel(p.ym)}?</span>
+                        <button
+                          className="button button--danger"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void run(() => deletePayment(repo, p, undefined, false))}
+                        >
+                          Sí, borrar
+                        </button>
+                      </>
+                    )}
+                    <button
+                      className="button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirm(null)}
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="atrasos__actions atrasos__debt-actions">
+        <button
+          className="button button--primary"
+          type="button"
+          disabled={busy}
+          onClick={() => setDialog({ kind: 'payment' })}
+        >
+          + Abono
+        </button>
+        {summary.unplanned > 0 && (
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => setDialog({ kind: 'plan' })}
+          >
+            Planificar cuotas
+          </button>
+        )}
+        <button
+          className="button"
+          type="button"
+          disabled={busy}
+          onClick={() => setDialog({ kind: 'debt' })}
+        >
+          Editar
+        </button>
+        {debt.closed ? (
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => repo.saveDebt({ ...debt, closed: false }))}
+          >
+            Reabrir
+          </button>
+        ) : (
+          summary.remaining === 0 && (
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => repo.saveDebt({ ...debt, closed: true }))}
+            >
+              Cerrar
+            </button>
+          )
+        )}
+        <button
+          className="button button--danger-outline"
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirm('debt')}
+        >
+          Borrar
+        </button>
+      </div>
+      {confirm === 'debt' && (
+        <div className="mov-form__confirm" role="alert">
+          <span>
+            ¿Borrar «{debt.name}» y sus {own.length} abonos? Los movimientos se quedan en sus meses.
+            No se puede deshacer.
+          </span>
+          <button
+            className="button button--danger"
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => repo.deleteDebt(debt.id), onBack)}
+          >
+            Sí, borrar
+          </button>
+          <button className="button" type="button" disabled={busy} onClick={() => setConfirm(null)}>
+            Cancelar
+          </button>
+        </div>
+      )}
+
+      {dialog?.kind === 'payment' && (
+        <PaymentForm
+          debt={debt}
+          ym={defaultPlanStart(payments, debt.id, ym)}
+          payment={dialog.payment}
+          linked={dialog.payment && previsto(dialog.payment)}
+          onClose={close}
+          onDone={doneAndReload}
+        />
+      )}
+      {dialog?.kind === 'plan' && (
+        <PlanForm
+          debt={debt}
+          amount={summary.unplanned}
+          startYm={defaultPlanStart(payments, debt.id, ym)}
+          onClose={close}
+          onDone={doneAndReload}
+        />
+      )}
+      {dialog?.kind === 'paid' && (
+        <PaidForm
+          debt={debt}
+          payment={dialog.payment}
+          linked={previsto(dialog.payment)}
+          onClose={close}
+          onDone={doneAndReload}
+          onShort={(paid) =>
+            setDialog({
+              kind: 'replan',
+              payment: dialog.payment,
+              paid,
+              noPay: false,
+              // Con previsto, el movimiento ya pasó a cobrado.
+              saved: Boolean(previsto(dialog.payment)),
+            })
+          }
+        />
+      )}
+      {dialog?.kind === 'replan' && (
+        <ReplanModal
+          debt={debt}
+          payment={dialog.payment}
+          payments={payments}
+          paid={dialog.paid}
+          onCancel={dialog.saved ? undefined : close}
+          onDone={() => {
+            const linked = dialog.noPay ? previsto(dialog.payment) : undefined;
+            setDialog(null);
+            void run(() => noPayment(repo, linked));
+          }}
+        />
+      )}
+      {dialog?.kind === 'debt' && (
+        <DebtForm
+          debts={debts}
+          categories={categories}
+          ym={ym}
+          debt={debt}
+          onClose={close}
+          onDone={doneAndReload}
+        />
+      )}
+    </section>
+  );
+}

@@ -154,6 +154,8 @@ export interface Repo {
   saveDebtPayment(p: DebtPaymentInput): Promise<string>;
   /** Su movimiento, si lo tiene, se queda sin enlace. */
   deleteDebtPayment(id: string): Promise<void>;
+  /** Movimientos enlazados a un abono (`debt_payment_id` no nulo), de todos los meses. */
+  listDebtMovements(): Promise<Movement[]>;
   /**
    * Aplica `domain/replan` de forma atómica: el abono pasa a pagado con `paidAmount` y la
    * diferencia se recoloca según `mode`. Los previstos enlazados siguen a sus abonos

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Recurring, Settings } from '../../domain';
 import { permanentCategories } from '../../domain';
@@ -16,6 +17,7 @@ interface Loaded {
 /** Ajustes (spec 03): general, categorías, recurrentes y datos. */
 export function SettingsPage() {
   const repo = useRepo();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -68,6 +70,8 @@ export function SettingsPage() {
             categories={loaded.categories}
             recurring={loaded.recurring}
             onChanged={reload}
+            openId={searchParams.get('recurrente')}
+            onOpenClosed={() => setSearchParams({}, { replace: true })}
           />
         </>
       )}

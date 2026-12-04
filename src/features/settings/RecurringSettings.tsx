@@ -7,11 +7,28 @@ interface Props {
   categories: Category[];
   recurring: Recurring[];
   onChanged(): void;
+  /** Recurrente cuyo formulario se abre al entrar (p. ej. desde un pago aplazado de Atrasos). */
+  openId?: string | null;
+  /** Se cierra el formulario abierto con `openId`. */
+  onOpenClosed?(): void;
 }
 
 /** Lista de recurrentes agrupada por categoría, con alta y edición. */
-export function RecurringSettings({ categories, recurring, onChanged }: Props) {
-  const [form, setForm] = useState<{ item?: Recurring } | null>(null);
+export function RecurringSettings({
+  categories,
+  recurring,
+  onChanged,
+  openId,
+  onOpenClosed,
+}: Props) {
+  const [form, setForm] = useState<{ item?: Recurring } | null>(() => {
+    const item = openId ? recurring.find((r) => r.id === openId) : undefined;
+    return item ? { item } : null;
+  });
+  const closeForm = () => {
+    setForm(null);
+    onOpenClosed?.();
+  };
   const groups = groupRecurringByCategory(recurring, categories);
 
   return (
@@ -70,9 +87,9 @@ export function RecurringSettings({ categories, recurring, onChanged }: Props) {
           categories={categories}
           recurring={recurring}
           item={form.item}
-          onClose={() => setForm(null)}
+          onClose={closeForm}
           onDone={() => {
-            setForm(null);
+            closeForm();
             onChanged();
           }}
         />

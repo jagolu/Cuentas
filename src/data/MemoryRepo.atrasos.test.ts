@@ -1,5 +1,6 @@
 // Deudas y abonos en MemoryRepo (spec 07 §4).
 import { describe, expect, it } from 'vitest';
+import { addableToMonth, debtPaymentMovement } from '../domain';
 import { MemoryRepo } from './MemoryRepo';
 import type { KeyValueStorage } from './MemoryRepo';
 import type { DebtInput } from './Repo';
@@ -283,6 +284,35 @@ describe('Mes ↔ abonos (spec 07 §5, casos E)', () => {
     expect((await repo.monthData(mar)).movements).toEqual([]);
     febMovs = (await repo.monthData(feb)).movements;
     expect(febMovs).toHaveLength(1);
+  });
+
+  it('listDebtMovements: solo los enlazados, de cualquier estado', async () => {
+    const { repo, month, movement, p1 } = await setup();
+    await repo.saveMovement({
+      month_id: month.id,
+      category_id: movement.category_id,
+      date: '2027-01-05',
+      amount: 12,
+      concept: 'Otro',
+      status: 'cobrado',
+      recurring_id: null,
+    });
+    await repo.saveMovement({ ...movement, status: 'interno' });
+    const linked = await repo.listDebtMovements();
+    expect(linked.map((m) => [m.debt_payment_id, m.status])).toEqual([[p1, 'interno']]);
+  });
+
+  it('"Añadir al mes" tras borrar el previsto lo vuelve a crear enlazado (−50)', async () => {
+    const { repo, month, movement, p1 } = await setup();
+    await repo.deleteMovement(movement.id);
+    const [debt] = await repo.listDebts();
+    const payments = await repo.listDebtPayments();
+    const linked = (await repo.listDebtMovements()).map((m) => m.debt_payment_id ?? '');
+    const addable = addableToMonth(debt!, payments, await repo.listMonths(), linked);
+    expect(addable.map((a) => a.payment.id)).toEqual([p1]);
+    await repo.saveMovement(debtPaymentMovement(debt!, addable[0]!.payment, month));
+    const [again] = (await repo.monthData(month)).movements;
+    expect(again).toMatchObject({ amount: -50, status: 'previsto', debt_payment_id: p1 });
   });
 
   it('borrar un abono deja su movimiento sin enlace', async () => {

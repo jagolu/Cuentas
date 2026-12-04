@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router';
 import { ymFromDate } from '../domain/month';
 
-/** Barra de navegación inferior fija con las 4 pestañas. */
+/** Barra de navegación inferior fija con las 5 pestañas. */
 export function TabBar() {
   const { pathname } = useLocation();
   // Si ya estamos en un mes, la pestaña "Mes" vuelve a ese mes; si no, al actual.
@@ -10,6 +10,7 @@ export function TabBar() {
   const tabs = [
     { to: monthPath, label: 'Mes', icon: '📅', active: pathname.startsWith('/mes/') },
     { to: '/banco', label: 'Banco', icon: '🏦' },
+    { to: '/atrasos', label: 'Atrasos', icon: '⏳' },
     { to: '/historico', label: 'Histórico', icon: '📊' },
     { to: '/ajustes', label: 'Ajustes', icon: '⚙️' },
   ];
