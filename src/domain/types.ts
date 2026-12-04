@@ -25,6 +25,8 @@ export interface Category {
   external: boolean;
   sort: number;
   active: boolean;
+  /** Categoría solo para ese mes (p. ej. un viaje): no se copia a los meses nuevos. */
+  month_id: string | null;
 }
 
 export interface Recurring {

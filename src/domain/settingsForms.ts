@@ -52,7 +52,7 @@ export interface CategoryFormValues {
   sort: string;
 }
 
-export type CategoryFields = Omit<Category, 'id'>;
+export type CategoryFields = Omit<Category, 'id' | 'month_id'>;
 
 /** El mayor `sort` + 1 (0 si no hay nada): lo nuevo va al final. */
 export const nextSort = (items: readonly { sort: number }[]): number =>

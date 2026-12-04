@@ -8,6 +8,21 @@ export function toBudgetMap(budgets: readonly MonthBudget[]): BudgetMap {
   return map;
 }
 
+/** Categorías de siempre: sin las que son solo de un mes (las que se ven en Ajustes). */
+export function permanentCategories<C extends Pick<Category, 'month_id'>>(
+  categories: readonly C[],
+): C[] {
+  return categories.filter((c) => c.month_id == null);
+}
+
+/** Las de siempre más las que son solo de ese mes; las de otros meses se quedan fuera. */
+export function categoriesForMonth<C extends Pick<Category, 'month_id'>>(
+  categories: readonly C[],
+  monthId: string,
+): C[] {
+  return categories.filter((c) => c.month_id == null || c.month_id === monthId);
+}
+
 /**
  * Las activas más las inactivas que tengan presupuesto (distinto de 0) o movimientos en el mes,
  * ordenadas por `sort` y luego por nombre.

@@ -103,7 +103,10 @@ describe('filas de Supabase → tipos del dominio', () => {
       external: false,
       sort: 9,
       active: true,
+      // Antes de la migración 0005 la columna no existe: cuenta como categoría de siempre.
+      month_id: null,
     });
+    expect(toCategory({ id: 'v', name: 'Viaje', month_id: 'dic' }).month_id).toBe('dic');
   });
 
   it('recurrente con y sin cuotas', () => {

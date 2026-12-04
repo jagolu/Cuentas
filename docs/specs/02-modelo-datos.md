@@ -5,16 +5,16 @@ SQL completo: `supabase/migrations/0001_init.sql`. Todas las tablas llevan `user
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
 | `settings` | `user_id` | `base_income`, `savings_default`, `bank_checkpoint_id` | Una fila por usuario. Se crea al primer acceso. |
-| `categories` | `id` | `name`, `grp` (`fijo`/`opcional`), `budget`, `pool`, `external`, `sort`, `active` | No se borra si tiene movimientos: se desactiva. |
+| `categories` | `id` | `name`, `grp` (`fijo`/`opcional`), `budget`, `pool`, `external`, `sort`, `active`, `month_id` (solo para ese mes; FK `on delete cascade`, migración 0005) | No se borra si tiene movimientos: se desactiva. Las de un mes no se desactivan: se borran si no tienen movimientos. |
 | `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
 | `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `created_at` | Positivo = gasto. Negativo = ingreso. |
 
 ## Reglas
-- Al borrar un mes se borran en cascada sus `month_budgets` y `movements`. Hay que pedir confirmación en la UI.
+- Al borrar un mes se borran en cascada sus `month_budgets`, `movements` y categorías del mes. Hay que pedir confirmación en la UI. Por eso la FK `movements.category_id` es `no action` (se comprueba al final de la sentencia) y no `restrict`.
 - Al borrar un movimiento que era el marcador del banco, `settings.bank_checkpoint_id` pasa a `null` (FK `on delete set null`).
-- Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes.
+- Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes, sin contar las que son de otro mes (`month_id` distinto).
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
 ## Interfaz del repositorio (`src/data/Repo.ts`)

@@ -11,6 +11,7 @@ const category = (id: string, budget: number, active = true): Category => ({
   external: false,
   sort: 0,
   active,
+  month_id: null,
 });
 const rec = (
   id: string,

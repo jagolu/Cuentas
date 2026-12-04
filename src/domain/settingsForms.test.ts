@@ -26,6 +26,7 @@ const cat = (id: string, name: string, extra: Partial<Category> = {}): Category 
   external: false,
   sort: 0,
   active: true,
+  month_id: null,
   ...extra,
 });
 

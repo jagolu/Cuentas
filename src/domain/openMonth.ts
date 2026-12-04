@@ -58,7 +58,8 @@ export function planNewMonth({
   recurring,
   previousResto = 0,
 }: PlanNewMonthInput): MonthPlan {
-  const active = categories.filter((c) => c.active !== false);
+  // Las categorías de un mes concreto no se copian a los meses nuevos.
+  const active = categories.filter((c) => c.active !== false && c.month_id == null);
   const activeIds = new Set(active.map((c) => c.id));
   const recs = recurring.filter((r) => r.active !== false && activeIds.has(r.category_id));
 

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, Month, Movement } from '../../domain';
-import { eur, groupPendingByMonth, ymLabel } from '../../domain';
+import type { Category, Month, Movement, Recurring } from '../../domain';
+import { eur, groupMovements, groupPendingByMonth, ymLabel } from '../../domain';
+import { BankJarEntry } from './BankJarEntry';
 import { ChargeForm } from './ChargeForm';
+import { JarPayForm } from './JarPayForm';
 import { CheckpointPicker } from './CheckpointPicker';
 import { MovementLine } from './MovementLine';
 import { PlannedAmountForm } from './PlannedAmountForm';
@@ -14,6 +16,8 @@ interface Loaded {
   checkpoint: Movement | null;
   /** Cobrados apuntados después del marcador; vacío si no hay marcador. */
   after: Movement[];
+  /** Recurrentes por id: qué previstos son huchas de una misma superhucha. */
+  recurring: Map<string, Recurring>;
 }
 
 /** Cuadrar con el banco (spec 04): marcador, previstos sin cobrar y apuntados después. */
@@ -23,6 +27,12 @@ export function BankPage() {
   const [error, setError] = useState(false);
   const [charging, setCharging] = useState<Movement | null>(null);
   const [editing, setEditing] = useState<Movement | null>(null);
+  /** Superhucha que se cobra entera, en un único pago. */
+  const [jarCharging, setJarCharging] = useState<{
+    name: string;
+    movements: Movement[];
+    ym: number;
+  } | null>(null);
   const [picking, setPicking] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -30,16 +40,24 @@ export function BankPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const [settings, months, categories, pending] = await Promise.all([
+      const [settings, months, categories, pending, recurring] = await Promise.all([
         repo.getSettings(),
         repo.listMonths(),
         repo.listCategories(),
         repo.listPending(),
+        repo.listRecurring(),
       ]);
       const id = settings.bank_checkpoint_id;
       const checkpoint = id ? await repo.getMovement(id) : null;
       const after = checkpoint ? await repo.listCleared({ after: checkpoint.created_at }) : [];
-      return { months, categories, pending, checkpoint, after };
+      return {
+        months,
+        categories,
+        pending,
+        checkpoint,
+        after,
+        recurring: new Map(recurring.map((r) => [r.id, r])),
+      };
     })()
       .then((data) => {
         if (cancelled) return;
@@ -93,6 +111,24 @@ export function BankPage() {
   const pending = groupPendingByMonth(loaded.pending, loaded.months);
   const chargingMonth = charging ? lookups.month.get(charging.month_id) : undefined;
 
+  /** «Importe» y «Cobrado» de un previsto; nada si su mes está cerrado. */
+  const actionsFor = (m: Movement, month: Month) =>
+    month.closed ? undefined : (
+      <span className="bank__actions">
+        <button
+          className="button bank__charge"
+          type="button"
+          aria-label={`Cambiar importe de ${m.concept}`}
+          onClick={() => setEditing(m)}
+        >
+          Importe
+        </button>
+        <button className="button bank__charge" type="button" onClick={() => setCharging(m)}>
+          Cobrado
+        </button>
+      </span>
+    );
+
   return (
     <section className="bank">
       <h1>Banco</h1>
@@ -125,35 +161,41 @@ export function BankPage() {
               <span className="mov__amount">{eur(g.total)}</span>
             </h3>
             <ul className="mov-list">
-              {g.movements.map((m) => (
-                <li key={m.id}>
-                  <MovementLine
-                    movement={m}
-                    detail={lookups.category.get(m.category_id)}
-                    action={
-                      g.month.closed ? undefined : (
-                        <span className="bank__actions">
-                          <button
-                            className="button bank__charge"
-                            type="button"
-                            aria-label={`Cambiar importe de ${m.concept}`}
-                            onClick={() => setEditing(m)}
-                          >
-                            Importe
-                          </button>
-                          <button
-                            className="button bank__charge"
-                            type="button"
-                            onClick={() => setCharging(m)}
-                          >
-                            Cobrado
-                          </button>
-                        </span>
-                      )
-                    }
-                  />
-                </li>
-              ))}
+              {groupMovements(g.movements, loaded.recurring).map((item) =>
+                item.kind === 'movement' ? (
+                  <li key={item.movement.id}>
+                    <MovementLine
+                      movement={item.movement}
+                      detail={lookups.category.get(item.movement.category_id)}
+                      action={actionsFor(item.movement, g.month)}
+                    />
+                  </li>
+                ) : (
+                  <li key={`jar:${item.name}`}>
+                    <BankJarEntry
+                      name={item.name}
+                      movements={item.movements}
+                      total={item.total}
+                      detail={[
+                        ...new Set(item.movements.map((m) => lookups.category.get(m.category_id))),
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      onCharge={
+                        g.month.closed
+                          ? undefined
+                          : () =>
+                              setJarCharging({
+                                name: item.name,
+                                movements: item.movements,
+                                ym: g.month.ym,
+                              })
+                      }
+                      actionFor={(m) => actionsFor(m, g.month)}
+                    />
+                  </li>
+                ),
+              )}
             </ul>
           </div>
         ))
@@ -183,6 +225,19 @@ export function BankPage() {
           onClose={() => setCharging(null)}
           onDone={() => {
             setCharging(null);
+            reload();
+          }}
+        />
+      )}
+      {jarCharging && (
+        <JarPayForm
+          name={jarCharging.name}
+          movements={jarCharging.movements}
+          ym={jarCharging.ym}
+          statuses={['cobrado']}
+          onClose={() => setJarCharging(null)}
+          onDone={() => {
+            setJarCharging(null);
             reload();
           }}
         />

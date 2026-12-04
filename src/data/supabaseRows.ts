@@ -53,6 +53,7 @@ export const toCategory = (r: Row): Category => ({
   external: Boolean(r.external),
   sort: Number(r.sort) || 0,
   active: Boolean(r.active),
+  month_id: strOrNull(r.month_id),
 });
 
 export const toRecurring = (r: Row): Recurring => ({

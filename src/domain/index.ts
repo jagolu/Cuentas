@@ -16,3 +16,4 @@ export * from './bank';
 export * from './settingsForms';
 export * from './historyView';
 export * from './movementMarks';
+export * from './monthCategory';

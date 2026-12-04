@@ -17,6 +17,10 @@ interface Props {
   /** "+ Añadir aquí": nuevo movimiento con esta categoría. */
   onAdd(categoryId: string): void;
   onEditMovement(m: Movement): void;
+  /** Editar o borrar una categoría solo de este mes. */
+  onEditCategory(c: Category): void;
+  /** Pagar una superhucha entera desde su raíz. */
+  onPayJar(name: string, movements: Movement[]): void;
 }
 
 /** Fila de categoría: nombre, chip de bolsa, total, barra y texto; al tocarla se despliega. */
@@ -29,11 +33,14 @@ export function CategoryRowView({
   onChanged,
   onAdd,
   onEditMovement,
+  onEditCategory,
+  onPayJar,
 }: Props) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const bar = categoryBar(row);
   const note = categoryNote(row);
+  const onlyThisMonth = row.month_id != null;
 
   return (
     <li className={`cat${open ? ' cat--open' : ''}`}>
@@ -49,6 +56,7 @@ export function CategoryRowView({
             {row.name}
             {!row.active && <span className="chip chip--muted">inactiva</span>}
             {row.pool && <span className="chip">{row.pool}</span>}
+            {onlyThisMonth && <span className="chip chip--muted">solo este mes</span>}
           </span>
           <span className="cat__total">{eur(row.total)}</span>
         </span>
@@ -86,17 +94,34 @@ export function CategoryRowView({
             categoryId={row.id}
             values={{ prevision: row.prevision, original: row.original }}
             readOnly={readOnly}
+            originalHint={
+              onlyThisMonth
+                ? 'Se cambia en «Editar categoría».'
+                : 'Se cambia en Ajustes › Categorías.'
+            }
             onSaved={onChanged}
           />
           {movements.length === 0 ? (
             <p className="placeholder">Sin movimientos este mes.</p>
           ) : (
-            <MovementEntries movements={movements} marks={marks} onEdit={onEditMovement} />
+            <MovementEntries
+              movements={movements}
+              marks={marks}
+              onEdit={onEditMovement}
+              onPayJar={readOnly ? undefined : onPayJar}
+            />
           )}
           {!readOnly && (
-            <button className="button cat__add" type="button" onClick={() => onAdd(row.id)}>
-              + Añadir aquí
-            </button>
+            <div className="cat__actions">
+              <button className="button cat__add" type="button" onClick={() => onAdd(row.id)}>
+                + Añadir aquí
+              </button>
+              {onlyThisMonth && (
+                <button className="button" type="button" onClick={() => onEditCategory(row)}>
+                  Editar categoría
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

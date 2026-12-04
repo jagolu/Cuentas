@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Recurring, Settings } from '../../domain';
+import { permanentCategories } from '../../domain';
 import { CategorySettings } from './CategorySettings';
 import { DataSettings } from './DataSettings';
 import { GeneralSettings } from './GeneralSettings';
@@ -25,7 +26,8 @@ export function SettingsPage() {
     Promise.all([repo.getSettings(), repo.listCategories(), repo.listRecurring()])
       .then(([settings, categories, recurring]) => {
         if (cancelled) return;
-        setLoaded({ settings, categories, recurring });
+        // Las categorías de un solo mes se gestionan desde la pantalla Mes.
+        setLoaded({ settings, categories: permanentCategories(categories), recurring });
         setError(false);
       })
       .catch(() => {

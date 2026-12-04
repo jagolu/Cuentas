@@ -123,6 +123,7 @@ export class SupabaseRepo implements Repo {
   }
 
   async saveCategory(input: CategoryInput): Promise<string> {
+    // Sin `month_id` (undefined) no se envía: al editar se conserva el que tuviera.
     const { id, ...rest } = input;
     const values = {
       ...rest,
@@ -285,7 +286,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteMonth(id: string): Promise<void> {
-    // Presupuestos y movimientos se borran en cascada; el marcador del banco pasa a null.
+    // Presupuestos, movimientos y categorías del mes (0005) se borran en cascada; el marcador
+    // del banco pasa a null.
     check(await this.client.from('months').delete().eq('id', id));
   }
 

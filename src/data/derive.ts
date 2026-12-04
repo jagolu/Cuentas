@@ -1,5 +1,5 @@
 // Cálculos sobre filas ya cargadas, compartidos por todas las implementaciones de Repo.
-import { computeSummary, r2, toBudgetMap, visibleCategories } from '../domain';
+import { categoriesForMonth, computeSummary, r2, toBudgetMap, visibleCategories } from '../domain';
 import type { Category, Month, MonthBudget, Movement, NewMonth } from '../domain';
 import type { HistoryEntry, MonthData, MonthOverrides } from './Repo';
 
@@ -24,7 +24,11 @@ export function buildMonthData(
   budgets: readonly MonthBudget[],
   movements: readonly Movement[],
 ): MonthData {
-  const categories = visibleCategories(allCategories, budgets, movements);
+  const categories = visibleCategories(
+    categoriesForMonth(allCategories, month.id),
+    budgets,
+    movements,
+  );
   const sorted = movements.slice().sort(byDateThenCreated);
   return {
     categories,

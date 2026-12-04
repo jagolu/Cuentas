@@ -31,7 +31,9 @@ const CATEGORY_DATA = [
 /** Identificador interno de una categoría del seed, solo para enlazar recurrentes al sembrar. */
 export type SeedCategoryKey = (typeof CATEGORY_DATA)[number]['key'];
 
-export type SeedCategory = Omit<Category, 'id' | 'active'> & { key: SeedCategoryKey };
+export type SeedCategory = Omit<Category, 'id' | 'active' | 'month_id'> & {
+  key: SeedCategoryKey;
+};
 export type SeedRecurring = Omit<Recurring, 'id' | 'category_id' | 'active'> & {
   cat: SeedCategoryKey;
 };

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { toBudgetMap, visibleCategories } from './visibility';
+import {
+  categoriesForMonth,
+  permanentCategories,
+  toBudgetMap,
+  visibleCategories,
+} from './visibility';
 import type { Category, MonthBudget } from './types';
 
 const category = (id: string, active: boolean, sort = 0): Category => ({
@@ -11,6 +16,7 @@ const category = (id: string, active: boolean, sort = 0): Category => ({
   external: false,
   sort,
   active,
+  month_id: null,
 });
 const budget = (category_id: string, original: number, prevision: number): MonthBudget => ({
   month_id: 'm',
@@ -44,6 +50,22 @@ describe('visibleCategories', () => {
   it('una inactiva con solo prevision distinta de 0 también se ve', () => {
     const visible = visibleCategories(cats, [budget('inactiva-vacia', 0, 12.5)], []);
     expect(visible.map((c) => c.id)).toContain('inactiva-vacia');
+  });
+});
+
+describe('categorías del mes', () => {
+  const cats = [
+    category('siempre', true),
+    { ...category('viaje-dic', true), month_id: 'dic' },
+    { ...category('viaje-ene', true), month_id: 'ene' },
+  ];
+
+  it('categoriesForMonth deja las de siempre y solo las de ese mes', () => {
+    expect(categoriesForMonth(cats, 'dic').map((c) => c.id)).toEqual(['siempre', 'viaje-dic']);
+  });
+
+  it('permanentCategories quita todas las de un mes', () => {
+    expect(permanentCategories(cats).map((c) => c.id)).toEqual(['siempre']);
   });
 });
 

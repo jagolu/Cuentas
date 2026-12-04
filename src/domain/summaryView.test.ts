@@ -5,7 +5,12 @@ import { SEED_CATEGORIES, SEED_RECURRING, SEED_SETTINGS } from './seed';
 import { carryMismatch, summaryTone } from './summaryView';
 import type { BudgetMap, CalcMovement, Category, Recurring } from './types';
 
-const cats: Category[] = SEED_CATEGORIES.map(({ key, ...c }) => ({ ...c, id: key, active: true }));
+const cats: Category[] = SEED_CATEGORIES.map(({ key, ...c }) => ({
+  ...c,
+  id: key,
+  active: true,
+  month_id: null,
+}));
 const recs: Recurring[] = SEED_RECURRING.map(({ cat, ...r }, i) => ({
   ...r,
   id: `r${i}`,

@@ -28,9 +28,10 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
    - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
    - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
    - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y el botón "+ Añadir aquí".
+   - Al final de la lista, **"+ Categoría solo para este mes"** (no en meses cerrados): nombre, presupuesto y grupo (Opcionales por defecto). Su fila lleva el chip "solo este mes" y, al desplegarla, un botón **"Editar categoría"** (nombre, presupuesto y grupo; si cambia el presupuesto, el original y el previsto pasan a ese importe) con "Borrar" si no tiene movimientos.
 3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado, azul = interno), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco y una etiqueta amarilla "1.º" el primer gasto imputado del mes.
    - Las **huchas** (movimientos de un recurrente con cuotas) se pintan en **lila** (borde izquierdo y fondo suave). El punto sigue indicando el estado.
-   - Las huchas de una misma **superhucha** se agrupan en una sola línea lila con el alias, el número de huchas, la suma y un punto (previsto si queda alguna prevista, interno si todas son internas, cobrado en otro caso). Al tocarla se despliegan las huchas, cada una editable.
+   - Las huchas de una misma **superhucha** se agrupan en una sola línea lila con el alias, el número de huchas, la suma y un punto (previsto si queda alguna prevista, interno si todas son internas, cobrado en otro caso). Al tocarla se despliegan las huchas, cada una editable. Si le queda alguna prevista (y el mes no está cerrado), a la derecha hay un botón **"Pagar"**: muestra el desglose, el total y la fecha (hoy si es del mes) y pasa todas las previstas a **Interno** o a **Cobrado** de una vez.
 4. **Botón flotante "+"**: abre el formulario de movimiento.
 
 **Formulario de movimiento** (modal):

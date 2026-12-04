@@ -69,31 +69,49 @@ interface JarProps {
   status: MovementStatus;
   marks: MovementMarksInfo;
   onEdit(m: Movement): void;
+  /** Pagar todas sus previstas desde la raíz; sin él (mes cerrado) no hay botón. */
+  onPay?(name: string, movements: Movement[]): void;
 }
 
-/** Superhucha: una línea con la suma; al tocarla se ven sus huchas (un nivel más). */
-function JarGroupEntry({ name, movements, total, status, marks, onEdit }: JarProps) {
+/**
+ * Superhucha: una línea con la suma; al tocarla se ven sus huchas (un nivel más). Si le quedan
+ * huchas previstas, el botón «Pagar» las paga todas de una vez.
+ */
+function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }: JarProps) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const canPay = onPay !== undefined && status === 'previsto';
   return (
     <>
-      <button
-        className="mov mov--hucha"
-        type="button"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        <StatusDot status={status} />
-        <span className="mov__jar">
-          {open ? '▾' : '▸'} {name}
-          <span className="mov__count">
-            {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+      <div className="jar-head">
+        <button
+          className="mov mov--hucha"
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <StatusDot status={status} />
+          <span className="mov__jar">
+            {open ? '▾' : '▸'} {name}
+            <span className="mov__count">
+              {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+            </span>
           </span>
-        </span>
-        <span />
-        <AmountText amount={total} />
-      </button>
+          <span />
+          <AmountText amount={total} />
+        </button>
+        {canPay && (
+          <button
+            className="button jar-head__pay"
+            type="button"
+            aria-label={`Pagar ${name}`}
+            onClick={() => onPay(name, movements)}
+          >
+            Pagar
+          </button>
+        )}
+      </div>
       {open && (
         <ul className="mov-list mov-list--jar" id={listId}>
           {movements.map((m) => (
@@ -111,10 +129,11 @@ interface Props {
   movements: Movement[];
   marks: MovementMarksInfo;
   onEdit(m: Movement): void;
+  onPayJar?(name: string, movements: Movement[]): void;
 }
 
 /** Movimientos de una categoría, con las huchas de una misma superhucha agrupadas. */
-export function MovementEntries({ movements, marks, onEdit }: Props) {
+export function MovementEntries({ movements, marks, onEdit, onPayJar }: Props) {
   const items = groupMovements(movements, marks.recurring);
   return (
     <ul className="mov-list">
@@ -132,6 +151,7 @@ export function MovementEntries({ movements, marks, onEdit }: Props) {
               status={item.status}
               marks={marks}
               onEdit={onEdit}
+              onPay={onPayJar}
             />
           </li>
         ),

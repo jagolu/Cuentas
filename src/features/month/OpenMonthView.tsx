@@ -3,6 +3,7 @@ import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Month, Movement, Recurring } from '../../domain';
 import type { MovementMarksInfo } from './MovementEntries';
+import { JarPayForm } from '../bank/JarPayForm';
 import { CategoryList } from './CategoryList';
 import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
@@ -46,6 +47,8 @@ export function OpenMonthView({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<FormState>(null);
+  /** Superhucha que se está pagando desde la raíz. */
+  const [jarPay, setJarPay] = useState<{ name: string; movements: Movement[] } | null>(null);
   /** Se incrementa para recargar los datos tras un cambio (p. ej. un presupuesto). */
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
@@ -138,7 +141,22 @@ export function OpenMonthView({
         onChanged={reload}
         onAdd={(categoryId) => setForm({ categoryId })}
         onEditMovement={(movement) => setForm({ movement })}
+        onPayJar={(name, movements) => setJarPay({ name, movements })}
       />
+
+      {jarPay && (
+        <JarPayForm
+          name={jarPay.name}
+          movements={jarPay.movements}
+          ym={month.ym}
+          statuses={['interno', 'cobrado']}
+          onClose={() => setJarPay(null)}
+          onDone={() => {
+            setJarPay(null);
+            reload();
+          }}
+        />
+      )}
 
       {!month.closed && (
         <button

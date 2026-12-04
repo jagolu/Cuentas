@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { MonthData } from '../../data/Repo';
-import type { Group, Movement } from '../../domain';
+import type { Category, Group, Movement } from '../../domain';
 import { CategoryRowView } from './CategoryRow';
+import { MonthCategoryForm } from './MonthCategoryForm';
 import type { MovementMarksInfo } from './MovementEntries';
 
 interface Props {
@@ -12,6 +14,7 @@ interface Props {
   onChanged(): void;
   onAdd(categoryId: string): void;
   onEditMovement(m: Movement): void;
+  onPayJar(name: string, movements: Movement[]): void;
 }
 
 const SECTIONS: { grp: Group; title: string }[] = [
@@ -28,7 +31,10 @@ export function CategoryList({
   onChanged,
   onAdd,
   onEditMovement,
+  onPayJar,
 }: Props) {
+  /** Formulario de categoría del mes: `{}` para crear, `{ category }` para editar. */
+  const [form, setForm] = useState<{ category?: Category } | null>(null);
   const byCategory = new Map<string, Movement[]>();
   for (const m of data.movements) {
     const list = byCategory.get(m.category_id);
@@ -58,12 +64,34 @@ export function CategoryList({
                   onChanged={onChanged}
                   onAdd={onAdd}
                   onEditMovement={onEditMovement}
+                  onEditCategory={(category) => setForm({ category })}
+                  onPayJar={onPayJar}
                 />
               ))}
             </ul>
           </section>
         );
       })}
+
+      {!readOnly && (
+        <button className="button cat-list__new" type="button" onClick={() => setForm({})}>
+          + Categoría solo para este mes
+        </button>
+      )}
+
+      {form && (
+        <MonthCategoryForm
+          monthId={monthId}
+          categories={data.categories}
+          category={form.category}
+          movementCount={form.category ? (byCategory.get(form.category.id)?.length ?? 0) : 0}
+          onClose={() => setForm(null)}
+          onDone={() => {
+            setForm(null);
+            onChanged();
+          }}
+        />
+      )}
     </>
   );
 }

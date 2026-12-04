@@ -7,12 +7,13 @@
 
 - **Mes** (`ym` = 202612): tiene `base_income` (lo que entra, 2.393 €), `savings` (ahorro objetivo del mes), `carry_over` (resto del mes anterior) y `closed`.
 - **Categoría:** grupo `fijo` u `opcional`, con `budget` (presupuesto mensual "libre"), `pool` opcional (bolsa compartida) y `external` (se paga desde otra cuenta, p. ej. Caja Rural).
+- **Categoría del mes:** una categoría con `month_id` existe solo en ese mes (p. ej. «Viaje», 150 €, con varios gastos). Calcula igual que cualquier otra; su `original` y su `prevision` arrancan en su presupuesto. No se copia al abrir meses nuevos, no sale en Ajustes y se borra con su mes.
 - **Recurrente:** un gasto que se repite cada mes (Netflix, Común…). Al abrir un mes se crea como movimiento **previsto**. Puede ser una **hucha o anualidad** con `installments` = N y `start_ym`: su concepto lleva el contador "(k/N)".
 - **Movimiento:** importe (positivo = gasto, negativo = ingreso o devolución), concepto, fecha, categoría y estado:
   - `previsto`: todavía no se ha cobrado, pero **cuenta como gastado** (el naranja del Excel);
   - `cobrado`: ya está en el banco (el verde);
   - `interno`: no pasa por el banco (ajustes, huchas internas; el azul). En los cálculos es igual que `cobrado`.
-- **Hucha y superhucha:** un recurrente con cuotas es una hucha (lila). Su `jar_group` (alias) agrupa varias huchas en una sola línea en la pantalla Mes; es solo visual. `initial_status` dice con qué estado nace su movimiento al abrir un mes.
+- **Hucha y superhucha:** un recurrente con cuotas es una hucha (lila). Su `jar_group` (alias) agrupa varias huchas en una sola línea en las pantallas Mes y Banco, y es **un único pago**: desde esa línea (la raíz) se pagan todas sus huchas previstas a la vez, sin cambiar los importes (p. ej. Gaticos = 4,50 + 4,50 + 6 + 36 = 51 €, una transferencia). `initial_status` dice con qué estado nace su movimiento al abrir un mes.
 - **Presupuesto del mes por categoría** (`month_budgets`):
   - `original`: lo esperado al abrir el mes = `max(category.budget, suma de sus recurrentes)`. Se usa para el "Expected" y para calcular el EXTRA. No se edita en la pantalla Mes: solo cambia al modificar el presupuesto de la categoría en Ajustes, y entonces se recalcula (junto con `prevision`) en el mes actual y los siguientes abiertos y no cerrados.
   - `prevision`: presupuesto libre ajustable durante el mes. Arranca igual que `category.budget`. Ejemplo: en noviembre puse Jueguitos a 0 porque ya no iba a gastar más.

@@ -5,6 +5,9 @@ import {
   isJarMovement,
   jarGroupOf,
   jarGroupStatus,
+  jarPayDate,
+  jarPayDateError,
+  payJarGroup,
   type RecurringById,
 } from './movementMarks';
 import type { Movement, MovementStatus } from './types';
@@ -103,5 +106,66 @@ describe('estado interno (punto azul)', () => {
     expect(gato.pending).toBe(19.5);
     expect(gato.remaining).toBe(62.26); // 110 − 47,74
     expect(summary.pendingTotal).toBe(19.5);
+  });
+});
+
+describe('pagar una superhucha desde la raíz', () => {
+  // Gaticos en diciembre: 4,50 + 4,50 + 6 + 36 = 51 €, un único pago.
+  const gaticos = [
+    mov('quasi', 4.5, 'previsto', 'quasi'),
+    mov('termi', 4.5, 'previsto', 'termi'),
+    mov('pipeta', 6, 'previsto', 'pipetaT'),
+    mov('pienso', 36, 'previsto', 'pienso'),
+  ];
+
+  it('pasa todas las previstas a cobrado con la misma fecha y sin tocar importes', () => {
+    const paid = payJarGroup(gaticos, 'cobrado', '2026-12-05');
+    expect(paid.map((m) => [m.id, m.status, m.date, m.amount])).toEqual([
+      ['quasi', 'cobrado', '2026-12-05', 4.5],
+      ['termi', 'cobrado', '2026-12-05', 4.5],
+      ['pipeta', 'cobrado', '2026-12-05', 6],
+      ['pienso', 'cobrado', '2026-12-05', 36],
+    ]);
+    expect(jarGroupStatus(paid)).toBe('cobrado');
+    // El gasto de la categoría no cambia: solo deja de estar pendiente.
+    const before = computeSummary(
+      { base_income: 100, savings: 0, carry_over: 0 },
+      [{ id: 'gato', grp: 'fijo' }],
+      {},
+      gaticos,
+    );
+    const after = computeSummary(
+      { base_income: 100, savings: 0, carry_over: 0 },
+      [{ id: 'gato', grp: 'fijo' }],
+      {},
+      paid,
+    );
+    expect([before.rows[0]!.spent, before.pendingTotal]).toEqual([51, 51]);
+    expect([after.rows[0]!.spent, after.pendingTotal]).toEqual([51, 0]);
+  });
+
+  it('Cuotas internas: solo cambia las previstas; las ya pagadas se quedan como estaban', () => {
+    const cuotas = [
+      mov('amazon', 4.16, 'previsto', 'quasi'),
+      mov('furbo', 3.2, 'cobrado', 'termi'),
+      mov('crunchy', 5, 'previsto', 'pienso'),
+    ];
+    const paid = payJarGroup(cuotas, 'interno', '2026-12-01');
+    expect(paid.map((m) => [m.id, m.status])).toEqual([
+      ['amazon', 'interno'],
+      ['crunchy', 'interno'],
+    ]);
+  });
+
+  it('fecha propuesta: hoy si es del mes; si no, la de la primera prevista', () => {
+    expect(jarPayDate(gaticos, 202612, new Date(2026, 11, 4))).toBe('2026-12-04');
+    expect(jarPayDate(gaticos, 202611, new Date(2026, 11, 4))).toBe('2026-12-01');
+    expect(jarPayDate([], 202611, new Date(2026, 11, 4))).toBe('2026-11-01');
+  });
+
+  it('la fecha tiene que ser del mes', () => {
+    expect(jarPayDateError('2026-12-31', 202612)).toBeNull();
+    expect(jarPayDateError('2027-01-01', 202612)).toBe('La fecha debe ser de diciembre 2026.');
+    expect(jarPayDateError('', 202612)).toBe('La fecha debe ser de diciembre 2026.');
   });
 });

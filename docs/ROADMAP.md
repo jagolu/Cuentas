@@ -55,6 +55,11 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Huchas en lila y agrupadas por "superhucha" (alias) en el detalle de la categoría, con un nivel desplegable.
 - [x] Migración `0004_marcas_y_superhuchas.sql`.
 
+## Fase 9 · Categorías del mes y pago único de superhuchas (diciembre 2026)
+- [x] Categorías solo para un mes (`categories.month_id`): se crean, editan y borran desde la pantalla Mes; no se copian a meses nuevos ni salen en Ajustes.
+- [x] Superhucha como pago único: botón "Pagar" en su raíz en Mes (Interno o Cobrado) y una sola línea desplegable con "Cobrado" en Banco.
+- [x] Migración `0005_categorias_del_mes.sql`.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).

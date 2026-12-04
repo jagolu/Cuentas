@@ -536,6 +536,20 @@ h1 {
   align-self: flex-start;
 }
 
+.cat__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* "+ Categoría solo para este mes", bajo la lista. */
+.cat-list__new {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  border-style: dashed;
+}
+
 /* ---------- Botón flotante "+" ---------- */
 .fab {
   position: fixed;
@@ -788,6 +802,85 @@ h1 {
   margin: 0 0 4px 16px;
   padding-left: 8px;
   border-left: 2px solid var(--hucha);
+}
+
+/* Raíz de una superhucha: la línea que despliega y, si quedan previstas, «Pagar». */
+.jar-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  background: var(--hucha-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.jar-head > .mov {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border-bottom: 0;
+}
+
+.mov-list li:last-child .jar-head {
+  border-bottom: 0;
+}
+
+.jar-head__pay,
+.bank__charge.jar-head__pay {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+/* Superhucha en Banco: un único pago que se despliega. */
+.bank-mov--hucha {
+  padding-left: 8px;
+  background: var(--hucha-bg);
+  box-shadow: inset 3px 0 0 var(--hucha);
+}
+
+.bank-jar__toggle {
+  min-height: var(--touch-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.bank-jar__toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.bank-jar__toggle .mov__date {
+  font-size: 0.75rem;
+}
+
+/* Formulario «Pagar superhucha». */
+.jar-pay__total {
+  margin: 0;
+}
+
+.jar-pay__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.jar-pay__list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.jar-pay__actions {
+  flex-wrap: wrap;
 }
 
 /* Primer gasto imputado en el mes (el amarillo del Excel). */

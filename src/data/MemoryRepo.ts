@@ -132,6 +132,9 @@ export class MemoryRepo implements Repo {
   }
 
   async saveCategory(input: CategoryInput): Promise<string> {
+    const existing = input.id ? this.state.categories.find((c) => c.id === input.id) : undefined;
+    const month_id = input.month_id !== undefined ? input.month_id : (existing?.month_id ?? null);
+    if (month_id !== null) this.monthOrThrow(month_id);
     const row: Category = {
       id: input.id ?? this.newId(),
       name: input.name.trim(),
@@ -141,6 +144,7 @@ export class MemoryRepo implements Repo {
       external: input.external,
       sort: input.sort,
       active: input.active,
+      month_id,
     };
     upsert(this.state.categories, row);
     this.persist();
@@ -204,7 +208,7 @@ export class MemoryRepo implements Repo {
     for (const { key, ...c } of SEED_CATEGORIES) {
       const id = this.newId();
       idByKey.set(key, id);
-      this.state.categories.push({ ...c, id, active: true });
+      this.state.categories.push({ ...c, id, active: true, month_id: null });
     }
     for (const { cat, ...r } of SEED_RECURRING) {
       const category_id = idByKey.get(cat);
@@ -278,6 +282,14 @@ export class MemoryRepo implements Repo {
     this.state.months = this.state.months.filter((m) => m.id !== id);
     this.state.month_budgets = this.state.month_budgets.filter((b) => b.month_id !== id);
     this.removeMovements((m) => m.month_id === id);
+    // Las categorías solo de ese mes se van con él (on delete cascade).
+    const monthCategories = new Set(
+      this.state.categories.filter((c) => c.month_id === id).map((c) => c.id),
+    );
+    this.state.categories = this.state.categories.filter((c) => !monthCategories.has(c.id));
+    this.state.month_budgets = this.state.month_budgets.filter(
+      (b) => !monthCategories.has(b.category_id),
+    );
     this.persist();
   }
 
@@ -448,6 +460,8 @@ export class MemoryRepo implements Repo {
         ...m,
         first_movement_id: m.first_movement_id ?? null,
       }));
+      // Y antes de la 0005.
+      state.categories = state.categories.map((c) => ({ ...c, month_id: c.month_id ?? null }));
       state.recurring = state.recurring.map((r) => ({
         ...r,
         initial_status: r.initial_status ?? 'previsto',

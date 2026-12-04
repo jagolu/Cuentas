@@ -18,7 +18,11 @@ export interface User {
 }
 
 /** Sin `id` se crea; con `id` se actualiza. */
-export type CategoryInput = Omit<Category, 'id'> & { id?: string };
+/** `month_id` solo se indica al crear una categoría del mes; al editar se conserva. */
+export type CategoryInput = Omit<Category, 'id' | 'month_id'> & {
+  id?: string;
+  month_id?: string | null;
+};
 export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
 export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string };
 

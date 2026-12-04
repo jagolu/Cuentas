@@ -10,6 +10,8 @@ interface Props {
   values: BudgetValues;
   /** Mes cerrado: solo lectura. */
   readOnly: boolean;
+  /** Dónde se cambia el original. */
+  originalHint: string;
   onSaved(): void;
 }
 
@@ -17,7 +19,14 @@ interface Props {
  * Campo "Presupuesto previsto" (`prevision`) de la categoría en este mes. El "Original" se
  * muestra pero no se edita aquí: sale del presupuesto mensual de Ajustes.
  */
-export function BudgetEditor({ monthId, categoryId, values, readOnly, onSaved }: Props) {
+export function BudgetEditor({
+  monthId,
+  categoryId,
+  values,
+  readOnly,
+  originalHint,
+  onSaved,
+}: Props) {
   const repo = useRepo();
   const [prevision, setPrevision] = useState(() => amountText(values.prevision));
   const [busy, setBusy] = useState(false);
@@ -61,7 +70,7 @@ export function BudgetEditor({ monthId, categoryId, values, readOnly, onSaved }:
           value={amountText(values.original)}
           onChange={() => undefined}
           readOnly
-          hint="Se cambia en Ajustes › Categorías."
+          hint={originalHint}
         />
       </div>
       {error && (
