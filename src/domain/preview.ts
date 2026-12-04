@@ -10,6 +10,10 @@ export interface PlanPreview {
   recurringCount: number;
   /** Σ importes de los recurrentes que se crearán como previstos. */
   recurringTotal: number;
+  /** Abonos de deudas que entran como previstos (spec 07). */
+  debtCount: number;
+  /** Σ de sus importes (negativo = ingreso). */
+  debtTotal: number;
   /** Esperado del mes: Σ original por grupo, ahorro y resto sin arrastre. */
   expected: GroupTotals;
   /** Gasto esperado: Fijos + Opcionales. */
@@ -32,12 +36,16 @@ export function previewPlan(
   const budgets: BudgetMap = Object.fromEntries(plan.budgets.map((b) => [b.category_id, b]));
   const inPlan = categories.filter((c) => budgets[c.id]);
   const s = computeSummary(month, inPlan, budgets, plan.movements);
+  const debt = plan.movements.filter((m) => m.debt_payment_id);
+  const recurring = plan.movements.filter((m) => !m.debt_payment_id);
 
   return {
     base: s.base,
     carryOver: s.carry,
-    recurringCount: plan.movements.length,
-    recurringTotal: sumBy(plan.movements, (m) => m.amount),
+    recurringCount: recurring.length,
+    recurringTotal: sumBy(recurring, (m) => m.amount),
+    debtCount: debt.length,
+    debtTotal: sumBy(debt, (m) => m.amount),
     expected: s.expected,
     expectedSpend: r2(s.expected.fijos + s.expected.opcionales),
     restoAtOpen: s.real.resto,

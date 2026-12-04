@@ -99,6 +99,14 @@ function PreviewForm({ ym, preview, categories, onOpened }: Props & Loaded) {
             {p.recurringCount} · {eur(p.recurringTotal)}
           </dd>
         </div>
+        {p.debtCount > 0 && (
+          <div className="preview__row">
+            <dt>Abonos de deudas</dt>
+            <dd>
+              {p.debtCount} · {eur(p.debtTotal)}
+            </dd>
+          </div>
+        )}
         <div className="preview__row">
           <dt>Fijos esperados</dt>
           <dd>{eur(p.expected.fijos)}</dd>

@@ -20,6 +20,7 @@ import {
   movementToForm,
   parseMovementForm,
 } from '../../domain';
+import { useOfferReplan } from '../atrasos/ReplanProvider';
 import { readLastCategory, rememberLastCategory } from './lastCategory';
 
 interface Props {
@@ -71,6 +72,7 @@ export function MovementForm({
   onClose,
 }: Props) {
   const repo = useRepo();
+  const offerReplan = useOfferReplan();
   const ids = useId();
   const amountRef = useRef<HTMLInputElement>(null);
   const [values, setValues] = useState<MovementFormValues>(() =>
@@ -124,13 +126,15 @@ export function MovementForm({
     if (!result.ok || readOnly) return;
     const value = result.value;
     void run(async () => {
-      await repo.saveMovement({
+      const id = await repo.saveMovement({
         id: movement?.id,
         month_id: month.id,
         recurring_id: movement?.recurring_id ?? null,
         ...value,
       });
       if (!editing) rememberLastCategory(value.category_id);
+      // Si es un abono que se pagó de menos, se ofrece replanificar.
+      void offerReplan(id).catch(() => {});
     });
   }
 

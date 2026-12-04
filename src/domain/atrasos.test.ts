@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  applyReplan,
   atrasosBalance,
+  laterPendingCount,
+  debtMovementAmount,
   debtSummary,
+  debtSyncFor,
   deferredSummary,
   planPayments,
   replan,
@@ -164,6 +168,92 @@ describe('balance (C)', () => {
     ];
     const b = atrasosBalance(seedDeferred, debts, carlosPayments(), YM);
     expect(b).toEqual({ deferred: 50.6, owedToMe: 326, iOwe: 250, balance: 126.6 });
+  });
+});
+
+describe('debtSyncFor: movimiento ↔ abono (spec 07 §5)', () => {
+  const carlos = { direction: 'me_deben' as const };
+  const cesar = { direction: 'debo' as const };
+  const p = pay('carlos', 202701, 50);
+  const mov = (amount: number, status: 'previsto' | 'cobrado' | 'interno') => ({
+    amount,
+    status,
+    debt_payment_id: p.id,
+  });
+
+  it('importe del movimiento según el sentido de la deuda', () => {
+    expect(debtMovementAmount('me_deben', 50)).toBe(-50);
+    expect(debtMovementAmount('debo', 50)).toBe(50);
+  });
+
+  it('E2: cobrado por −30 de 50 → se ofrece replanificar', () => {
+    expect(debtSyncFor(mov(-30, 'cobrado'), p, carlos)).toEqual({
+      kind: 'short',
+      paymentId: p.id,
+      paid: 30,
+      planned: 50,
+    });
+  });
+
+  it('cobrado o interno por lo planificado → pagado', () => {
+    expect(debtSyncFor(mov(-50, 'cobrado'), p, carlos)).toEqual({
+      kind: 'paid',
+      paymentId: p.id,
+      paid: 50,
+    });
+    expect(debtSyncFor(mov(50, 'interno'), p, cesar)).toMatchObject({ kind: 'paid', paid: 50 });
+  });
+
+  it('cobrado por más → pagado con el exceso a descontar', () => {
+    expect(debtSyncFor(mov(-70, 'cobrado'), p, carlos)).toEqual({
+      kind: 'overpaid',
+      paymentId: p.id,
+      paid: 70,
+    });
+  });
+
+  it('previsto con otro importe → cambia el abono pendiente', () => {
+    expect(debtSyncFor(mov(-45, 'previsto'), p, carlos)).toEqual({
+      kind: 'amount',
+      paymentId: p.id,
+      amount: 45,
+    });
+    expect(debtSyncFor(mov(-50, 'previsto'), p, carlos)).toEqual({ kind: 'none' });
+  });
+
+  it('sin enlace, sin abono o abono ya pagado → nada', () => {
+    expect(debtSyncFor({ ...mov(-30, 'cobrado'), debt_payment_id: null }, p, carlos)).toEqual({
+      kind: 'none',
+    });
+    expect(debtSyncFor(mov(-30, 'cobrado'), undefined, carlos)).toEqual({ kind: 'none' });
+    expect(debtSyncFor(mov(-30, 'cobrado'), { ...p, status: 'pagado' }, carlos)).toEqual({
+      kind: 'none',
+    });
+  });
+});
+
+describe('ayudas del modal Replanificar', () => {
+  it('pendientes posteriores de la misma deuda ("Repartir en los N meses restantes")', () => {
+    const ps = [
+      pay('x', 202612, 20),
+      pay('x', 202701, 20),
+      pay('x', 202702, 20, 'pagado'),
+      pay('x', 202703, 20),
+      pay('otra', 202704, 20),
+    ];
+    expect(laterPendingCount(ps, ps[0]!.id)).toBe(2);
+    expect(laterPendingCount(ps, ps[3]!.id)).toBe(0);
+  });
+
+  it('applyReplan: cómo quedan los abonos de la deuda, por mes', () => {
+    const ps = [pay('x', 202612, 20), pay('x', 202701, 20), pay('otra', 202612, 5)];
+    const after = applyReplan(ps, replan(ps, ps[0]!.id, 0, 'forgive'));
+    expect(after.filter((p) => p.debt_id === 'x').map((p) => [p.ym, p.amount, p.status])).toEqual([
+      [202612, 0, 'pagado'],
+      [202612, 20, 'perdonado'],
+      [202701, 20, 'pendiente'],
+    ]);
+    expect(after).toHaveLength(4);
   });
 });
 

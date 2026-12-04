@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { categoryBudgetUpdates, categoryMonthBudget, planNewMonth } from './openMonth';
+import type { Debt, DebtPayment } from './atrasos';
 import type { Category, Recurring } from './types';
 
 const category = (id: string, budget: number, active = true): Category => ({
@@ -76,6 +77,7 @@ describe('planNewMonth', () => {
         concept: 'Hucha (3/12)',
         status: 'previsto',
         recurring_id: 'Hucha',
+        debt_payment_id: null,
       },
       {
         category_id: 'c1',
@@ -84,6 +86,7 @@ describe('planNewMonth', () => {
         concept: 'Netflix',
         status: 'previsto',
         recurring_id: 'Netflix',
+        debt_payment_id: null,
       },
     ]);
   });
@@ -116,6 +119,73 @@ describe('planNewMonth', () => {
     ]);
     // El estado al nacer no cambia el presupuesto: 19,50 + 4,50 + 36 = 60 < 110.
     expect(p.budgets).toEqual([{ category_id: 'gato', original: 110, prevision: 110 }]);
+  });
+});
+
+describe('planNewMonth · abonos de deudas (spec 07, casos E)', () => {
+  const debt = (id: string, direction: Debt['direction'], extra: Partial<Debt> = {}): Debt => ({
+    id,
+    name: id,
+    direction,
+    total: 600,
+    category_id: 'ajustes',
+    note: '',
+    closed: false,
+    sort: 0,
+    ...extra,
+  });
+  const pay = (id: string, debt_id: string, ym: number, amount: number, extra = {}) =>
+    ({ id, debt_id, ym, amount, status: 'pendiente', concept: '', ...extra }) as DebtPayment;
+  const plan = (debts: Debt[], debtPayments: DebtPayment[]) =>
+    planNewMonth({
+      ym: 202701,
+      settings: { base_income: 2393, savings_default: 0 },
+      categories: [category('ajustes', 0)],
+      recurring: [rec('Netflix', 'ajustes', 8.99)],
+      debts,
+      debtPayments,
+    }).movements;
+
+  it('E1: Carlos me debe → previsto −50 «Carlos (abono)» con su abono, después de los recurrentes', () => {
+    const movements = plan([debt('Carlos', 'me_deben')], [pay('p1', 'Carlos', 202701, 50)]);
+    expect(movements).toHaveLength(2);
+    expect(movements[1]).toEqual({
+      category_id: 'ajustes',
+      date: '2027-01-01',
+      amount: -50,
+      concept: 'Carlos (abono)',
+      status: 'previsto',
+      recurring_id: null,
+      debt_payment_id: 'p1',
+    });
+  });
+
+  it('E3: a César le debo → previsto +50 (gasto), con el concepto del abono si lo tiene', () => {
+    const movements = plan(
+      [debt('César', 'debo')],
+      [pay('p1', 'César', 202701, 50, { concept: 'Préstamo coche' })],
+    );
+    expect(movements[1]).toMatchObject({ amount: 50, concept: 'Préstamo coche' });
+  });
+
+  it('solo pendientes de ese mes, de deudas abiertas con categoría que exista', () => {
+    const movements = plan(
+      [
+        debt('Carlos', 'me_deben'),
+        debt('SinCat', 'me_deben', { category_id: null }),
+        debt('Cerrada', 'me_deben', { closed: true }),
+        debt('CatBorrada', 'me_deben', { category_id: 'nope' }),
+      ],
+      [
+        pay('ok', 'Carlos', 202701, 20),
+        pay('otroMes', 'Carlos', 202702, 20),
+        pay('pagado', 'Carlos', 202701, 20, { status: 'pagado' }),
+        pay('sinCat', 'SinCat', 202701, 20),
+        pay('cerrada', 'Cerrada', 202701, 20),
+        pay('catBorrada', 'CatBorrada', 202701, 20),
+      ],
+    );
+    expect(movements.map((m) => m.debt_payment_id)).toEqual([null, 'ok']);
   });
 });
 

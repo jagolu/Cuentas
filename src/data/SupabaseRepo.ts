@@ -6,6 +6,7 @@ import {
   SEED_CATEGORIES,
   SEED_RECURRING,
   SEED_SETTINGS,
+  debtSyncFor,
   planNewMonth,
   r2,
   replan,
@@ -256,10 +257,12 @@ export class SupabaseRepo implements Repo {
   }
 
   async previewNewMonth(ym: number): Promise<MonthPreview> {
-    const [settings, categories, recurring, prevRow] = await Promise.all([
+    const [settings, categories, recurring, debts, debtPayments, prevRow] = await Promise.all([
       this.getSettings(),
       this.listCategories(),
       this.listRecurring(),
+      this.listDebts(),
+      this.listDebtPayments(),
       this.client
         .from('months')
         .select('*')
@@ -271,7 +274,15 @@ export class SupabaseRepo implements Repo {
     ]);
     const prev = prevRow ? toMonth(prevRow) : null;
     const previousResto = prev ? (await this.monthData(prev)).summary.real.resto : 0;
-    const plan = planNewMonth({ ym, settings, categories, recurring, previousResto });
+    const plan = planNewMonth({
+      ym,
+      settings,
+      categories,
+      recurring,
+      previousResto,
+      debts,
+      debtPayments,
+    });
     return { prev, plan };
   }
 
@@ -338,11 +349,51 @@ export class SupabaseRepo implements Repo {
 
   async saveMovement(input: MovementInput): Promise<string> {
     const { id, ...rest } = input;
-    return this.insertOrUpdate('movements', id, {
-      ...rest,
-      amount: r2(rest.amount),
-      concept: rest.concept.trim(),
-    });
+    // Sin `debt_payment_id` (undefined) no se envía: al editar se conserva el enlace.
+    const savedId = await this.insertOrUpdate(
+      'movements',
+      id,
+      defined({ ...rest, amount: r2(rest.amount), concept: rest.concept.trim() }),
+    );
+    if (input.debt_payment_id !== null) await this.syncDebtPayment(savedId);
+    return savedId;
+  }
+
+  /** Aplica `debtSyncFor` al abono enlazado a un movimiento recién guardado. */
+  private async syncDebtPayment(movementId: string): Promise<void> {
+    const movement = await this.getMovement(movementId);
+    if (!movement?.debt_payment_id) return;
+    const paymentRow = check(
+      await this.client
+        .from('debt_payments')
+        .select('*')
+        .eq('id', movement.debt_payment_id)
+        .maybeSingle<Row>(),
+    );
+    const payment = paymentRow ? toDebtPayment(paymentRow) : undefined;
+    const debtRow = payment
+      ? check(
+          await this.client.from('debts').select('*').eq('id', payment.debt_id).maybeSingle<Row>(),
+        )
+      : null;
+    const sync = debtSyncFor(movement, payment, debtRow ? toDebt(debtRow) : undefined);
+    if (sync.kind === 'amount') {
+      check(
+        await this.client
+          .from('debt_payments')
+          .update({ amount: sync.amount })
+          .eq('id', sync.paymentId),
+      );
+    } else if (sync.kind === 'paid') {
+      check(
+        await this.client
+          .from('debt_payments')
+          .update({ status: 'pagado' })
+          .eq('id', sync.paymentId),
+      );
+    } else if (sync.kind === 'overpaid') {
+      await this.replanDebtPayment(sync.paymentId, sync.paid, 'extra');
+    }
   }
 
   async deleteMovement(id: string): Promise<void> {

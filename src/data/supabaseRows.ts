@@ -130,5 +130,6 @@ export const toMovement = (r: Row): Movement => ({
   concept: str(r.concept),
   status: status(r.status),
   recurring_id: strOrNull(r.recurring_id),
+  debt_payment_id: strOrNull(r.debt_payment_id),
   created_at: str(r.created_at),
 });

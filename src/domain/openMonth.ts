@@ -1,8 +1,18 @@
 // Abrir un mes nuevo. Portado de docs/reference/logic.js.
+import { debtMovementAmount, debtPaymentConcept } from './atrasos';
+import type { Debt, DebtPayment } from './atrasos';
 import { recurringConcept } from './installments';
 import { r2, sumBy } from './money';
 import { ymFirstDay } from './month';
-import type { BudgetValues, Category, Month, MonthPlan, Recurring, Settings } from './types';
+import type {
+  BudgetValues,
+  Category,
+  Month,
+  MonthPlan,
+  NewMovement,
+  Recurring,
+  Settings,
+} from './types';
 
 /**
  * Presupuesto de una categoría en un mes según su configuración.
@@ -48,6 +58,9 @@ export interface PlanNewMonthInput {
   recurring: readonly Recurring[];
   /** `real.resto` del mes existente más reciente anterior a `ym`; 0 si no hay. */
   previousResto?: number;
+  /** Deudas y abonos: los pendientes de `ym` entran como previstos (spec 07 §5). */
+  debts?: readonly Debt[];
+  debtPayments?: readonly DebtPayment[];
 }
 
 /** Devuelve lo que hay que insertar: el mes, sus presupuestos y los movimientos previstos. */
@@ -57,6 +70,8 @@ export function planNewMonth({
   categories,
   recurring,
   previousResto = 0,
+  debts = [],
+  debtPayments = [],
 }: PlanNewMonthInput): MonthPlan {
   // Las categorías de un mes concreto no se copian a los meses nuevos.
   const active = categories.filter((c) => c.active !== false && c.month_id == null);
@@ -75,7 +90,7 @@ export function planNewMonth({
   const budgets = active.map((c) => ({ category_id: c.id, ...categoryMonthBudget(c, recs) }));
 
   const date = ymFirstDay(ym);
-  const movements = recs
+  const movements: NewMovement[] = recs
     .slice()
     .sort((a, b) => (a.sort || 0) - (b.sort || 0))
     .map((r) => ({
@@ -86,7 +101,29 @@ export function planNewMonth({
       // Lo normal es que nazca previsto; las huchas internas pueden nacer cobradas o internas.
       status: r.initial_status ?? 'previsto',
       recurring_id: r.id,
+      debt_payment_id: null,
     }));
+
+  // Abonos pendientes del mes, de deudas abiertas con una categoría que exista.
+  const categoryIds = new Set(categories.map((c) => c.id));
+  const debtById = new Map(
+    debts
+      .filter((d) => !d.closed && d.category_id !== null && categoryIds.has(d.category_id))
+      .map((d) => [d.id, d]),
+  );
+  for (const p of debtPayments) {
+    const debt = debtById.get(p.debt_id);
+    if (!debt || !debt.category_id || p.ym !== ym || p.status !== 'pendiente') continue;
+    movements.push({
+      category_id: debt.category_id,
+      date,
+      amount: debtMovementAmount(debt.direction, p.amount),
+      concept: debtPaymentConcept(debt, p),
+      status: 'previsto',
+      recurring_id: null,
+      debt_payment_id: p.id,
+    });
+  }
 
   return { month, budgets, movements };
 }

@@ -59,6 +59,39 @@ describe('previewPlan · vista previa de "Abrir mes"', () => {
     expect(p.restoAtOpen).toBe(23.89);
   });
 
+  it('los abonos de deudas se cuentan aparte de los recurrentes', () => {
+    const p = previewPlan(
+      planNewMonth({
+        ym: 202612,
+        settings: SEED_SETTINGS,
+        categories: cats,
+        recurring: recs,
+        debts: [
+          {
+            id: 'carlos',
+            name: 'Carlos',
+            direction: 'me_deben',
+            total: 600,
+            category_id: 'ajustes',
+            note: '',
+            closed: false,
+            sort: 0,
+          },
+        ],
+        debtPayments: [
+          { id: 'p1', debt_id: 'carlos', ym: 202612, amount: 50, status: 'pendiente', concept: '' },
+        ],
+      }),
+      cats,
+    );
+    expect(p.recurringCount).toBe(18);
+    expect(p.recurringTotal).toBe(1510.35);
+    expect(p.debtCount).toBe(1);
+    expect(p.debtTotal).toBe(-50);
+    // El ingreso de 50 € del abono sube el resto al abrir: 16,89 + 50.
+    expect(p.restoAtOpen).toBe(66.89);
+  });
+
   it('sin categorías ni recurrentes: todo a cero salvo base y ahorro', () => {
     const empty = planNewMonth({
       ym: 202612,

@@ -6,6 +6,8 @@ import {
   SEED_RECURRING,
   SEED_SETTINGS,
   bySortThenName,
+  debtMovementAmount,
+  debtSyncFor,
   planNewMonth,
   r2,
   replan,
@@ -252,6 +254,8 @@ export class MemoryRepo implements Repo {
       categories: this.state.categories,
       recurring: this.state.recurring,
       previousResto,
+      debts: this.state.debts,
+      debtPayments: this.state.debt_payments,
     });
     return { prev: prev ? clone(prev) : null, plan };
   }
@@ -334,6 +338,13 @@ export class MemoryRepo implements Repo {
     this.monthOrThrow(input.month_id);
     this.categoryOrThrow(input.category_id);
     const existing = input.id ? this.state.movements.find((m) => m.id === input.id) : undefined;
+    const debt_payment_id =
+      input.debt_payment_id !== undefined
+        ? input.debt_payment_id
+        : (existing?.debt_payment_id ?? null);
+    if (debt_payment_id && !this.state.debt_payments.some((p) => p.id === debt_payment_id)) {
+      throw new Error(`No existe el abono ${debt_payment_id}.`);
+    }
     const row: Movement = {
       id: input.id ?? this.newId(),
       month_id: input.month_id,
@@ -343,9 +354,11 @@ export class MemoryRepo implements Repo {
       concept: input.concept.trim(),
       status: input.status,
       recurring_id: input.recurring_id,
+      debt_payment_id,
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
+    await this.syncDebtPayment(row);
     this.persist();
     return row.id;
   }
@@ -414,7 +427,7 @@ export class MemoryRepo implements Repo {
 
   async deleteDebt(id: string): Promise<void> {
     this.state.debts = this.state.debts.filter((d) => d.id !== id);
-    this.state.debt_payments = this.state.debt_payments.filter((p) => p.debt_id !== id);
+    this.removeDebtPayments((p) => p.debt_id === id);
     this.persist();
   }
 
@@ -441,7 +454,7 @@ export class MemoryRepo implements Repo {
   }
 
   async deleteDebtPayment(id: string): Promise<void> {
-    this.state.debt_payments = this.state.debt_payments.filter((p) => p.id !== id);
+    this.removeDebtPayments((p) => p.id === id);
     this.persist();
   }
 
@@ -450,12 +463,20 @@ export class MemoryRepo implements Repo {
     const result = replan(this.state.debt_payments, id, paidAmount, mode);
     const updated = new Map(result.updated.map((p) => [p.id, p]));
     const deleted = new Set(result.deletedIds);
+    // Los previstos enlazados siguen a su abono (como la RPC apply_debt_replan de 0007).
+    this.removeMovements((m) => m.status === 'previsto' && deleted.has(m.debt_payment_id ?? ''));
+    this.removeDebtPayments((p) => deleted.has(p.id));
     this.state.debt_payments = [
-      ...this.state.debt_payments
-        .filter((p) => !deleted.has(p.id))
-        .map((p) => updated.get(p.id) ?? p),
+      ...this.state.debt_payments.map((p) => updated.get(p.id) ?? p),
       ...result.created.map((p) => ({ ...p, id: this.newId() })),
     ];
+    for (const m of this.state.movements) {
+      const p = m.debt_payment_id ? updated.get(m.debt_payment_id) : undefined;
+      const debt = p && this.state.debts.find((d) => d.id === p.debt_id);
+      if (p && debt && m.status === 'previsto' && p.status === 'pendiente') {
+        m.amount = debtMovementAmount(debt.direction, p.amount);
+      }
+    }
     this.persist();
   }
 
@@ -479,6 +500,27 @@ export class MemoryRepo implements Repo {
       this.state.month_budgets.filter((b) => b.month_id === month.id),
       this.state.movements.filter((m) => m.month_id === month.id),
     );
+  }
+
+  /** Aplica `debtSyncFor` al abono enlazado a un movimiento recién guardado. */
+  private async syncDebtPayment(m: Movement): Promise<void> {
+    const payment = this.state.debt_payments.find((p) => p.id === m.debt_payment_id);
+    const debt = payment && this.state.debts.find((d) => d.id === payment.debt_id);
+    const sync = debtSyncFor(m, payment, debt);
+    if (!payment) return;
+    if (sync.kind === 'amount') payment.amount = sync.amount;
+    else if (sync.kind === 'paid') payment.status = 'pagado';
+    else if (sync.kind === 'overpaid') await this.replanDebtPayment(payment.id, sync.paid, 'extra');
+  }
+
+  /** Borra abonos y deja sus movimientos sin `debt_payment_id` (on delete set null). */
+  private removeDebtPayments(predicate: (p: DebtPayment) => boolean): void {
+    const removed = new Set(this.state.debt_payments.filter(predicate).map((p) => p.id));
+    if (removed.size === 0) return;
+    this.state.debt_payments = this.state.debt_payments.filter((p) => !removed.has(p.id));
+    for (const m of this.state.movements) {
+      if (m.debt_payment_id && removed.has(m.debt_payment_id)) m.debt_payment_id = null;
+    }
   }
 
   /** Borra recurrentes y deja sus movimientos sin `recurring_id` (on delete set null). */
@@ -544,6 +586,10 @@ export class MemoryRepo implements Repo {
       }));
       // Y antes de la 0005.
       state.categories = state.categories.map((c) => ({ ...c, month_id: c.month_id ?? null }));
+      state.movements = state.movements.map((m) => ({
+        ...m,
+        debt_payment_id: m.debt_payment_id ?? null,
+      }));
       state.recurring = state.recurring.map((r) => ({
         ...r,
         initial_status: r.initial_status ?? 'previsto',

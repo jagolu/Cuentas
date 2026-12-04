@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { ymFromDate } from './domain/month';
+import { ReplanProvider } from './features/atrasos/ReplanProvider';
 import { FirstRunGate } from './features/auth/FirstRunGate';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireAuth } from './features/auth/RequireAuth';
@@ -20,7 +21,13 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
           <Route element={<FirstRunGate />}>
-            <Route element={<Layout />}>
+            <Route
+              element={
+                <ReplanProvider>
+                  <Layout />
+                </ReplanProvider>
+              }
+            >
               <Route path="/mes/:ym" element={<MonthPage />} />
               <Route path="/banco" element={<BankPage />} />
               <Route path="/historico" element={<HistoryPage />} />

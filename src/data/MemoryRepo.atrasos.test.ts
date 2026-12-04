@@ -185,6 +185,113 @@ describe('replanDebtPayment (casos D de la spec 07)', () => {
   });
 });
 
+describe('Mes ↔ abonos (spec 07 §5, casos E)', () => {
+  /** Carlos me debe, con categoría "Ajustes" y un pendiente de 50 en 202701. */
+  async function setup() {
+    const repo = new MemoryRepo();
+    const cat = await repo.saveCategory({
+      name: 'Ajustes',
+      grp: 'fijo',
+      budget: 0,
+      pool: null,
+      external: false,
+      sort: 1,
+      active: true,
+    });
+    const debtId = await repo.saveDebt({ ...carlos, total: 100, category_id: cat });
+    const pay = (ym: number, amount: number) =>
+      repo.saveDebtPayment({ debt_id: debtId, ym, amount, status: 'pendiente', concept: '' });
+    const p1 = await pay(202701, 50);
+    const p2 = await pay(202702, 50);
+    const month = await repo.openMonth(202701);
+    const [movement] = (await repo.monthData(month)).movements;
+    const payment = async (id: string) => (await repo.listDebtPayments()).find((p) => p.id === id);
+    return { repo, month, movement: movement!, p1, p2, payment };
+  }
+
+  it('E1: abrir el mes crea el previsto −50 enlazado (y sale en la vista previa)', async () => {
+    const { repo, movement, p1 } = await setup();
+    expect(movement).toMatchObject({
+      amount: -50,
+      concept: 'Carlos (abono)',
+      status: 'previsto',
+      debt_payment_id: p1,
+    });
+    const { plan } = await repo.previewNewMonth(202702);
+    expect(plan.movements.map((m) => m.amount)).toEqual([-50]);
+  });
+
+  it('E2: cobrado por −30 → el abono no cambia todavía (se ofrece replanificar)', async () => {
+    const { repo, movement, p1, payment } = await setup();
+    await repo.saveMovement({ ...movement, amount: -30, status: 'cobrado' });
+    expect(await payment(p1)).toMatchObject({ amount: 50, status: 'pendiente' });
+    // El enlace se conserva aunque el formulario no lo envíe.
+    const { debt_payment_id: _omit, ...withoutLink } = movement;
+    void _omit;
+    await repo.saveMovement({ ...withoutLink, amount: -30, status: 'cobrado' });
+    expect((await repo.getMovement(movement.id))?.debt_payment_id).toBe(p1);
+  });
+
+  it('cobrado por lo planificado → abono pagado', async () => {
+    const { repo, movement, p1, payment } = await setup();
+    await repo.saveMovement({ ...movement, status: 'cobrado' });
+    expect(await payment(p1)).toMatchObject({ amount: 50, status: 'pagado' });
+  });
+
+  it('cobrado por más → pagado y el exceso sale del siguiente, con su previsto', async () => {
+    const { repo, movement, p1, p2, payment } = await setup();
+    const feb = await repo.openMonth(202702);
+    await repo.saveMovement({ ...movement, amount: -70, status: 'interno' });
+    expect(await payment(p1)).toMatchObject({ amount: 70, status: 'pagado' });
+    expect(await payment(p2)).toMatchObject({ amount: 30, status: 'pendiente' });
+    expect((await repo.monthData(feb)).movements[0]?.amount).toBe(-30);
+  });
+
+  it('cambiar el importe del previsto cambia el del abono pendiente', async () => {
+    const { repo, movement, p1, payment } = await setup();
+    await repo.saveMovement({ ...movement, amount: -45 });
+    expect(await payment(p1)).toMatchObject({ amount: 45, status: 'pendiente' });
+  });
+
+  it('borrar el movimiento deja el abono pendiente', async () => {
+    const { repo, movement, p1, payment } = await setup();
+    await repo.deleteMovement(movement.id);
+    expect(await payment(p1)).toMatchObject({ amount: 50, status: 'pendiente' });
+  });
+
+  it('replanificar actualiza o borra los previstos enlazados', async () => {
+    const { repo, movement, p1, p2 } = await setup();
+    const feb = await repo.openMonth(202702);
+    await repo.saveMovement({ ...movement, amount: -30, status: 'cobrado' });
+
+    await repo.replanDebtPayment(p1, 30, 'spread');
+    let febMovs = (await repo.monthData(feb)).movements;
+    expect(febMovs.map((m) => [m.amount, m.debt_payment_id])).toEqual([[-70, p2]]);
+
+    // Pagar de más en febrero borra el abono de marzo y su previsto.
+    const extra = await repo.saveDebtPayment({
+      debt_id: (await repo.listDebts())[0]!.id,
+      ym: 202703,
+      amount: 10,
+      status: 'pendiente',
+      concept: '',
+    });
+    const mar = await repo.openMonth(202703);
+    expect((await repo.monthData(mar)).movements.map((m) => m.debt_payment_id)).toEqual([extra]);
+    await repo.replanDebtPayment(p2, 100, 'extra');
+    expect((await repo.listDebtPayments()).some((p) => p.id === extra)).toBe(false);
+    expect((await repo.monthData(mar)).movements).toEqual([]);
+    febMovs = (await repo.monthData(feb)).movements;
+    expect(febMovs).toHaveLength(1);
+  });
+
+  it('borrar un abono deja su movimiento sin enlace', async () => {
+    const { repo, movement, p1 } = await setup();
+    await repo.deleteDebtPayment(p1);
+    expect((await repo.getMovement(movement.id))?.debt_payment_id).toBeNull();
+  });
+});
+
 describe('copia y persistencia', () => {
   it('exportAll incluye deudas y abonos', async () => {
     const { repo, debtId, pay } = await withDebt();

@@ -3,7 +3,7 @@
 import { installmentNumber } from './installments';
 import { r2, sumBy } from './money';
 import { ymAdd } from './month';
-import type { Recurring } from './types';
+import type { Movement, Recurring } from './types';
 
 export type DebtDirection = 'me_deben' | 'debo';
 /** pendiente: planificado (atrasado si su mes ya pasó) · pagado · perdonado: cuenta como pagado sin mover dinero. */
@@ -174,6 +174,54 @@ export function planPayments(
   return out;
 }
 
+// ---------- Relación con el Mes (§5) ----------
+
+/** Importe del movimiento de un abono: ingreso (negativo) si me deben, gasto si debo. */
+export const debtMovementAmount = (direction: DebtDirection, amount: number): number =>
+  r2(direction === 'me_deben' ? -amount : amount) + 0;
+
+/** Lo pagado según un movimiento: lo contrario de `debtMovementAmount`. */
+const paidFromMovement = (direction: DebtDirection, movementAmount: number): number =>
+  debtMovementAmount(direction, movementAmount);
+
+/** Concepto del previsto: el del abono o "<nombre> (abono)". */
+export const debtPaymentConcept = (
+  debt: Pick<Debt, 'name'>,
+  payment: Pick<DebtPayment, 'concept'>,
+): string => payment.concept.trim() || `${debt.name} (abono)`;
+
+export type DebtSync =
+  | { kind: 'none' }
+  /** Previsto con otro importe: el abono pendiente toma ese importe. */
+  | { kind: 'amount'; paymentId: string; amount: number }
+  /** Cobrado o interno por lo planificado: el abono pasa a pagado. */
+  | { kind: 'paid'; paymentId: string; paid: number }
+  /** Por más: pagado, y el exceso se descuenta de los pendientes posteriores (`replan`). */
+  | { kind: 'overpaid'; paymentId: string; paid: number }
+  /** Por menos: se ofrece replanificar; si no, pagado con `paid` sin replanificar. */
+  | { kind: 'short'; paymentId: string; paid: number; planned: number };
+
+/** Qué le pasa al abono enlazado al guardar un movimiento. Solo actúa sobre abonos pendientes. */
+export function debtSyncFor(
+  movement: Pick<Movement, 'amount' | 'status' | 'debt_payment_id'>,
+  payment: DebtPayment | undefined,
+  debt: Pick<Debt, 'direction'> | undefined,
+): DebtSync {
+  if (!movement.debt_payment_id || !payment || !debt) return { kind: 'none' };
+  if (payment.id !== movement.debt_payment_id || payment.status !== 'pendiente') {
+    return { kind: 'none' };
+  }
+  const value = paidFromMovement(debt.direction, movement.amount);
+  const planned = r2(payment.amount);
+  const paymentId = payment.id;
+  if (movement.status === 'previsto') {
+    return value === planned ? { kind: 'none' } : { kind: 'amount', paymentId, amount: value };
+  }
+  if (value === planned) return { kind: 'paid', paymentId, paid: value };
+  if (value > planned) return { kind: 'overpaid', paymentId, paid: value };
+  return { kind: 'short', paymentId, paid: value, planned };
+}
+
 // ---------- Replanificar ----------
 
 export interface ReplanResult {
@@ -197,9 +245,7 @@ export function replan(
   if (!target) throw new Error(`Abono ${paymentId} no encontrado`);
   const paid = r2(paidAmount);
   const own = payments.filter((p) => p.debt_id === target.debt_id);
-  const later = own
-    .filter((p) => p.id !== target.id && p.status === 'pendiente' && p.ym > target.ym)
-    .sort((a, b) => a.ym - b.ym);
+  const later = laterPending(payments, target);
   const result: ReplanResult = {
     updated: [{ ...target, status: 'pagado', amount: paid }],
     created: [],
@@ -248,4 +294,36 @@ export function replan(
     result.created.push(extraMonth());
   }
   return result;
+}
+
+/** Pendientes posteriores (por mes) de la misma deuda: entre ellos se reparte en el modo `spread`. */
+function laterPending(payments: readonly DebtPayment[], target: DebtPayment): DebtPayment[] {
+  return payments
+    .filter(
+      (p) =>
+        p.debt_id === target.debt_id &&
+        p.id !== target.id &&
+        p.status === 'pendiente' &&
+        p.ym > target.ym,
+    )
+    .sort((a, b) => a.ym - b.ym);
+}
+
+/** "Repartir en los N meses restantes": cuántos pendientes posteriores hay. */
+export function laterPendingCount(payments: readonly DebtPayment[], paymentId: string): number {
+  const target = payments.find((p) => p.id === paymentId);
+  return target ? laterPending(payments, target).length : 0;
+}
+
+/** Cómo quedan los abonos tras `replan` (vista previa del modal), ordenados por mes. */
+export function applyReplan(
+  payments: readonly DebtPayment[],
+  result: ReplanResult,
+): (DebtPayment | (NewDebtPayment & { id: null }))[] {
+  const updated = new Map(result.updated.map((p) => [p.id, p]));
+  const deleted = new Set(result.deletedIds);
+  return [
+    ...payments.filter((p) => !deleted.has(p.id)).map((p) => updated.get(p.id) ?? p),
+    ...result.created.map((p) => ({ ...p, id: null })),
+  ].sort((a, b) => a.ym - b.ym);
 }

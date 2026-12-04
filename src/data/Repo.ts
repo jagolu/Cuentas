@@ -27,7 +27,11 @@ export type CategoryInput = Omit<Category, 'id' | 'month_id'> & {
   month_id?: string | null;
 };
 export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
-export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string };
+/** `debt_payment_id` sin indicar: al crear vale `null` y al editar se conserva el que tuviera. */
+export type MovementInput = Omit<Movement, 'id' | 'created_at' | 'debt_payment_id'> & {
+  id?: string;
+  debt_payment_id?: string | null;
+};
 export type DebtInput = Omit<Debt, 'id'> & { id?: string };
 export type DebtPaymentInput = Omit<DebtPayment, 'id'> & { id?: string };
 
@@ -116,6 +120,11 @@ export interface Repo {
   saveBudget(monthId: string, categoryId: string, patch: Partial<BudgetValues>): Promise<void>;
 
   // movimientos y banco
+  /**
+   * Si está enlazado a un abono pendiente, lo sincroniza (`domain/debtSyncFor`): importe del
+   * previsto, pagado, o pagado de más con `replan`. Si se pagó de menos no lo toca: la app
+   * ofrece replanificar.
+   */
   saveMovement(m: MovementInput): Promise<string>;
   /** Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. */
   deleteMovement(id: string): Promise<void>;
@@ -137,16 +146,18 @@ export interface Repo {
   listDebts(): Promise<Debt[]>;
   /** Falla si la categoría no existe. */
   saveDebt(d: DebtInput): Promise<string>;
-  /** Borra en cascada sus abonos. */
+  /** Borra en cascada sus abonos; sus movimientos se quedan sin enlace. */
   deleteDebt(id: string): Promise<void>;
   /** Todos los abonos, en una sola consulta, por mes. */
   listDebtPayments(): Promise<DebtPayment[]>;
   /** Falla si la deuda no existe. */
   saveDebtPayment(p: DebtPaymentInput): Promise<string>;
+  /** Su movimiento, si lo tiene, se queda sin enlace. */
   deleteDebtPayment(id: string): Promise<void>;
   /**
    * Aplica `domain/replan` de forma atómica: el abono pasa a pagado con `paidAmount` y la
-   * diferencia se recoloca según `mode`.
+   * diferencia se recoloca según `mode`. Los previstos enlazados siguen a sus abonos
+   * (importe nuevo, o borrados si el abono desaparece).
    */
   replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void>;
 

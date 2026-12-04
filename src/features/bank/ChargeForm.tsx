@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { useRepo } from '../../data/RepoContext';
+import { useOfferReplan } from '../atrasos/ReplanProvider';
 import type { ChargeFormValues, Month, Movement } from '../../domain';
 import { chargeFormFor, eur, monthDateRange, parseChargeForm } from '../../domain';
 
@@ -15,6 +16,7 @@ interface Props {
 /** Mini formulario "Cobrado" (spec 04): importe real y fecha; pasa el previsto a cobrado. */
 export function ChargeForm({ movement, month, onDone, onClose }: Props) {
   const repo = useRepo();
+  const offerReplan = useOfferReplan();
   const ids = useId();
   const [values, setValues] = useState<ChargeFormValues>(() => chargeFormFor(movement, month.ym));
   const [attempted, setAttempted] = useState(false);
@@ -42,6 +44,8 @@ export function ChargeForm({ movement, month, onDone, onClose }: Props) {
         status: 'cobrado',
       });
       onDone();
+      // Si es un abono que se pagó de menos, se ofrece replanificar.
+      void offerReplan(id).catch(() => {});
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar.');
       setBusy(false);

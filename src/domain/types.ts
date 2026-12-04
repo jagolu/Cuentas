@@ -78,6 +78,8 @@ export interface Movement {
   concept: string;
   status: MovementStatus;
   recurring_id: string | null;
+  /** Abono de deuda al que corresponde (spec 07). */
+  debt_payment_id: string | null;
   created_at: string;
 }
 
