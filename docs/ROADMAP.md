@@ -60,6 +60,16 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Superhucha como pago único: botón "Pagar" en su raíz en Mes (Interno o Cobrado) y una sola línea desplegable con "Cobrado" en Banco.
 - [x] Migración `0005_categorias_del_mes.sql`.
 
+## Fase 10 · Atrasos: pagos aplazados y deudas (diciembre 2026)
+Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Mensualidades, CARLOS y BASE.
+- [ ] Dominio `src/domain/atrasos.ts`: resto de los aplazados, resto y avisos de una deuda, balance, `planPayments` y `replan` (3 modos), con los casos A–D de la spec 07.
+- [ ] Migración `0006_atrasos.sql`: `recurring.deferred`, tablas `debts` y `debt_payments` (RLS + grants), `movements.debt_payment_id` y `open_month` que lo guarde.
+- [ ] Repo (interfaz, `MemoryRepo` y `SupabaseRepo`): CRUD de deudas y abonos, `replanDebtPayment` atómico, copia JSON y tests.
+- [ ] Ajustes › Recurrentes: casilla "Pago aplazado (ya lo pagué)". En el seed, Amazon, Furbo y Crunchyroll pasan a aplazados (en Supabase se marcan a mano).
+- [ ] Mes: al abrir un mes entran como previstos los abonos pendientes (con su vista previa), con la sincronización movimiento ↔ abono (casos E de la spec 07).
+- [ ] Pantalla Atrasos (`/atrasos`, quinta pestaña): balance, aplazados, te deben / debes, detalle de la deuda, nueva deuda, "Añadir al mes" y el modal Replanificar.
+- [ ] Actualizar las specs 02 y 03 con lo que ha quedado (tablas, Repo y 5 pestañas).
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).
