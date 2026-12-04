@@ -1,19 +1,23 @@
 # 02 · Modelo de datos
 
-SQL completo: `supabase/migrations/0001_init.sql`. Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
+SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0007). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
 
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
 | `settings` | `user_id` | `base_income`, `savings_default`, `bank_checkpoint_id` | Una fila por usuario. Se crea al primer acceso. |
 | `categories` | `id` | `name`, `grp` (`fijo`/`opcional`), `budget`, `pool`, `external`, `sort`, `active`, `month_id` (solo para ese mes; FK `on delete cascade`, migración 0005) | No se borra si tiene movimientos: se desactiva. Las de un mes no se desactivan: se borran si no tienen movimientos. |
-| `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
+| `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
-| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `created_at` | Positivo = gasto. Negativo = ingreso. |
+| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `created_at` | Positivo = gasto. Negativo = ingreso. |
+| `debts` | `id` | `name`, `direction` (`me_deben`/`debo`), `total`, `category_id` (categoría en la que entran sus abonos en el Mes; nullable, FK `on delete set null`), `note`, `closed`, `sort`, `created_at` | Migración 0006 (spec 07 §4). Sin categoría, sus abonos no entran en el Mes. |
+| `debt_payments` | `id` | `debt_id` (FK `on delete cascade`), `ym`, `amount`, `status` (`pendiente`/`pagado`/`perdonado`), `concept`, `created_at` | Abonos de una deuda. Un importe negativo aumenta la deuda. |
 
 ## Reglas
 - Al borrar un mes se borran en cascada sus `month_budgets`, `movements` y categorías del mes. Hay que pedir confirmación en la UI. Por eso la FK `movements.category_id` es `no action` (se comprueba al final de la sentencia) y no `restrict`.
-- Al borrar un movimiento que era el marcador del banco, `settings.bank_checkpoint_id` pasa a `null` (FK `on delete set null`).
+- Al borrar un movimiento que era el marcador del banco, `settings.bank_checkpoint_id` pasa a `null` (FK `on delete set null`). Lo mismo con `months.first_movement_id` si era el primer gasto del mes.
+- Al borrar una deuda se borran en cascada sus abonos, y sus movimientos se quedan en sus meses sin enlace (`debt_payment_id` a `null`). Al borrar un abono, su movimiento también se queda sin enlace.
+- Al guardar un movimiento con `debt_payment_id`, el Repo sincroniza su abono (spec 07 §5): si pasa a `cobrado` o `interno`, el abono pasa a `pagado` con `|amount|`; si es un previsto con otro importe, el abono pendiente toma ese importe.
 - Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes, sin contar las que son de otro mes (`month_id` distinto).
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
@@ -42,12 +46,19 @@ interface Repo {
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
   listCleared({ after?, limit? }?): Promise<Movement[]>; // cobrados, created_at más reciente primero (spec 04)
   listConcepts(): Promise<string[]>;           // autocompletar: sin repetidos, el más reciente primero
+  // atrasos (spec 07)
+  listDebts(): Promise<Debt[]>; saveDebt(d): Promise<string>; deleteDebt(id): Promise<void>;
+  listDebtPayments(): Promise<DebtPayment[]>;            // todos, en una sola consulta, por mes
+  saveDebtPayment(p): Promise<string>; deleteDebtPayment(id): Promise<void>;
+  listDebtMovements(): Promise<Movement[]>;              // movimientos con debt_payment_id, de todos los meses
+  replanDebtPayment(id, paidAmount, mode): Promise<void>; // aplica domain/replan de forma atómica
   // histórico y copia
   history(): Promise<{ month; summary }[]>;   // carga en bloque, no N+1
-  exportAll(): Promise<BackupJson>;
+  exportAll(): Promise<BackupJson>;           // incluye debts y debt_payments
 }
 ```
-`openMonth` inserta mes, presupuestos y movimientos de forma atómica.
+`openMonth` inserta mes, presupuestos y movimientos (recurrentes y abonos pendientes de ese mes) de forma atómica.
 
-- **Supabase:** función RPC `open_month(p_month, p_budgets, p_movements)` de `supabase/migrations/0002_open_month_rpc.sql`. La app calcula el plan con `domain/planNewMonth` (las correcciones de la vista previa ya aplicadas) y la función solo lo inserta en una transacción. Es `security invoker`, así que RLS aplica y `user_id` sale de `auth.uid()`. Si el mes ya existe, falla con `23505`. A los movimientos les da un `created_at` creciente (1 µs cada uno) para conservar el orden de la plantilla.
+- **Supabase:** función RPC `open_month(p_month, p_budgets, p_movements)` de `supabase/migrations/0002_open_month_rpc.sql`, redefinida con la misma firma en `0006_atrasos.sql` para guardar también `debt_payment_id`. La app calcula el plan con `domain/planNewMonth` (las correcciones de la vista previa ya aplicadas) y la función solo lo inserta en una transacción. Es `security invoker`, así que RLS aplica y `user_id` sale de `auth.uid()`. Si el mes ya existe, falla con `23505`. A los movimientos les da un `created_at` creciente (1 µs cada uno) para conservar el orden de la plantilla.
+- **Supabase, replanificar:** función RPC `apply_debt_replan(p_updated, p_created, p_deleted)` de `supabase/migrations/0007_apply_debt_replan.sql`. La app calcula los cambios con `domain/replan` y la función los aplica en una transacción. Los movimientos `previsto` enlazados siguen a su abono pendiente (importe nuevo con el signo de la deuda, o se borran si el abono desaparece); los cobrados e internos no se tocan.
 - **MemoryRepo:** prepara todas las filas antes de tocar el estado.

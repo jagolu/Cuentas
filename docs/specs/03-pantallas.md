@@ -1,6 +1,6 @@
 # 03 · Pantallas
 
-Navegación inferior fija con 4 pestañas: **Mes · Banco · Histórico · Ajustes**. Rutas: `/mes/:ym`, `/banco`, `/historico`, `/ajustes`, `/login`. La raíz redirige al mes actual.
+Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
@@ -15,7 +15,7 @@ Pantalla de bienvenida con dos botones: **"Cargar mi configuración del Excel"**
 ## Mes (`/mes/202612`)
 Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y un botón ⚙ con los ajustes del mes.
 
-**Si el mes no existe:** tarjeta "Este mes aún no está abierto" con una vista previa del arrastre del mes anterior, el número de recurrentes y el total esperado. Botón **"Abrir diciembre 2026"**.
+**Si el mes no existe:** tarjeta "Este mes aún no está abierto" con una vista previa del arrastre del mes anterior, el número de recurrentes, los abonos de deudas que entran como previstos (número e importe, si hay alguno; spec 07 §5) y el total esperado. Botón **"Abrir diciembre 2026"**.
 
 **Si existe:**
 1. **Tarjeta resumen**
@@ -41,11 +41,15 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
 - Fecha: hoy si cae dentro del mes; si no, el día 1.
 - Estado: segmentado Cobrado (por defecto) / Previsto / Interno. Interno = no pasa por el banco (ajustes como el ingreso ficticio de −10 € que pasa un gasto al mes siguiente, o huchas internas): cuenta como gastado igual que cobrado, pero no sale en la pantalla Banco.
 - Al editar, además: Borrar (con confirmación), "Marcar como último revisado en el banco", "Marcar como primer gasto del mes" (o quitar la marca) y, si está previsto, "Ya se ha cobrado" (pasa a cobrado y permite corregir el importe).
+- Si el movimiento es de un abono y se cobra por menos de lo planificado (aquí o en Banco), se abre el diálogo Replanificar de la spec 07 §6.
 
 **Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación).
 
 ## Banco (`/banco`)
 Ver spec 04.
+
+## Atrasos (`/atrasos`)
+Ver spec 07 §6: balance, pagos aplazados (al tocar uno se abre en Ajustes › Recurrentes), te deben / debes, detalle de la deuda, nueva deuda, "Añadir al mes" y Replanificar.
 
 ## Histórico (`/historico`)
 Lista de meses del más reciente al más antiguo, con: mes, resto (con color), fijos, opcionales, ahorro y % de cada uno. Al tocar uno se abre ese mes. Arriba, un gráfico simple del resto por mes (fase opcional).
@@ -53,5 +57,5 @@ Lista de meses del más reciente al más antiguo, con: mes, resto (con color), f
 ## Ajustes (`/ajustes`)
 - **General:** base y ahorro por defecto.
 - **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual (si cambia, se recalculan `original = max(presupuesto, Σ recurrentes activos)` y `prevision = presupuesto` en el mes actual y los siguientes ya abiertos que no estén cerrados; los meses anteriores no se tocan; las categorías inactivas no se propagan), bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
-- **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1 + superhucha opcional, con sugerencias de las existentes), "Nace como" (Previsto por defecto / Cobrado / Interno) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
-- **Datos:** "Descargar copia de seguridad (JSON)" y "Cerrar sesión".
+- **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1 + superhucha opcional, con sugerencias de las existentes, + casilla "Pago aplazado (ya lo pagué)", spec 07), "Nace como" (Previsto por defecto / Cobrado / Interno) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
+- **Datos:** "Descargar copia de seguridad (JSON)" (incluye deudas y abonos) y "Cerrar sesión".
