@@ -8,14 +8,25 @@ import {
   SEED_SETTINGS,
   planNewMonth,
   r2,
+  replan,
   uniqueConcepts,
   ymLabel,
 } from '../domain';
-import type { BudgetValues, Month, Movement, Settings } from '../domain';
+import type {
+  BudgetValues,
+  Debt,
+  DebtPayment,
+  Month,
+  Movement,
+  ReplanMode,
+  Settings,
+} from '../domain';
 import { buildHistory, buildMonthData, byDateThenCreated } from './derive';
 import type {
   BackupJson,
   CategoryInput,
+  DebtInput,
+  DebtPaymentInput,
   HistoryEntry,
   ListClearedOptions,
   MonthData,
@@ -29,8 +40,11 @@ import type {
 } from './Repo';
 import {
   openMonthArgs,
+  replanArgs,
   toBudget,
   toCategory,
+  toDebt,
+  toDebtPayment,
   toMonth,
   toMovement,
   toRecurring,
@@ -389,6 +403,63 @@ export class SupabaseRepo implements Repo {
     );
   }
 
+  // ---------- atrasos (migraciones 0006 y 0007) ----------
+
+  async listDebts(): Promise<Debt[]> {
+    const rows = list(
+      await this.client.from('debts').select('*').order('sort').order('name').returns<Row[]>(),
+    );
+    return rows.map(toDebt);
+  }
+
+  async saveDebt(input: DebtInput): Promise<string> {
+    const { id, ...rest } = input;
+    return this.insertOrUpdate('debts', id, {
+      ...rest,
+      name: rest.name.trim(),
+      total: r2(rest.total),
+      note: rest.note.trim(),
+    });
+  }
+
+  async deleteDebt(id: string): Promise<void> {
+    // Sus abonos se borran en cascada; los movimientos enlazados se quedan con debt_payment_id = null.
+    check(await this.client.from('debts').delete().eq('id', id));
+  }
+
+  async listDebtPayments(): Promise<DebtPayment[]> {
+    const rows = await this.selectAll('debt_payments');
+    return rows
+      .sort(
+        (a, b) =>
+          Number(a.ym) - Number(b.ym) || String(a.created_at).localeCompare(String(b.created_at)),
+      )
+      .map(toDebtPayment);
+  }
+
+  async saveDebtPayment(input: DebtPaymentInput): Promise<string> {
+    const { id, ...rest } = input;
+    return this.insertOrUpdate('debt_payments', id, {
+      ...rest,
+      amount: r2(rest.amount),
+      concept: rest.concept.trim(),
+    });
+  }
+
+  async deleteDebtPayment(id: string): Promise<void> {
+    check(await this.client.from('debt_payments').delete().eq('id', id));
+  }
+
+  async replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void> {
+    const result = replan(await this.listDebtPayments(), id, paidAmount, mode);
+    // RPC de la migración 0007: todos los cambios en una sola transacción.
+    const { error } = await this.client.rpc('apply_debt_replan', replanArgs(result));
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función apply_debt_replan: ejecuta la migración 0007 en Supabase.');
+    }
+    if (error) throw new Error(error.message);
+  }
+
   // ---------- histórico y copia ----------
 
   async history(): Promise<HistoryEntry[]> {
@@ -397,8 +468,20 @@ export class SupabaseRepo implements Repo {
   }
 
   async exportAll(): Promise<BackupJson> {
-    const [settings, all] = await Promise.all([this.getSettings(), this.loadAll()]);
-    return { version: 1, exported_at: new Date().toISOString(), settings, ...all };
+    const [settings, all, debts, debt_payments] = await Promise.all([
+      this.getSettings(),
+      this.loadAll(),
+      this.listDebts(),
+      this.listDebtPayments(),
+    ]);
+    return {
+      version: 1,
+      exported_at: new Date().toISOString(),
+      settings,
+      ...all,
+      debts,
+      debt_payments,
+    };
   }
 
   // ---------- internos ----------
@@ -426,10 +509,10 @@ export class SupabaseRepo implements Repo {
    * Se ordena por la clave primaria para que la paginación sea estable.
    */
   private async selectAll(
-    table: 'movements' | 'month_budgets',
+    table: 'movements' | 'month_budgets' | 'debt_payments',
     eq: Record<string, string> = {},
   ): Promise<Row[]> {
-    const key = table === 'movements' ? ['id'] : ['month_id', 'category_id'];
+    const key = table === 'month_budgets' ? ['month_id', 'category_id'] : ['id'];
     const out: Row[] = [];
     for (let from = 0; ; from += PAGE) {
       let query = this.client.from(table).select('*');

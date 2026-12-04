@@ -3,6 +3,9 @@
 import type {
   BudgetValues,
   Category,
+  Debt,
+  DebtPayment,
+  ReplanMode,
   Month,
   MonthBudget,
   MonthPlan,
@@ -25,6 +28,8 @@ export type CategoryInput = Omit<Category, 'id' | 'month_id'> & {
 };
 export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
 export type MovementInput = Omit<Movement, 'id' | 'created_at'> & { id?: string };
+export type DebtInput = Omit<Debt, 'id'> & { id?: string };
+export type DebtPaymentInput = Omit<DebtPayment, 'id'> & { id?: string };
 
 /** Lo que se puede corregir en la vista previa antes de abrir un mes. */
 export type MonthOverrides = Partial<Pick<Month, 'base_income' | 'savings' | 'carry_over'>>;
@@ -67,6 +72,8 @@ export interface BackupJson {
   months: Month[];
   month_budgets: MonthBudget[];
   movements: Movement[];
+  debts: Debt[];
+  debt_payments: DebtPayment[];
 }
 
 export interface Repo {
@@ -124,6 +131,24 @@ export interface Repo {
   setCheckpoint(id: string | null): Promise<void>;
   /** Conceptos usados en cualquier mes, sin repetidos y el más reciente primero (autocompletar). */
   listConcepts(): Promise<string[]>;
+
+  // atrasos (spec 07)
+  /** Ordenadas por `sort` y nombre. */
+  listDebts(): Promise<Debt[]>;
+  /** Falla si la categoría no existe. */
+  saveDebt(d: DebtInput): Promise<string>;
+  /** Borra en cascada sus abonos. */
+  deleteDebt(id: string): Promise<void>;
+  /** Todos los abonos, en una sola consulta, por mes. */
+  listDebtPayments(): Promise<DebtPayment[]>;
+  /** Falla si la deuda no existe. */
+  saveDebtPayment(p: DebtPaymentInput): Promise<string>;
+  deleteDebtPayment(id: string): Promise<void>;
+  /**
+   * Aplica `domain/replan` de forma atómica: el abono pasa a pagado con `paidAmount` y la
+   * diferencia se recoloca según `mode`.
+   */
+  replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void>;
 
   // histórico y copia
   /** Del más reciente al más antiguo, en una sola carga. */

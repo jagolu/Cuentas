@@ -123,7 +123,8 @@ describe('C · Bolsas compartidas', () => {
         a = pA - sA + (pB - sB);
         b = 0;
       }
-      return [r2(a), r2(b)];
+      // + 0 convierte -0 en 0 (toEqual los distingue y el Excel no).
+      return [r2(a) + 0, r2(b) + 0];
     }
     return [0, 0];
   }

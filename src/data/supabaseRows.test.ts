@@ -9,6 +9,9 @@ import {
   toMovement,
   toRecurring,
   toSettings,
+  replanArgs,
+  toDebt,
+  toDebtPayment,
 } from './supabaseRows';
 
 describe('num', () => {
@@ -199,6 +202,73 @@ describe('filas de Supabase → tipos del dominio', () => {
       status: 'cobrado',
       recurring_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
+    });
+  });
+
+  it('deuda: total numeric, nota y categoría vacías', () => {
+    expect(
+      toDebt({
+        id: 'd1',
+        user_id: 'u',
+        name: 'César',
+        direction: 'debo',
+        total: '250.00',
+        category_id: null,
+        note: null,
+        closed: false,
+        sort: 2,
+        created_at: 'x',
+      }),
+    ).toEqual({
+      id: 'd1',
+      name: 'César',
+      direction: 'debo',
+      total: 250,
+      category_id: null,
+      note: '',
+      closed: false,
+      sort: 2,
+    });
+  });
+
+  it('abono: importe negativo', () => {
+    expect(
+      toDebtPayment({
+        id: 'p1',
+        user_id: 'u',
+        debt_id: 'd1',
+        ym: 202607,
+        amount: '-30.00',
+        status: 'pagado',
+        concept: 'Regalo carlos cumple',
+        created_at: 'x',
+      }),
+    ).toEqual({
+      id: 'p1',
+      debt_id: 'd1',
+      ym: 202607,
+      amount: -30,
+      status: 'pagado',
+      concept: 'Regalo carlos cumple',
+    });
+  });
+});
+
+describe('replanArgs (parámetros de la RPC apply_debt_replan)', () => {
+  it('envía los cambios del dominio tal cual', () => {
+    const result = {
+      updated: [
+        { id: 'p1', debt_id: 'd', ym: 202612, amount: 0, status: 'pagado' as const, concept: '' },
+      ],
+      created: [
+        { debt_id: 'd', ym: 202703, amount: 20, status: 'pendiente' as const, concept: '' },
+      ],
+      deletedIds: ['p9'],
+    };
+    expect(replanArgs(result)).toEqual({
+      p_updated: result.updated,
+      p_created: result.created,
+      p_deleted: ['p9'],
     });
   });
 });

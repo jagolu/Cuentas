@@ -3,6 +3,11 @@
 import { r2 } from '../domain';
 import type {
   Category,
+  Debt,
+  DebtDirection,
+  DebtPayment,
+  DebtPaymentStatus,
+  ReplanResult,
   Group,
   Month,
   MonthBudget,
@@ -24,6 +29,15 @@ export function openMonthArgs(plan: MonthPlan, overrides: MonthOverrides = {}) {
     p_month: { ym, base_income, savings, carry_over },
     p_budgets: plan.budgets,
     p_movements: plan.movements,
+  };
+}
+
+/** Parámetros de la RPC `apply_debt_replan` (migración 0007) a partir de `domain/replan`. */
+export function replanArgs(result: ReplanResult) {
+  return {
+    p_updated: result.updated,
+    p_created: result.created,
+    p_deleted: result.deletedIds,
   };
 }
 
@@ -84,6 +98,26 @@ export const toBudget = (r: Row): MonthBudget => ({
   category_id: str(r.category_id),
   original: num(r.original),
   prevision: num(r.prevision),
+});
+
+export const toDebt = (r: Row): Debt => ({
+  id: str(r.id),
+  name: str(r.name),
+  direction: str(r.direction) as DebtDirection,
+  total: num(r.total),
+  category_id: strOrNull(r.category_id),
+  note: str(r.note),
+  closed: Boolean(r.closed),
+  sort: Number(r.sort) || 0,
+});
+
+export const toDebtPayment = (r: Row): DebtPayment => ({
+  id: str(r.id),
+  debt_id: str(r.debt_id),
+  ym: Number(r.ym),
+  amount: num(r.amount),
+  status: str(r.status) as DebtPaymentStatus,
+  concept: str(r.concept),
 });
 
 export const toMovement = (r: Row): Movement => ({

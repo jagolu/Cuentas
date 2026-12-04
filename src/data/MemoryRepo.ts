@@ -8,12 +8,16 @@ import {
   bySortThenName,
   planNewMonth,
   r2,
+  replan,
   uniqueConcepts,
   ymLabel,
 } from '../domain';
 import type {
   BudgetValues,
   Category,
+  Debt,
+  DebtPayment,
+  ReplanMode,
   Month,
   MonthBudget,
   Movement,
@@ -30,6 +34,8 @@ import {
 import type {
   BackupJson,
   CategoryInput,
+  DebtInput,
+  DebtPaymentInput,
   HistoryEntry,
   ListClearedOptions,
   MonthData,
@@ -65,9 +71,13 @@ interface State {
   months: Month[];
   month_budgets: MonthBudget[];
   movements: Movement[];
+  debts: Debt[];
+  debt_payments: DebtPayment[];
 }
 
 const emptyState = (): State => ({
+  debts: [],
+  debt_payments: [],
   settings: { base_income: 0, savings_default: 0, bank_checkpoint_id: null },
   categories: [],
   recurring: [],
@@ -161,6 +171,7 @@ export class MemoryRepo implements Repo {
     this.state.categories = this.state.categories.filter((c) => c.id !== id);
     this.state.month_budgets = this.state.month_budgets.filter((b) => b.category_id !== id);
     this.removeRecurring(recurringIds);
+    for (const d of this.state.debts) if (d.category_id === id) d.category_id = null;
     this.persist();
   }
 
@@ -375,6 +386,76 @@ export class MemoryRepo implements Repo {
 
   async listConcepts(): Promise<string[]> {
     return uniqueConcepts(this.state.movements);
+  }
+
+  // ---------- atrasos ----------
+
+  async listDebts(): Promise<Debt[]> {
+    return clone(this.state.debts).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+  }
+
+  async saveDebt(input: DebtInput): Promise<string> {
+    if (input.category_id !== null) this.categoryOrThrow(input.category_id);
+    const row: Debt = {
+      id: input.id ?? this.newId(),
+      name: input.name.trim(),
+      direction: input.direction,
+      total: r2(input.total),
+      category_id: input.category_id,
+      note: input.note.trim(),
+      closed: input.closed,
+      sort: input.sort,
+    };
+    upsert(this.state.debts, row);
+    this.persist();
+    return row.id;
+  }
+
+  async deleteDebt(id: string): Promise<void> {
+    this.state.debts = this.state.debts.filter((d) => d.id !== id);
+    this.state.debt_payments = this.state.debt_payments.filter((p) => p.debt_id !== id);
+    this.persist();
+  }
+
+  async listDebtPayments(): Promise<DebtPayment[]> {
+    // sort es estable: dentro del mismo mes se conserva el orden de creación.
+    return clone(this.state.debt_payments).sort((a, b) => a.ym - b.ym);
+  }
+
+  async saveDebtPayment(input: DebtPaymentInput): Promise<string> {
+    if (!this.state.debts.some((d) => d.id === input.debt_id)) {
+      throw new Error(`No existe la deuda ${input.debt_id}.`);
+    }
+    const row: DebtPayment = {
+      id: input.id ?? this.newId(),
+      debt_id: input.debt_id,
+      ym: input.ym,
+      amount: r2(input.amount),
+      status: input.status,
+      concept: input.concept.trim(),
+    };
+    upsert(this.state.debt_payments, row);
+    this.persist();
+    return row.id;
+  }
+
+  async deleteDebtPayment(id: string): Promise<void> {
+    this.state.debt_payments = this.state.debt_payments.filter((p) => p.id !== id);
+    this.persist();
+  }
+
+  async replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void> {
+    // replan() falla antes de tocar el estado si el abono no existe: la operación es atómica.
+    const result = replan(this.state.debt_payments, id, paidAmount, mode);
+    const updated = new Map(result.updated.map((p) => [p.id, p]));
+    const deleted = new Set(result.deletedIds);
+    this.state.debt_payments = [
+      ...this.state.debt_payments
+        .filter((p) => !deleted.has(p.id))
+        .map((p) => updated.get(p.id) ?? p),
+      ...result.created.map((p) => ({ ...p, id: this.newId() })),
+    ];
+    this.persist();
   }
 
   // ---------- histórico y copia ----------
