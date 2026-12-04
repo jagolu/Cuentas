@@ -46,7 +46,7 @@ export const SEED_CATEGORIES: readonly SeedCategory[] = CATEGORY_DATA.map((c, i)
 }));
 
 type RecurringData = Pick<SeedRecurring, 'cat' | 'concept' | 'amount'> &
-  Partial<Pick<SeedRecurring, 'installments' | 'start_ym'>>;
+  Partial<Pick<SeedRecurring, 'installments' | 'start_ym' | 'deferred'>>;
 
 const RECURRING_DATA: readonly RecurringData[] = [
   { cat: 'comun', concept: 'Gasto común Caixa', amount: 365 },
@@ -63,9 +63,31 @@ const RECURRING_DATA: readonly RecurringData[] = [
   { cat: 'mensO', concept: 'Netflix', amount: 8.99 },
   { cat: 'mensO', concept: 'HBO', amount: 6.99 },
   { cat: 'mensO', concept: 'Gimnasio', amount: 59.16 },
-  { cat: 'mensO', concept: 'Amazon', amount: 4.16, installments: 12, start_ym: 202601 },
-  { cat: 'mensO', concept: 'Furbo', amount: 3.2, installments: 12, start_ym: 202609 },
-  { cat: 'mensO', concept: 'Crunchyroll', amount: 5, installments: 12, start_ym: 202606 },
+  // Pagos aplazados (hoja Mensualidades): ya pagados de golpe y devueltos en 12 cuotas.
+  {
+    cat: 'mensO',
+    concept: 'Amazon',
+    amount: 4.16,
+    installments: 12,
+    start_ym: 202601,
+    deferred: true,
+  },
+  {
+    cat: 'mensO',
+    concept: 'Furbo',
+    amount: 3.2,
+    installments: 12,
+    start_ym: 202609,
+    deferred: true,
+  },
+  {
+    cat: 'mensO',
+    concept: 'Crunchyroll',
+    amount: 5,
+    installments: 12,
+    start_ym: 202606,
+    deferred: true,
+  },
   { cat: 'mensO', concept: 'Ahorro por si acaso', amount: 50 },
 ];
 
@@ -74,6 +96,7 @@ export const SEED_RECURRING: readonly SeedRecurring[] = RECURRING_DATA.map((r, i
   start_ym: null,
   initial_status: 'previsto' as const,
   jar_group: null,
+  deferred: false,
   ...r,
   sort: i + 1,
 }));

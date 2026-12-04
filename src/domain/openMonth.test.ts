@@ -27,6 +27,7 @@ const rec = (
   start_ym: null,
   initial_status: 'previsto',
   jar_group: null,
+  deferred: false,
   active: true,
   sort: 0,
   ...extra,

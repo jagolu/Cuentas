@@ -192,6 +192,7 @@ export class MemoryRepo implements Repo {
       start_ym: input.start_ym,
       initial_status: input.initial_status,
       jar_group: input.jar_group?.trim() || null,
+      deferred: input.deferred,
       active: input.active,
       sort: input.sort,
     };
@@ -547,6 +548,8 @@ export class MemoryRepo implements Repo {
         ...r,
         initial_status: r.initial_status ?? 'previsto',
         jar_group: r.jar_group ?? null,
+        // Y antes de la 0006.
+        deferred: r.deferred ?? false,
       }));
       this.lastTimestamp = Math.max(
         0,

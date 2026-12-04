@@ -79,6 +79,7 @@ export const toRecurring = (r: Row): Recurring => ({
   start_ym: intOrNull(r.start_ym),
   initial_status: status(r.initial_status ?? 'previsto'),
   jar_group: strOrNull(r.jar_group),
+  deferred: Boolean(r.deferred),
   active: Boolean(r.active),
   sort: Number(r.sort) || 0,
 });

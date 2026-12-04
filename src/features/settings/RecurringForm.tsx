@@ -195,6 +195,12 @@ export function RecurringForm({ categories, recurring, item, onDone, onClose }: 
                   ))}
                 </datalist>
               </div>
+              <Checkbox
+                label="Pago aplazado (ya lo pagué)"
+                hint="Ya lo pagaste entero y te lo devuelves en cuotas. Lo que falta sale en Atrasos."
+                checked={values.deferred}
+                onChange={(v) => set('deferred', v)}
+              />
             </div>
           )}
 

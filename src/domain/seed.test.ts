@@ -44,4 +44,15 @@ describe('seed de la plantilla Default', () => {
       start_ym: 202612,
     });
   });
+
+  it('pagos aplazados: Amazon, Furbo y Crunchyroll (spec 07)', () => {
+    expect(SEED_RECURRING.filter((r) => r.deferred).map((r) => r.concept)).toEqual([
+      'Amazon',
+      'Furbo',
+      'Crunchyroll',
+    ]);
+    for (const r of SEED_RECURRING.filter((x) => x.deferred)) {
+      expect(r.installments, r.concept).toBe(12);
+    }
+  });
 });

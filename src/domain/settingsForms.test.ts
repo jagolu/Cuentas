@@ -40,6 +40,7 @@ const rec = (id: string, category_id: string, sort: number, extra: Partial<Recur
     start_ym: null,
     initial_status: 'previsto' as const,
     jar_group: null,
+    deferred: false,
     active: true,
     sort,
     ...extra,
@@ -142,6 +143,7 @@ describe('formulario de recurrente', () => {
       installments: '',
       start_ym: '2026-12',
       jar_group: '',
+      deferred: false,
       initial_status: 'previsto',
       active: true,
     });
@@ -173,6 +175,7 @@ describe('formulario de recurrente', () => {
         start_ym: 202612,
         initial_status: 'interno',
         jar_group: 'Mascotas',
+        deferred: false,
         active: true,
       },
     });
@@ -197,9 +200,35 @@ describe('formulario de recurrente', () => {
         start_ym: null,
         initial_status: 'cobrado',
         jar_group: null,
+        deferred: false,
         active: true,
       },
     });
+  });
+
+  it('pago aplazado: ida y vuelta con la hucha', () => {
+    const furbo = rec('Furbo', 'c1', 0, {
+      amount: 3.2,
+      installments: 12,
+      start_ym: 202609,
+      deferred: true,
+    });
+    const form = recurringToForm(furbo, 202612);
+    expect(form).toMatchObject({ isFund: true, deferred: true });
+    expect(parseRecurringForm(form)).toMatchObject({
+      ok: true,
+      value: { installments: 12, start_ym: 202609, deferred: true },
+    });
+  });
+
+  it('pago aplazado sin hucha se descarta', () => {
+    const r = parseRecurringForm({
+      ...emptyRecurringForm('c1', 202612),
+      concept: 'Netflix',
+      amount: '8,99',
+      deferred: true,
+    });
+    expect(r).toMatchObject({ ok: true, value: { installments: null, deferred: false } });
   });
 
   it('las superhuchas existentes se sugieren sin repetir y ordenadas', () => {
@@ -223,6 +252,7 @@ describe('formulario de recurrente', () => {
         installments: '1',
         start_ym: '',
         jar_group: '',
+        deferred: false,
         initial_status: 'previsto',
         active: true,
       }),

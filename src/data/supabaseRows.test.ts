@@ -136,7 +136,13 @@ describe('filas de Supabase → tipos del dominio', () => {
 
   it('recurrente: estado al nacer y superhucha (antes de la migración 0004 no vienen)', () => {
     const base = { id: 'r1', category_id: 'c1', concept: 'Vacuna', amount: 4.5 };
-    expect(toRecurring(base)).toMatchObject({ initial_status: 'previsto', jar_group: null });
+    expect(toRecurring(base)).toMatchObject({
+      initial_status: 'previsto',
+      jar_group: null,
+      // Antes de la migración 0006 no viene.
+      deferred: false,
+    });
+    expect(toRecurring({ ...base, deferred: true }).deferred).toBe(true);
     expect(
       toRecurring({ ...base, initial_status: 'interno', jar_group: 'Mascotas' }),
     ).toMatchObject({ initial_status: 'interno', jar_group: 'Mascotas' });

@@ -131,6 +131,8 @@ export interface RecurringFormValues {
   start_ym: string;
   /** Alias de la superhucha (solo huchas). */
   jar_group: string;
+  /** "Pago aplazado (ya lo pagué)" (solo huchas, spec 07). */
+  deferred: boolean;
   /** "Nace como": estado del movimiento al abrir un mes. */
   initial_status: MovementStatus;
   active: boolean;
@@ -157,6 +159,7 @@ export const emptyRecurringForm = (category_id: string, ym: number): RecurringFo
   installments: '',
   start_ym: ymToMonthInput(ym),
   jar_group: '',
+  deferred: false,
   initial_status: 'previsto',
   active: true,
 });
@@ -169,6 +172,7 @@ export const recurringToForm = (r: Recurring, ym: number): RecurringFormValues =
   installments: r.installments != null ? String(r.installments) : '',
   start_ym: ymToMonthInput(r.start_ym ?? ym),
   jar_group: r.jar_group ?? '',
+  deferred: r.deferred,
   initial_status: r.initial_status,
   active: r.active,
 });
@@ -187,7 +191,9 @@ export function parseRecurringForm(
   let installments: number | null = null;
   let start_ym: number | null = null;
   let jar_group: string | null = null;
+  let deferred = false;
   if (v.isFund) {
+    deferred = v.deferred;
     const text = v.installments.trim();
     installments = /^\d+$/.test(text) ? Number(text) : NaN;
     if (!(installments >= 2)) errors.installments = 'Una hucha tiene al menos 2 cuotas.';
@@ -205,6 +211,7 @@ export function parseRecurringForm(
       start_ym,
       initial_status: v.initial_status,
       jar_group,
+      deferred,
       active: v.active,
     },
     errors,

@@ -38,6 +38,7 @@ export function RecurringSettings({ categories, recurring, onChanged }: Props) {
                         hucha {r.installments} cuotas
                       </span>
                     )}
+                    {r.installments != null && r.deferred && <span className="chip">aplazado</span>}
                     {r.installments != null && r.jar_group && (
                       <span className="chip chip--hucha">{r.jar_group}</span>
                     )}

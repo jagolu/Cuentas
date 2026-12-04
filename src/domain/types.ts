@@ -41,6 +41,8 @@ export interface Recurring {
   initial_status: MovementStatus;
   /** Alias de la "superhucha": las huchas con el mismo texto se agrupan en el mes. */
   jar_group: string | null;
+  /** Pago aplazado: ya lo pagué entero y me lo devuelvo en cuotas (spec 07). Solo con `installments`. */
+  deferred: boolean;
   active: boolean;
   sort: number;
 }
