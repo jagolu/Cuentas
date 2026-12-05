@@ -27,8 +27,11 @@ export type CategoryInput = Omit<Category, 'id' | 'month_id'> & {
   month_id?: string | null;
 };
 export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
-/** `debt_payment_id` sin indicar: al crear vale `null` y al editar se conserva el que tuviera. */
-export type MovementInput = Omit<Movement, 'id' | 'created_at' | 'debt_payment_id'> & {
+/**
+ * `debt_payment_id` sin indicar: al crear vale `null` y al editar se conserva el que tuviera.
+ * `sort` lo pone el Repo: al final de su categoría al crear o al cambiar de categoría; si no, se conserva.
+ */
+export type MovementInput = Omit<Movement, 'id' | 'created_at' | 'debt_payment_id' | 'sort'> & {
   id?: string;
   debt_payment_id?: string | null;
 };
@@ -57,7 +60,7 @@ export interface MonthData {
   /** Activas + inactivas con presupuesto o movimientos en el mes, ordenadas. */
   categories: Category[];
   budgets: MonthBudget[];
-  /** Ordenados por fecha y después por `created_at`. */
+  /** Ordenados por `sort`, fecha y `created_at` (`domain/byMovementOrder`). */
   movements: Movement[];
   summary: Summary<Category>;
 }
@@ -128,6 +131,8 @@ export interface Repo {
   saveMovement(m: MovementInput): Promise<string>;
   /** Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. */
   deleteMovement(id: string): Promise<void>;
+  /** Orden de los pagos de una categoría en el Mes: cada id toma su posición (`sort` 0, 1, 2…). */
+  reorderMovements(ids: string[]): Promise<void>;
   /** `null` si no existe (p. ej. para pintar el marcador del banco). */
   getMovement(id: string): Promise<Movement | null>;
   /** Previstos de todos los meses, por mes y fecha. */

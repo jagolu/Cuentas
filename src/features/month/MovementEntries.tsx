@@ -18,13 +18,13 @@ export interface MovementMarksInfo {
   recurring: RecurringById;
 }
 
-function StatusDot({ status }: { status: MovementStatus }) {
+export function StatusDot({ status }: { status: MovementStatus }) {
   return (
     <span className={`mov__dot mov__dot--${status}`} aria-label={STATUS_LABEL[status]} role="img" />
   );
 }
 
-function AmountText({ amount }: { amount: number }) {
+export function AmountText({ amount }: { amount: number }) {
   return (
     <span className={`mov__amount${amount < 0 ? ' mov__amount--in' : ''}`}>
       {movementAmountText(amount)}

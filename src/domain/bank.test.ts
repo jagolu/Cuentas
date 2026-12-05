@@ -27,6 +27,7 @@ const mov = (
   status: 'previsto',
   recurring_id: null,
   debt_payment_id: null,
+  sort: 0,
   created_at: '2026-12-01T10:00:00.000Z',
   ...extra,
 });

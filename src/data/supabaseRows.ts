@@ -131,5 +131,7 @@ export const toMovement = (r: Row): Movement => ({
   status: status(r.status),
   recurring_id: strOrNull(r.recurring_id),
   debt_payment_id: strOrNull(r.debt_payment_id),
+  // Antes de la migración 0008 no existe: 0 conserva el orden por fecha.
+  sort: r.sort == null ? 0 : num(r.sort),
   created_at: str(r.created_at),
 });

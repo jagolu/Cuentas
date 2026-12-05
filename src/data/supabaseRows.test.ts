@@ -210,9 +210,12 @@ describe('filas de Supabase → tipos del dominio', () => {
       recurring_id: null,
       // Antes de la migración 0006 la columna no existe.
       debt_payment_id: null,
+      // Ni la de la 0008: 0 conserva el orden por fecha.
+      sort: 0,
       created_at: '2026-12-10T09:00:00.123456+00:00',
     });
     expect(toMovement({ id: 'x2', debt_payment_id: 'p1' }).debt_payment_id).toBe('p1');
+    expect(toMovement({ id: 'x3', sort: 3 }).sort).toBe(3);
   });
 
   it('deuda: total numeric, nota y categoría vacías', () => {

@@ -9,7 +9,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 | `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
-| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `created_at` | Positivo = gasto. Negativo = ingreso. |
+| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `created_at` | Positivo = gasto. Negativo = ingreso. |
 | `debts` | `id` | `name`, `direction` (`me_deben`/`debo`), `total`, `category_id` (categoría en la que entran sus abonos en el Mes; nullable, FK `on delete set null`), `note`, `closed`, `sort`, `created_at` | Migración 0006 (spec 07 §4). Sin categoría, sus abonos no entran en el Mes. |
 | `debt_payments` | `id` | `debt_id` (FK `on delete cascade`), `ym`, `amount`, `status` (`pendiente`/`pagado`/`perdonado`), `concept`, `created_at` | Abonos de una deuda. Un importe negativo aumenta la deuda. |
 
@@ -19,6 +19,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 - Al borrar una deuda se borran en cascada sus abonos, y sus movimientos se quedan en sus meses sin enlace (`debt_payment_id` a `null`). Al borrar un abono, su movimiento también se queda sin enlace.
 - Al guardar un movimiento con `debt_payment_id`, el Repo sincroniza su abono (spec 07 §5): si pasa a `cobrado` o `interno`, el abono pasa a `pagado` con `|amount|`; si es un previsto con otro importe, el abono pendiente toma ese importe.
 - Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes, sin contar las que son de otro mes (`month_id` distinto).
+- En el Mes, los movimientos de una categoría se ordenan por `sort`, después por fecha y después por `created_at`. Los que crea `open_month` nacen con 0 (orden de la plantilla); uno nuevo, o uno que cambia de categoría, toma el `sort` mayor de su categoría en ese mes + 1 y sale al final. Editarlo sin cambiar de categoría conserva su sitio. El orden vale solo para ese mes: no cambia el de los recurrentes.
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
 ## Interfaz del repositorio (`src/data/Repo.ts`)
@@ -42,6 +43,7 @@ interface Repo {
   saveBudget(monthId, categoryId, patch): Promise<void>;
   // movimientos y banco
   saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
+  reorderMovements(ids): Promise<void>;        // orden del Mes: cada id toma su posición (sort 0, 1, 2…)
   getMovement(id): Promise<Movement | null>;
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
   listCleared({ after?, limit? }?): Promise<Movement[]>; // cobrados, created_at más reciente primero (spec 04)
@@ -61,4 +63,5 @@ interface Repo {
 
 - **Supabase:** función RPC `open_month(p_month, p_budgets, p_movements)` de `supabase/migrations/0002_open_month_rpc.sql`, redefinida con la misma firma en `0006_atrasos.sql` para guardar también `debt_payment_id`. La app calcula el plan con `domain/planNewMonth` (las correcciones de la vista previa ya aplicadas) y la función solo lo inserta en una transacción. Es `security invoker`, así que RLS aplica y `user_id` sale de `auth.uid()`. Si el mes ya existe, falla con `23505`. A los movimientos les da un `created_at` creciente (1 µs cada uno) para conservar el orden de la plantilla.
 - **Supabase, replanificar:** función RPC `apply_debt_replan(p_updated, p_created, p_deleted)` de `supabase/migrations/0007_apply_debt_replan.sql`. La app calcula los cambios con `domain/replan` y la función los aplica en una transacción. Los movimientos `previsto` enlazados siguen a su abono pendiente (importe nuevo con el signo de la deuda, o se borran si el abono desaparece); los cobrados e internos no se tocan.
+- **Supabase, reordenar:** función RPC `reorder_movements(p_ids uuid[])` de `supabase/migrations/0008_orden_movimientos.sql`: una sola sentencia que da a cada id su posición en la lista. `security invoker`, así que RLS aplica.
 - **MemoryRepo:** prepara todas las filas antes de tocar el estado.

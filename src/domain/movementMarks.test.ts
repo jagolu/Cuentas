@@ -27,6 +27,7 @@ const mov = (
   status,
   recurring_id,
   debt_payment_id: null,
+  sort: 0,
   created_at: `2026-12-01T00:00:0${id.length}Z`,
 });
 

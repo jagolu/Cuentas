@@ -68,6 +68,45 @@ describe('MemoryRepo (humo)', () => {
     expect(await again.isEmpty()).toBe(false);
   });
 
+  it('reordenar pagos: los nuevos salen al final y el orden elegido se guarda', async () => {
+    const repo = new MemoryRepo();
+    await repo.seedFromExcel();
+    const month = await repo.openMonth(202612);
+    const [cat, other] = (await repo.monthData(month)).categories;
+    const catId = cat?.id ?? '';
+    const otherId = other?.id ?? '';
+    const inCat = async (id = catId) =>
+      (await repo.monthData(month)).movements.filter((m) => m.category_id === id);
+
+    const base = {
+      month_id: month.id,
+      category_id: catId,
+      amount: 5,
+      status: 'cobrado',
+      recurring_id: null,
+    } as const;
+    const before = (await inCat()).map((m) => m.id);
+    // Con fecha anterior a los previstos, pero sale al final de su categoría.
+    const late = await repo.saveMovement({ ...base, date: '2026-12-01', concept: 'tarde' });
+    expect((await inCat()).map((m) => m.id)).toEqual([...before, late]);
+
+    const wanted = [late, ...before.slice().reverse()];
+    await repo.reorderMovements(wanted);
+    expect((await inCat()).map((m) => m.id)).toEqual(wanted);
+
+    // Editarlo no lo mueve; cambiarlo de categoría lo pone al final de la nueva.
+    await repo.saveMovement({ ...base, id: late, date: '2026-12-20', concept: 'tarde 2' });
+    expect((await inCat()).map((m) => m.id)).toEqual(wanted);
+    await repo.saveMovement({
+      ...base,
+      id: late,
+      category_id: otherId,
+      date: '2026-12-01',
+      concept: 'x',
+    });
+    expect((await inCat(otherId)).at(-1)?.id).toBe(late);
+  });
+
   it('si el almacenamiento está corrupto, empieza vacío', async () => {
     const storage = fakeStorage();
     storage.data.set('cuentas-demo', '{no es json');

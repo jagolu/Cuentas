@@ -70,6 +70,9 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 - [x] Pantalla Atrasos (`/atrasos`, quinta pestaña): balance, aplazados, te deben / debes, detalle de la deuda, nueva deuda, "Añadir al mes" y el modal Replanificar.
 - [x] Actualizar las specs 02 y 03 con lo que ha quedado (tablas, Repo y 5 pestañas).
 
+## Fase 11 · Orden de los pagos (diciembre 2026)
+- [x] Mes: botón "Reordenar" en el detalle de cada categoría con flechas ↑ ↓ (solo para ese mes; los pagos nuevos salen al final). Migración `0008_orden_movimientos.sql`: `movements.sort` y RPC `reorder_movements`.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).

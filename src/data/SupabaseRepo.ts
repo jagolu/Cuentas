@@ -7,6 +7,7 @@ import {
   SEED_RECURRING,
   SEED_SETTINGS,
   debtSyncFor,
+  nextMovementSort,
   planNewMonth,
   r2,
   replan,
@@ -40,6 +41,7 @@ import type {
   User,
 } from './Repo';
 import {
+  num,
   openMonthArgs,
   replanArgs,
   toBudget,
@@ -349,11 +351,17 @@ export class SupabaseRepo implements Repo {
 
   async saveMovement(input: MovementInput): Promise<string> {
     const { id, ...rest } = input;
+    // Nuevo o cambia de categoría: al final de la suya. Si no, `sort` no se envía y se conserva.
+    const existing = id ? await this.getMovement(id) : null;
+    const sort =
+      existing && existing.category_id === input.category_id
+        ? undefined
+        : await this.nextMovementSort(input.month_id, input.category_id);
     // Sin `debt_payment_id` (undefined) no se envía: al editar se conserva el enlace.
     const savedId = await this.insertOrUpdate(
       'movements',
       id,
-      defined({ ...rest, amount: r2(rest.amount), concept: rest.concept.trim() }),
+      defined({ ...rest, amount: r2(rest.amount), concept: rest.concept.trim(), sort }),
     );
     if (input.debt_payment_id !== null) await this.syncDebtPayment(savedId);
     return savedId;
@@ -399,6 +407,30 @@ export class SupabaseRepo implements Repo {
   async deleteMovement(id: string): Promise<void> {
     // Si era el marcador del banco o el primer gasto del mes, las FK lo dejan a null.
     check(await this.client.from('movements').delete().eq('id', id));
+  }
+
+  async reorderMovements(ids: string[]): Promise<void> {
+    // RPC de la migración 0008: todo el orden en una sola sentencia.
+    check(await this.client.rpc('reorder_movements', { p_ids: ids }));
+  }
+
+  /** `domain/nextMovementSort` con el mayor `sort` de esa categoría en el mes. */
+  private async nextMovementSort(monthId: string, categoryId: string): Promise<number> {
+    const rows = list(
+      await this.client
+        .from('movements')
+        .select('month_id, category_id, sort')
+        .eq('month_id', monthId)
+        .eq('category_id', categoryId)
+        .order('sort', { ascending: false })
+        .limit(1)
+        .returns<Row[]>(),
+    );
+    return nextMovementSort(
+      rows.map((r) => ({ month_id: monthId, category_id: categoryId, sort: num(r.sort) })),
+      monthId,
+      categoryId,
+    );
   }
 
   async listPending(): Promise<Movement[]> {

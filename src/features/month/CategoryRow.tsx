@@ -1,9 +1,10 @@
 import { useId, useState } from 'react';
 import type { Category, CategoryRow, Movement } from '../../domain';
-import { categoryBar, categoryNote, eur } from '../../domain';
+import { categoryBar, categoryNote, eur, groupMovements } from '../../domain';
 import { BudgetEditor } from './BudgetEditor';
 import { MovementEntries } from './MovementEntries';
 import type { MovementMarksInfo } from './MovementEntries';
+import { MovementReorder } from './MovementReorder';
 
 interface Props {
   row: CategoryRow<Category>;
@@ -23,6 +24,14 @@ interface Props {
   onPayJar(name: string, movements: Movement[]): void;
 }
 
+/** `movements` en el orden de `ids`; los que no estén, al final. */
+function byIds(movements: Movement[], ids: string[]): Movement[] {
+  const pos = new Map(ids.map((id, i) => [id, i]));
+  return movements
+    .slice()
+    .sort((a, b) => (pos.get(a.id) ?? ids.length) - (pos.get(b.id) ?? ids.length));
+}
+
 /** Fila de categoría: nombre, chip de bolsa, total, barra y texto; al tocarla se despliega. */
 export function CategoryRowView({
   row,
@@ -37,7 +46,15 @@ export function CategoryRowView({
   onPayJar,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  /**
+   * Orden recién guardado, para no ver el antiguo mientras se recarga el mes. Solo vale para la
+   * lista `movements` con la que se guardó: al llegar la recargada se descarta.
+   */
+  const [saved, setSaved] = useState<{ for: Movement[]; ids: string[] } | null>(null);
   const detailId = useId();
+  const shown = saved?.for === movements ? byIds(movements, saved.ids) : movements;
+  const canReorder = !readOnly && groupMovements(movements, marks.recurring).length > 1;
   const bar = categoryBar(row);
   const note = categoryNote(row);
   const onlyThisMonth = row.month_id != null;
@@ -101,21 +118,37 @@ export function CategoryRowView({
             }
             onSaved={onChanged}
           />
-          {movements.length === 0 ? (
+          {reordering ? (
+            <MovementReorder
+              movements={shown}
+              marks={marks}
+              onCancel={() => setReordering(false)}
+              onSaved={(ids) => {
+                setSaved({ for: movements, ids });
+                setReordering(false);
+                onChanged();
+              }}
+            />
+          ) : movements.length === 0 ? (
             <p className="placeholder">Sin movimientos este mes.</p>
           ) : (
             <MovementEntries
-              movements={movements}
+              movements={shown}
               marks={marks}
               onEdit={onEditMovement}
               onPayJar={readOnly ? undefined : onPayJar}
             />
           )}
-          {!readOnly && (
+          {!readOnly && !reordering && (
             <div className="cat__actions">
               <button className="button cat__add" type="button" onClick={() => onAdd(row.id)}>
                 + Añadir aquí
               </button>
+              {canReorder && (
+                <button className="button" type="button" onClick={() => setReordering(true)}>
+                  Reordenar
+                </button>
+              )}
               {onlyThisMonth && (
                 <button className="button" type="button" onClick={() => onEditCategory(row)}>
                   Editar categoría

@@ -8,6 +8,7 @@ import {
   bySortThenName,
   debtMovementAmount,
   debtSyncFor,
+  nextMovementSort,
   planNewMonth,
   r2,
   replan,
@@ -272,6 +273,7 @@ export class MemoryRepo implements Repo {
       ...m,
       id: this.newId(),
       month_id: month.id,
+      sort: 0,
       created_at: this.timestamp(),
     }));
     this.state.months.push(month);
@@ -355,6 +357,11 @@ export class MemoryRepo implements Repo {
       status: input.status,
       recurring_id: input.recurring_id,
       debt_payment_id,
+      // Nuevo o cambia de categoría: al final de la suya. Si no, conserva su sitio.
+      sort:
+        existing && existing.category_id === input.category_id
+          ? existing.sort
+          : nextMovementSort(this.state.movements, input.month_id, input.category_id),
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
@@ -365,6 +372,15 @@ export class MemoryRepo implements Repo {
 
   async deleteMovement(id: string): Promise<void> {
     this.removeMovements((m) => m.id === id);
+    this.persist();
+  }
+
+  async reorderMovements(ids: string[]): Promise<void> {
+    const position = new Map(ids.map((id, i) => [id, i]));
+    for (const m of this.state.movements) {
+      const sort = position.get(m.id);
+      if (sort !== undefined) m.sort = sort;
+    }
     this.persist();
   }
 
@@ -593,6 +609,8 @@ export class MemoryRepo implements Repo {
       state.movements = state.movements.map((m) => ({
         ...m,
         debt_payment_id: m.debt_payment_id ?? null,
+        // Y antes de la 0008.
+        sort: m.sort ?? 0,
       }));
       state.recurring = state.recurring.map((r) => ({
         ...r,
