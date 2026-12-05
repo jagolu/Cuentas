@@ -143,3 +143,143 @@ En **Ajustes › Recurrentes**, el bloque "Es hucha o anualidad" gana la casilla
 | E1 | Abrir 202701 con Carlos (categoría "Ajustes") y un pendiente de 50 en 202701 | movimiento previsto −50 "Carlos (abono)" con `debt_payment_id` |
 | E2 | Ese previsto pasa a cobrado por −30 | abono pagado 30 y se ofrece replanificar los 20 que faltan |
 | E3 | César `debo` con abono 50 en 202701 | previsto **+50** (gasto) |
+
+---
+
+# Ampliación (fase 13): atrasos enlazados
+
+Las dos secciones siguientes unen las deudas con lo que pasa en el Mes y en las huchas, para no tener que apuntar lo mismo dos veces. Todo lo de §1–§7 sigue igual salvo donde se dice lo contrario. Los cambios de esquema van en la migración **`0010_atrasos_enlazados.sql`**.
+
+## 8. Pago por otra persona
+
+Pago algo que es (en todo o en parte) de otra persona, por ejemplo una cena de 60 € en la que 30 € son de Carlos. El gasto pasa por mi banco entero, pero solo la parte mía debe contar como gasto propio, y lo de Carlos se suma a lo que me debe. Hasta ahora había que apuntar a mano un ingreso y un abono negativo (como el −30 "Regalo carlos cumple" del Excel).
+
+### 8.1 Qué crea la app
+
+Al enlazar un gasto **G** (importe > 0) a una deuda `me_deben` con una parte **X** (0 < X ≤ G):
+
+| Qué | Valores |
+|---|---|
+| **Compensación K** (movimiento nuevo) | Mismo mes, misma categoría y misma fecha que G. Importe **−X** (ingreso), estado **`interno`** (no pasa por el banco), concepto `"<nombre> (su parte)"` (p. ej. "Carlos (su parte)"). `covers_movement_id = G.id` y `debt_payment_id = A.id`. |
+| **Abono A** (de la deuda) | `ym` del mes de G, importe **−X** (aumenta la deuda), estado **`pagado` desde el principio**, aunque G siga previsto. Concepto: el de G (p. ej. "Cena"). |
+| **Grupo de pagos** | G y K se juntan en un grupo azul llamado `"<concepto de G> · <nombre>"` (p. ej. "Cena · Carlos", recortado a 60 caracteres; si ya existe un grupo con ese nombre en la categoría, se añade " (2)", " (3)"…). Si G ya estaba en un grupo, K entra en ese mismo grupo. La línea suma G + K (60 − 30 = 30). |
+
+Consecuencias, sin tocar ningún cálculo de `domain/budget`:
+- La categoría cuenta solo mi parte: `spent` sube G − X.
+- **Banco:** G sale como cualquier gasto (si está previsto, entre los pendientes). K es `interno`, así que no sale nunca.
+- **Deuda:** `pagado` baja X, así que el **resto sube X**. Como lo planificado no cambia, aparece el aviso "Faltan X € por planificar" (es correcto: ahora me debe más de lo que tengo planificado).
+- La `category_id` de la deuda no interviene: K va siempre en la categoría de G.
+
+### 8.2 Formulario de movimiento (Mes)
+
+- Bloque **"Lo pagó por otra persona"** (casilla), visible solo si el movimiento es un **gasto** (importe > 0), no es una cuota de hucha (recurrente con `installments`), no está ya enlazado a un abono (`debt_payment_id` nulo), no es una compensación y el mes no está cerrado.
+- Al marcarla aparecen **"Quién"** (las deudas `me_deben`: primero las abiertas y luego, en un apartado "Saldadas", las cerradas) y **"Su parte"** (campo de importe; por defecto, el importe entero del gasto).
+- Si se elige una deuda **cerrada**, al guardar se reabre (`closed = false`).
+- Errores: "Su parte" ≤ 0 → *"La parte tiene que ser mayor que 0."*; mayor que el gasto → *"No puede ser mayor que el gasto (60,00 €)."*; sin deuda → *"Elige quién te lo debe."*. Si no hay ninguna deuda `me_deben`, el bloque muestra *"Crea primero la deuda en Atrasos."*.
+
+### 8.3 Cambios después de enlazar (sincronización en el Repo, atómica)
+
+| Acción | Resultado |
+|---|---|
+| Editar G: importe, fecha o estado | K toma la fecha de G. X no cambia; si el importe nuevo de G es menor que X, no se guarda: *"Su parte (30,00 €) es mayor que el gasto."*. El estado de G no afecta a K ni a A. |
+| Editar G: cambiar "Su parte" | K pasa a −X' y A a −X'. |
+| Editar G: cambiar "Quién" | A pasa a la otra deuda (`debt_id`) y K cambia de concepto. El grupo se queda con su nombre. |
+| Editar G: cambiar de categoría | K se va con G a la nueva categoría y **siguen agrupados** (excepción a la regla general de que un pago que cambia de categoría sale de su grupo). Los dos toman el `sort` del final. |
+| Editar G: pasa a ingreso (importe ≤ 0) | No se guarda: *"Un ingreso no se puede pagar por otra persona; quita antes el enlace."*. |
+| Desmarcar la casilla (**"Quitar enlace"**, con confirmación) | Se borran K y A; G se queda como estaba. Si el grupo se queda solo con G y lo creó el enlace, G vuelve a ser suelto (`pay_group` null). |
+| **Borrar G** | Se borran también K y A: la deuda vuelve a como estaba. La confirmación lo dice: *"También se quitará la parte de Carlos (30,00 €) de lo que te debe."*. |
+| Tocar K en el Mes | No se edita por separado: abre el formulario de G. K lleva un 🔗 con el nombre de la deuda. |
+| En Atrasos, el abono A | Sale como `pagado` con 🔗 y el texto "pagado por ti · <fecha de G>". Solo tiene **"Ver en el mes"** y **"Borrar"** (= Quitar enlace). No tiene Pagado, No ha pagado, Perdonar, Editar ni Replanificar. |
+| **Borrar la deuda** | Se borran sus abonos (como ya pasaba) y **también sus compensaciones K**; los gastos G se quedan en sus meses. La confirmación lo dice. |
+| Borrar el mes | Se borran G y K en cascada, como cualquier movimiento, y también los abonos A de ese mes que venían de una compensación. |
+
+### 8.4 Datos y dominio
+
+- `movements.covers_movement_id uuid` → FK `movements(id)` **`on delete cascade`**, con `check (covers_movement_id <> id)`. Solo lo tienen las compensaciones, y siempre junto a un `debt_payment_id`.
+- El borrado del abono A al borrar G o K, y el de las K al borrar la deuda, se garantizan en la base de datos (trigger o función RPC de la 0010; se decide al implementar) y en `MemoryRepo`, con tests en los dos sitios.
+- Crear, cambiar y quitar el enlace son una sola operación atómica (en Supabase, una función RPC de la 0010).
+- La sincronización de §5 no se aplica a las compensaciones: su abono ya nace `pagado`.
+- Dominio puro (`src/domain/atrasos.ts` o un fichero nuevo, con tests): validación de la parte, nombre del grupo y el plan de cambios (K, A y `pay_group`) de cada acción de §8.3.
+- `exportAll` incluye la columna nueva sin más.
+
+### 8.5 Casos de prueba (`ym = 202612`; Carlos como en B1: pagado 330, resto 270, planificado 270)
+
+| # | Datos | Resultado |
+|---|---|---|
+| F1 | "Comer fuera / basura" (previsto 100) sin más pagos. Gasto "Cena" 60 `cobrado`; se enlaza a Carlos con su parte 30 | K = −30 `interno` "Carlos (su parte)"; grupo "Cena · Carlos" que suma 30; la categoría tiene `spent` 30 y `remaining` 70. A = −30 `pagado` en 202612 "Cena". Carlos: pagado 300, **resto 300**, aviso "Faltan 30 € por planificar". Balance de C1: 126,60 → **156,60** |
+| F2 | Como F1, dejando su parte por defecto (60) | K = −60; `spent` 0; Carlos resto 330 |
+| F3 | Su parte 70 con gasto 60; su parte 0 | No se guarda; errores de §8.2 |
+| F4 | Tras F1, "Su parte" pasa a 25 | K = −25, A = −25; Carlos resto 295; `spent` 35 |
+| F5 | Tras F1, el gasto baja a 20 | No se guarda: "Su parte (30,00 €) es mayor que el gasto." |
+| F6 | Tras F1, se borra G | Se borran K y A; Carlos resto 270; balance 126,60 |
+| F7 | Tras F1, "Quitar enlace" | G 60 se queda suelto (`pay_group` null); K y A borrados; `spent` 60 |
+| F8 | Como F1, pero G `previsto` | Banco: G entre los pendientes, K no sale; `pendingTotal` 60; A ya `pagado` |
+| F9 | Tras F1, G pasa a "Javi otros" | K pasa también a "Javi otros" y siguen en el grupo "Cena · Carlos" |
+| F10 | Tras F1, se borra la deuda Carlos | Se borran sus abonos y K; G 60 se queda; `spent` 60 |
+| F11 | Carlos cerrada (resto 0) y se enlaza un gasto de 15 | Carlos se reabre; resto 15 |
+
+## 9. Deuda pagada con una hucha
+
+Una deuda `debo` (p. ej. el préstamo de César, 250 €) se va pagando con una **hucha**: un recurrente con N cuotas que aparta dinero cada mes. Cada cuota de la hucha cuenta como un abono de la deuda, sin apuntar nada dos veces.
+
+### 9.1 Enlazar
+
+- Solo deudas **`debo`**. La hucha tiene que ser un recurrente **activo** con `installments`, **no aplazado** (`deferred` es lo contrario: ya está pagado). Una hucha paga como mucho **una** deuda, y una deuda se paga como mucho con una hucha.
+- Se enlaza desde el detalle de la deuda (**"Pagar con una hucha"**) o al crearla (en "Nueva deuda" con "Debo", como alternativa a "Planificar cuotas"). El formulario pide la **hucha** y **"Primera cuota que cuenta"** (un mes; por defecto, el mes natural actual).
+- Al confirmar, en una sola operación atómica:
+  1. `debts.recurring_id` = la hucha y `debts.category_id` = null (el campo de categoría se desactiva mientras esté enlazada: los abonos ya entran en el Mes como cuotas de la hucha y no hacen falta movimientos "(abono)").
+  2. Los abonos **`pendiente`** de la deuda se **sustituyen** (se borran, junto con sus previstos enlazados). Los `pagado` y `perdonado` se quedan.
+  3. Se calcula `resto` (§3) con lo que queda y se crean abonos mes a mes desde la primera cuota que cuenta, **uno por mes** con el **importe de la cuota**, hasta que su suma llegue o pase de `resto` (`ceil(resto / cuota)` abonos). No se recorta el último: si la suma no coincide con `resto`, sale el aviso de §3 ("Sobran X € planificados").
+  4. Para cada uno de esos meses que ya esté **abierto** y tenga el movimiento de la hucha: el movimiento se enlaza (`debt_payment_id`) a su abono. Si el movimiento está `cobrado` o `interno`, el abono nace `pagado` con su importe; si está `previsto`, nace `pendiente` con su importe. Si el mes está abierto pero no tiene la cuota, el abono queda `pendiente` sin movimiento (saldrá como atrasado cuando pase el mes).
+  5. Las cuotas de meses **anteriores** a la primera que cuenta no se tocan.
+- Antes de confirmar se ve la vista previa: abonos que se borran, abonos nuevos (mes, importe, estado) y el aviso de §3 si lo hay.
+
+### 9.2 Al abrir un mes
+
+En `planNewMonth`, para cada hucha enlazada a una deuda **no cerrada** con algún abono `pendiente` en ese `ym` (si hay varios, el más antiguo por `created_at`):
+- El movimiento de la cuota se crea como siempre (concepto "Préstamo César (3/10)", categoría e importe de la hucha, estado "Nace como") y además lleva `debt_payment_id` de ese abono.
+- El abono toma el **importe de la cuota**. Si la cuota nace `cobrado` o `interno`, el abono pasa a **`pagado`** en la misma transacción (la nueva versión de `open_month` en la 0010, con la misma firma). Al abrir no sale el diálogo de replanificar: si hay diferencias, se ven en el aviso de §3.
+- Para las deudas con hucha **no** se crea el movimiento aparte "<nombre> (abono)" de §5.
+- En la vista previa de "Abrir mes", esa cuota lleva un 🔗 con el nombre de la deuda.
+
+### 9.3 Durante el mes
+
+Las cuotas enlazadas siguen las reglas de sincronización de §5 sin cambios: "Cobrado" en Banco, "Pagar" de una superhucha, editar el importe del previsto, Replanificar si se paga de menos, etc. Lo mismo al marcar "Pagado" en Atrasos un abono con su cuota prevista enlazada.
+
+### 9.4 Atrasos y Ajustes
+
+- **Detalle de la deuda:** línea *"Se paga con la hucha «Préstamo César» · 25,00 €/mes"* y botón **"Dejar de pagar con la hucha"**. En los abonos no sale "Añadir al mes". "+ Abono" sigue funcionando para apuntar a mano un pago extra (sin movimiento en el Mes).
+- **"Dejar de pagar con la hucha"** (con confirmación): `recurring_id` = null. Los abonos se quedan como están, pero los movimientos `previsto` pierden el enlace (`debt_payment_id` = null). Los cobrados e internos conservan el suyo. Después se puede volver a poner la categoría.
+- **Resto ≤ 0 con la hucha aún activa:** el detalle muestra *"La deuda ya está pagada. ¿Desactivar la hucha?"* con el botón **"Desactivar la hucha"** (pone `recurring.active = false`). Al **"Cerrar"** una deuda con hucha activa se ofrece lo mismo.
+- **Ajustes › Recurrentes:** en una hucha enlazada se ve *"Paga la deuda «César»"* (solo lectura). La casilla "Pago aplazado" se desactiva mientras esté enlazada. Al **borrar** la hucha, la confirmación avisa de que la deuda deja de pagarse con ella (`recurring_id` → null por la FK).
+- Borrar la deuda no toca la hucha: sus cuotas siguen saliendo, ya sin enlace.
+
+### 9.5 Datos y dominio
+
+- `debts.recurring_id uuid` → FK `recurring(id)` **`on delete set null`**, con un índice único parcial `(user_id, recurring_id) where recurring_id is not null`.
+- `open_month`: `create or replace` con la misma firma; inserta igual que ahora y además pasa a `pagado` (con `|amount|`) los abonos enlazados a movimientos que nacen `cobrado` o `interno`, y pone el importe de la cuota en los que nacen `previsto`.
+- Enlazar se calcula en el dominio (`planJarLink(debt, pagos, hucha, movimientos de la hucha por mes, primeraYm)` → abonos que se borran, abonos nuevos con su id y enlaces de movimientos) y se aplica de forma atómica (en Supabase, una función RPC de la 0010; los ids de los abonos nuevos se generan en el cliente).
+- Validación en el dominio con estos errores: *"Solo se puede pagar con una hucha lo que debes."*, *"Esa hucha ya paga la deuda «X»."*, *"Elige una hucha activa con cuotas."*.
+
+### 9.6 Casos de prueba (`ym = 202612`; César `debo` 250 sin abonos salvo que se diga)
+
+| # | Datos | Resultado |
+|---|---|---|
+| G1 | Hucha "Préstamo César" 25 × 10 desde 202701 (nace previsto). Se enlaza con primera cuota 202701 | 10 abonos `pendiente` de 25 (202701 a 202710); planificado 250 = resto; sin aviso; `category_id` null |
+| G2 | Tras G1, se abre 202701 | Un movimiento "Préstamo César (1/10)" `previsto` +25 con el `debt_payment_id` del abono de 202701. No se crea "César (abono)" |
+| G3 | Tras G2, ese previsto pasa a cobrado | Abono 202701 `pagado` 25; resto 225 |
+| G4 | Tras G2, pasa a cobrado por 20 | Abono `pagado` 20 y se ofrece replanificar los 5 que faltan (como E2) |
+| G5 | Hucha 25 × 10 desde 202610, con 202610 y 202611 `cobrado` y 202612 `previsto` (meses abiertos). Se enlaza con primera cuota 202611 | 10 abonos: 202611 `pagado` 25 (enlazado), 202612 `pendiente` 25 (enlazado al previsto) y de 202701 a 202708 `pendiente` 25. 202610 no cuenta. Resto 225, planificado 225 |
+| G6 | Hucha 30 × 10 desde 202701, primera cuota 202701 | `ceil(250 / 30)` = 9 abonos de 30 = 270; aviso "Sobran 20 € planificados" |
+| G7 | Como G1, pero la hucha nace `interno`; se abre 202701 | Cuota `interno` +25 enlazada y abono 202701 `pagado` 25 en la misma operación; resto 225 |
+| G8 | César con 50 `pagado` (202611) y pendientes 100 (202701) y 100 (202702). Se enlaza G1 | Se borran los 2 pendientes; resto 200 → 8 abonos de 25 (202701 a 202708); el pagado de 50 se queda |
+| G9 | Tras G1, la cuota de 202703 (previsto) se cambia a 15 en el Mes | Abono 202703 `pendiente` 15; aviso "Faltan 10 € por planificar" |
+| G10 | Deuda `me_deben`; hucha aplazada; hucha ya enlazada a otra deuda | No se puede enlazar; errores de §9.5 |
+| G11 | Tras G1, "Dejar de pagar con la hucha" con 202701 ya abierto (previsto enlazado) | `recurring_id` null; el previsto de 202701 pierde el enlace; los 10 abonos se quedan `pendiente`. Al abrir 202702 la cuota sale sin enlace |
+| G12 | Tras pagar las 10 cuotas de G1 (resto 0) | Aviso "La deuda ya está pagada. ¿Desactivar la hucha?"; al aceptar, la hucha queda `active = false` |
+
+## 10. Fuera de alcance (fase 13)
+
+- Que otra persona pague algo mío (aumentar una deuda `debo` desde el Mes): se apunta a mano como abono negativo, como hasta ahora.
+- Repartir un mismo gasto entre varias personas: un gasto se enlaza a una sola deuda. Para dos personas se parte el gasto en dos movimientos.
+- Saldo acumulado de las huchas: es la fase 14.
