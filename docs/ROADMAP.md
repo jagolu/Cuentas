@@ -76,8 +76,26 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 ## Fase 12 · Grupos de pagos (diciembre 2026)
 - [x] Mes: botón "Agrupar" en el detalle de la categoría para juntar dos o más pagos en una línea azul con la suma, que se despliega para verlos; "Editar" para renombrar, añadir o quitar pagos y "Desagrupar". Solo visual (Banco no cambia). Migración `0009_grupos_de_pagos.sql`: `movements.pay_group`.
 
+## Fase 13 · Atrasos enlazados (diciembre 2026)
+Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).
+- [ ] Spec 07: secciones nuevas "Pago por otra persona" y "Deuda pagada con una hucha", con sus casos de prueba.
+- [ ] Pago por otra persona: en el formulario de movimiento de Mes, enlazar un gasto a una deuda "me deben" (p. ej. 30 € de la cena de Carlos). La app crea en el mismo mes y categoría un ingreso de −30 € para que no cuente como gasto propio, suma 30 € a la deuda (abono negativo) y junta los dos pagos en un grupo azul de forma automática.
+- [ ] Deuda pagada con una hucha: una deuda "debo" se enlaza a una hucha (recurrente con N cuotas) y cada cuota de la hucha cuenta como abono de esa deuda.
+
+## Fase 14 · Saldo de las huchas (diciembre 2026)
+- [ ] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
+- [ ] Dominio + pantalla: saldo por hucha y por superhucha.
+
+## Fase 15 · Histórico: gráficos y exportar (diciembre 2026)
+- [ ] Gráficos en Histórico, en SVG hecho a mano (sin dependencias nuevas) con los colores y el modo oscuro de la app: resto por mes y gasto por categoría.
+- [ ] Exportar meses anteriores a PDF: vista imprimible del mes que se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias).
+
+## Fase 16 · Vista PC (diciembre 2026)
+- [ ] Mes en pantallas anchas (≥ 1024 px): el resumen arriba, como ahora; debajo, cada categoría en una tarjeta y las tarjetas colocadas en horizontal (de izquierda a derecha, varias por fila), con los gastos fijos en la primera fila y los opcionales después. En el móvil no cambia nada.
+
+## Fase 17 · Cron semanal (diciembre 2026)
+- [ ] GitHub Actions con un cron semanal que hace ping a Supabase (para que el plan gratuito no lo pause) y guarda una copia JSON (la misma que `exportAll`) en un bucket **privado** de Supabase Storage. El repo es público: la copia nunca va al repo ni a los artifacts de Actions, y las credenciales van en los secretos de GitHub. Migración con el bucket y su política, y actualizar la spec 05.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
-- [ ] Gráficos en Histórico (resto por mes, gasto por categoría).
-- [ ] Cron semanal (GitHub Actions) que haga ping a Supabase para evitar la pausa y guarde una copia JSON.
-- [ ] Saldo acumulado de las huchas (aportaciones − retiradas).
+- [ ] Retiradas de las huchas (saldo = aportaciones − retiradas).
