@@ -73,6 +73,9 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 ## Fase 11 · Orden de los pagos (diciembre 2026)
 - [x] Mes: botón "Reordenar" en el detalle de cada categoría con flechas ↑ ↓ (solo para ese mes; los pagos nuevos salen al final). Migración `0008_orden_movimientos.sql`: `movements.sort` y RPC `reorder_movements`.
 
+## Fase 12 · Grupos de pagos (diciembre 2026)
+- [x] Mes: botón "Agrupar" en el detalle de la categoría para juntar dos o más pagos en una línea azul con la suma, que se despliega para verlos; "Editar" para renombrar, añadir o quitar pagos y "Desagrupar". Solo visual (Banco no cambia). Migración `0009_grupos_de_pagos.sql`: `movements.pay_group`.
+
 ## Fase opcional (ideas)
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Gráficos en Histórico (resto por mes, gasto por categoría).

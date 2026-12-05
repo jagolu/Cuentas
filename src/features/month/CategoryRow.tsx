@@ -1,10 +1,17 @@
 import { useId, useState } from 'react';
 import type { Category, CategoryRow, Movement } from '../../domain';
-import { categoryBar, categoryNote, eur, groupMovements } from '../../domain';
+import {
+  categoryBar,
+  categoryNote,
+  eur,
+  groupMonthMovements,
+  payGroupCandidates,
+} from '../../domain';
 import { BudgetEditor } from './BudgetEditor';
 import { MovementEntries } from './MovementEntries';
 import type { MovementMarksInfo } from './MovementEntries';
 import { MovementReorder } from './MovementReorder';
+import { PayGroupForm } from './PayGroupForm';
 
 interface Props {
   row: CategoryRow<Category>;
@@ -54,7 +61,12 @@ export function CategoryRowView({
   const [saved, setSaved] = useState<{ for: Movement[]; ids: string[] } | null>(null);
   const detailId = useId();
   const shown = saved?.for === movements ? byIds(movements, saved.ids) : movements;
-  const canReorder = !readOnly && groupMovements(movements, marks.recurring).length > 1;
+  /** Formulario de grupo de pagos abierto: `group` null para agrupar pagos sueltos. */
+  const [grouping, setGrouping] = useState<{
+    group: { name: string; movements: Movement[] } | null;
+  } | null>(null);
+  const canReorder = !readOnly && groupMonthMovements(movements, marks.recurring).length > 1;
+  const canGroup = !readOnly && payGroupCandidates(movements, marks.recurring).length > 1;
   const bar = categoryBar(row);
   const note = categoryNote(row);
   const onlyThisMonth = row.month_id != null;
@@ -137,6 +149,11 @@ export function CategoryRowView({
               marks={marks}
               onEdit={onEditMovement}
               onPayJar={readOnly ? undefined : onPayJar}
+              onEditGroup={
+                readOnly
+                  ? undefined
+                  : (name, members) => setGrouping({ group: { name, movements: members } })
+              }
             />
           )}
           {!readOnly && !reordering && (
@@ -149,6 +166,15 @@ export function CategoryRowView({
                   Reordenar
                 </button>
               )}
+              {canGroup && (
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => setGrouping({ group: null })}
+                >
+                  Agrupar
+                </button>
+              )}
               {onlyThisMonth && (
                 <button className="button" type="button" onClick={() => onEditCategory(row)}>
                   Editar categoría
@@ -157,6 +183,18 @@ export function CategoryRowView({
             </div>
           )}
         </div>
+      )}
+      {grouping && (
+        <PayGroupForm
+          movements={shown}
+          recurring={marks.recurring}
+          group={grouping.group}
+          onClose={() => setGrouping(null)}
+          onSaved={() => {
+            setGrouping(null);
+            onChanged();
+          }}
+        />
       )}
     </li>
   );

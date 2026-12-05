@@ -30,8 +30,12 @@ export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
 /**
  * `debt_payment_id` sin indicar: al crear vale `null` y al editar se conserva el que tuviera.
  * `sort` lo pone el Repo: al final de su categoría al crear o al cambiar de categoría; si no, se conserva.
+ * `pay_group` también: `null` al crear o al cambiar de categoría; si no, se conserva.
  */
-export type MovementInput = Omit<Movement, 'id' | 'created_at' | 'debt_payment_id' | 'sort'> & {
+export type MovementInput = Omit<
+  Movement,
+  'id' | 'created_at' | 'debt_payment_id' | 'sort' | 'pay_group'
+> & {
   id?: string;
   debt_payment_id?: string | null;
 };
@@ -133,6 +137,11 @@ export interface Repo {
   deleteMovement(id: string): Promise<void>;
   /** Orden de los pagos de una categoría en el Mes: cada id toma su posición (`sort` 0, 1, 2…). */
   reorderMovements(ids: string[]): Promise<void>;
+  /**
+   * Grupo de pagos del Mes (migración 0009): los `ids` pasan al grupo `name` (recortado), o a
+   * ninguno con `null`. Agrupar, renombrar, quitar pagos y desagrupar son llamadas a esto.
+   */
+  setPayGroup(ids: string[], name: string | null): Promise<void>;
   /** `null` si no existe (p. ej. para pintar el marcador del banco). */
   getMovement(id: string): Promise<Movement | null>;
   /** Previstos de todos los meses, por mes y fecha. */

@@ -82,6 +82,11 @@ export interface Movement {
   debt_payment_id: string | null;
   /** Posición dentro de su categoría en el mes (migración 0008). Empates: fecha y `created_at`. */
   sort: number;
+  /**
+   * Grupo de pagos (migración 0009): los de una misma categoría con el mismo nombre salen en el
+   * Mes en una sola línea azul con la suma. Solo visual. null = pago suelto.
+   */
+  pay_group: string | null;
   created_at: string;
 }
 
@@ -160,8 +165,8 @@ export interface Summary<C extends CalcCategory = CalcCategory> {
 
 export type NewMonth = Omit<Month, 'id'>;
 export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
-/** Al abrir el mes nacen con `sort` 0: conservan el orden de la plantilla. */
-export type NewMovement = Omit<Movement, 'id' | 'month_id' | 'created_at' | 'sort'>;
+/** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
+export type NewMovement = Omit<Movement, 'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group'>;
 
 export interface MonthPlan {
   month: NewMonth;

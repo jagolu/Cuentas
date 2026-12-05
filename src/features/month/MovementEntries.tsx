@@ -3,9 +3,10 @@ import type { Movement, MovementStatus, RecurringById } from '../../domain';
 import {
   STATUS_LABEL,
   dayMonth,
-  groupMovements,
+  groupMonthMovements,
   isJarMovement,
   movementAmountText,
+  movementItemKey,
 } from '../../domain';
 
 /** Lo que hace falta para pintar las marcas de un movimiento. */
@@ -125,16 +126,88 @@ function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }:
   );
 }
 
+interface PayGroupProps {
+  name: string;
+  movements: Movement[];
+  total: number;
+  status: MovementStatus;
+  marks: MovementMarksInfo;
+  onEdit(m: Movement): void;
+  /** Editar el grupo (nombre, pagos, desagrupar); sin él (mes cerrado) no hay botón. */
+  onEditGroup?(name: string, movements: Movement[]): void;
+}
+
+/**
+ * Grupo de pagos (azul): una línea con el nombre y la suma; al tocarla se ven sus pagos, cada
+ * uno editable. «Editar» cambia el nombre, los pagos o lo deshace.
+ */
+function PayGroupEntry({
+  name,
+  movements,
+  total,
+  status,
+  marks,
+  onEdit,
+  onEditGroup,
+}: PayGroupProps) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  return (
+    <>
+      <div className="jar-head jar-head--grupo">
+        <button
+          className="mov mov--grupo"
+          type="button"
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <StatusDot status={status} />
+          <span className="mov__group">
+            {open ? '▾' : '▸'} {name}
+            <span className="mov__count">{movements.length} pagos</span>
+          </span>
+          <span />
+          <AmountText amount={total} />
+        </button>
+        {onEditGroup && (
+          <button
+            className="button jar-head__pay"
+            type="button"
+            aria-label={`Editar el grupo ${name}`}
+            onClick={() => onEditGroup(name, movements)}
+          >
+            Editar
+          </button>
+        )}
+      </div>
+      {open && (
+        <ul className="mov-list mov-list--grupo" id={listId}>
+          {movements.map((m) => (
+            <li key={m.id}>
+              <MovementButton movement={m} marks={marks} onEdit={onEdit} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 interface Props {
   movements: Movement[];
   marks: MovementMarksInfo;
   onEdit(m: Movement): void;
   onPayJar?(name: string, movements: Movement[]): void;
+  onEditGroup?(name: string, movements: Movement[]): void;
 }
 
-/** Movimientos de una categoría, con las huchas de una misma superhucha agrupadas. */
-export function MovementEntries({ movements, marks, onEdit, onPayJar }: Props) {
-  const items = groupMovements(movements, marks.recurring);
+/**
+ * Movimientos de una categoría, con las huchas de una misma superhucha agrupadas (lila) y los
+ * grupos de pagos en una línea azul.
+ */
+export function MovementEntries({ movements, marks, onEdit, onPayJar, onEditGroup }: Props) {
+  const items = groupMonthMovements(movements, marks.recurring);
   return (
     <ul className="mov-list">
       {items.map((item) =>
@@ -142,8 +215,8 @@ export function MovementEntries({ movements, marks, onEdit, onPayJar }: Props) {
           <li key={item.movement.id}>
             <MovementButton movement={item.movement} marks={marks} onEdit={onEdit} />
           </li>
-        ) : (
-          <li key={`jar:${item.name}`}>
+        ) : item.kind === 'jar' ? (
+          <li key={movementItemKey(item)}>
             <JarGroupEntry
               name={item.name}
               movements={item.movements}
@@ -152,6 +225,18 @@ export function MovementEntries({ movements, marks, onEdit, onPayJar }: Props) {
               marks={marks}
               onEdit={onEdit}
               onPay={onPayJar}
+            />
+          </li>
+        ) : (
+          <li key={movementItemKey(item)}>
+            <PayGroupEntry
+              name={item.name}
+              movements={item.movements}
+              total={item.total}
+              status={item.status}
+              marks={marks}
+              onEdit={onEdit}
+              onEditGroup={onEditGroup}
             />
           </li>
         ),

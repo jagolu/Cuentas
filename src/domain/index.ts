@@ -20,3 +20,4 @@ export * from './monthCategory';
 export * from './atrasos';
 export * from './atrasosView';
 export * from './movementOrder';
+export * from './payGroups';

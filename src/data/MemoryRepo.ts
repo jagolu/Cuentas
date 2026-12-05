@@ -274,6 +274,7 @@ export class MemoryRepo implements Repo {
       id: this.newId(),
       month_id: month.id,
       sort: 0,
+      pay_group: null,
       created_at: this.timestamp(),
     }));
     this.state.months.push(month);
@@ -347,6 +348,7 @@ export class MemoryRepo implements Repo {
     if (debt_payment_id && !this.state.debt_payments.some((p) => p.id === debt_payment_id)) {
       throw new Error(`No existe el abono ${debt_payment_id}.`);
     }
+    const sameCategory = existing !== undefined && existing.category_id === input.category_id;
     const row: Movement = {
       id: input.id ?? this.newId(),
       month_id: input.month_id,
@@ -357,11 +359,11 @@ export class MemoryRepo implements Repo {
       status: input.status,
       recurring_id: input.recurring_id,
       debt_payment_id,
-      // Nuevo o cambia de categoría: al final de la suya. Si no, conserva su sitio.
-      sort:
-        existing && existing.category_id === input.category_id
-          ? existing.sort
-          : nextMovementSort(this.state.movements, input.month_id, input.category_id),
+      // Nuevo o cambia de categoría: al final de la suya y sin grupo. Si no, conserva ambos.
+      sort: sameCategory
+        ? existing.sort
+        : nextMovementSort(this.state.movements, input.month_id, input.category_id),
+      pay_group: sameCategory ? existing.pay_group : null,
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
@@ -380,6 +382,15 @@ export class MemoryRepo implements Repo {
     for (const m of this.state.movements) {
       const sort = position.get(m.id);
       if (sort !== undefined) m.sort = sort;
+    }
+    this.persist();
+  }
+
+  async setPayGroup(ids: string[], name: string | null): Promise<void> {
+    const pay_group = name?.trim() || null;
+    const wanted = new Set(ids);
+    for (const m of this.state.movements) {
+      if (wanted.has(m.id)) m.pay_group = pay_group;
     }
     this.persist();
   }
@@ -611,6 +622,8 @@ export class MemoryRepo implements Repo {
         debt_payment_id: m.debt_payment_id ?? null,
         // Y antes de la 0008.
         sort: m.sort ?? 0,
+        // Y antes de la 0009.
+        pay_group: m.pay_group ?? null,
       }));
       state.recurring = state.recurring.map((r) => ({
         ...r,
