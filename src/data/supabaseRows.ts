@@ -1,8 +1,9 @@
 // Filas tal como las devuelve Supabase → tipos del dominio.
 // Los `numeric(12,2)` pueden llegar como string: se normalizan siempre con num() (spec 02).
-import { r2 } from '../domain';
+import { coverConcept, coverGroupName, groupAfterUncover, payGroupOf, r2 } from '../domain';
 import type {
   Category,
+  CoverInput,
   Debt,
   DebtDirection,
   DebtPayment,
@@ -38,6 +39,44 @@ export function replanArgs(result: ReplanResult) {
     p_updated: result.updated,
     p_created: result.created,
     p_deleted: result.deletedIds,
+  };
+}
+
+/**
+ * Parámetros de la RPC `set_movement_cover` (migración 0010). `siblings`: los movimientos de la
+ * categoría del gasto en su mes (para el nombre del grupo). Con `cover` null, quitar el enlace.
+ */
+export function coverArgs(
+  expense: Movement,
+  siblings: readonly Movement[],
+  cover: (CoverInput & { debt: Pick<Debt, 'id' | 'name'> }) | null,
+  existingCoverId: string | null,
+) {
+  if (cover === null) {
+    return {
+      p_movement: expense.id,
+      p_debt: null,
+      p_amount: null,
+      p_concept: null,
+      p_payment_concept: null,
+      p_group: existingCoverId ? groupAfterUncover(siblings, expense, existingCoverId) : null,
+    };
+  }
+  const taken = siblings
+    .filter(
+      (m) =>
+        m.id !== expense.id &&
+        m.month_id === expense.month_id &&
+        m.category_id === expense.category_id,
+    )
+    .flatMap((m) => payGroupOf(m) ?? []);
+  return {
+    p_movement: expense.id,
+    p_debt: cover.debt.id,
+    p_amount: r2(cover.amount),
+    p_concept: coverConcept(cover.debt),
+    p_payment_concept: expense.concept,
+    p_group: payGroupOf(expense) ?? coverGroupName(expense.concept, cover.debt, taken),
   };
 }
 
@@ -135,5 +174,7 @@ export const toMovement = (r: Row): Movement => ({
   sort: r.sort == null ? 0 : num(r.sort),
   // Antes de la migración 0009 no existe: pago suelto.
   pay_group: strOrNull(r.pay_group),
+  // Antes de la migración 0010 no existe: no es una compensación.
+  covers_movement_id: strOrNull(r.covers_movement_id),
   created_at: str(r.created_at),
 });

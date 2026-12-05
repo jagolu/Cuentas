@@ -79,7 +79,7 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 ## Fase 13 · Atrasos enlazados (diciembre 2026)
 Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).
 - [x] Spec 07: secciones nuevas "Pago por otra persona" y "Deuda pagada con una hucha", con sus casos de prueba.
-- [ ] Pago por otra persona: en el formulario de movimiento de Mes, enlazar un gasto a una deuda "me deben" (p. ej. 30 € de la cena de Carlos). La app crea en el mismo mes y categoría un ingreso de −30 € para que no cuente como gasto propio, suma 30 € a la deuda (abono negativo) y junta los dos pagos en un grupo azul de forma automática.
+- [x] Pago por otra persona: en el formulario de movimiento de Mes, enlazar un gasto a una deuda "me deben" (p. ej. 30 € de la cena de Carlos). La app crea en el mismo mes y categoría un ingreso de −30 € para que no cuente como gasto propio, suma 30 € a la deuda (abono negativo) y junta los dos pagos en un grupo azul de forma automática.
 - [ ] Deuda pagada con una hucha: una deuda "debo" se enlaza a una hucha (recurrente con N cuotas) y cada cuota de la hucha cuenta como abono de esa deuda.
 
 ## Fase 14 · Saldo de las huchas (diciembre 2026)

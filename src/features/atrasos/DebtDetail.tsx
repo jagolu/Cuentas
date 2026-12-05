@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import {
   addPaymentsToMonth,
   deletePayment,
@@ -10,6 +11,7 @@ import { useRepo } from '../../data/RepoContext';
 import type { Category, Debt, DebtPayment, Month, Movement, PaymentView } from '../../domain';
 import {
   addableToMonth,
+  dayMonth,
   debtSummary,
   defaultPlanStart,
   eur,
@@ -78,6 +80,13 @@ export function DebtDetail({
   const category = categories.find((c) => c.id === debt.category_id);
   const previsto = (p: DebtPayment) => linkedPrevisto(debtMovements, p.id);
   const hasMovement = (p: DebtPayment) => debtMovements.some((m) => m.debt_payment_id === p.id);
+  /** Compensación de un pago por otra persona (spec 07 §8): su abono solo se ve o se quita. */
+  const coverFor = (p: DebtPayment) =>
+    debtMovements.find((m) => m.debt_payment_id === p.id && m.covers_movement_id !== null);
+  const ownIds = new Set(own.map((p) => p.id));
+  const coverCount = debtMovements.filter(
+    (m) => m.covers_movement_id !== null && ownIds.has(m.debt_payment_id ?? ''),
+  ).length;
 
   async function run(action: () => Promise<unknown>, after: () => void = onChanged) {
     setBusy(true);
@@ -170,6 +179,7 @@ export function DebtDetail({
             const view = paymentView(p, ym);
             const linked = previsto(p);
             const pending = p.status === 'pendiente';
+            const cover = coverFor(p);
             return (
               <li className="card atrasos__payment" key={p.id}>
                 <div className="atrasos__payment-head">
@@ -187,122 +197,175 @@ export function DebtDetail({
                   </span>
                 </div>
                 {p.concept && <span className="month-settings__hint">{p.concept}</span>}
-                <div className="atrasos__actions">
-                  {pending && (
-                    <>
+                {cover ? (
+                  <>
+                    <span className="month-settings__hint">
+                      pagado por ti · {dayMonth(cover.date)}
+                    </span>
+                    <div className="atrasos__actions">
+                      <Link className="button" to={`/mes/${p.ym}`}>
+                        Ver en el mes
+                      </Link>
                       <button
-                        className="button"
+                        className="button button--danger-outline"
                         type="button"
                         disabled={busy}
-                        onClick={() => setDialog({ kind: 'paid', payment: p })}
+                        onClick={() => setConfirm(p.id)}
                       >
-                        Pagado
+                        Borrar
                       </button>
-                      <button
-                        className="button"
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          setDialog({
-                            kind: 'replan',
-                            payment: p,
-                            paid: 0,
-                            noPay: true,
-                            saved: false,
-                          })
-                        }
-                      >
-                        No ha pagado
-                      </button>
-                      <button
-                        className="button"
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void run(() => forgivePayment(repo, p, linked))}
-                      >
-                        Perdonar
-                      </button>
-                      {addableIds.has(p.id) && (
+                    </div>
+                    {confirm === p.id && (
+                      <div className="mov-form__confirm" role="alert">
+                        <span>
+                          ¿Quitar {eur(-p.amount)} de lo que te debe? El gasto se queda en{' '}
+                          {ymLabel(p.ym)} y vuelve a contar entero.
+                        </span>
                         <button
-                          className="button"
+                          className="button button--danger"
                           type="button"
                           disabled={busy}
                           onClick={() =>
                             void run(() =>
-                              addPaymentsToMonth(
-                                repo,
-                                debt,
-                                addable.filter((a) => a.payment.id === p.id),
-                              ),
+                              repo.setMovementCover(cover.covers_movement_id ?? '', null),
                             )
                           }
                         >
-                          Añadir al mes
-                        </button>
-                      )}
-                    </>
-                  )}
-                  <button
-                    className="button"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setDialog({ kind: 'payment', payment: p })}
-                  >
-                    Editar
-                  </button>
-                  <button
-                    className="button button--danger-outline"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setConfirm(p.id)}
-                  >
-                    Borrar
-                  </button>
-                </div>
-                {confirm === p.id && (
-                  <div className="mov-form__confirm" role="alert">
-                    {linked ? (
-                      <>
-                        <span>Tiene un previsto en {ymLabel(p.ym)}. ¿Lo borro también?</span>
-                        <button
-                          className="button button--danger"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void run(() => deletePayment(repo, p, linked, true))}
-                        >
-                          Borrar los dos
+                          Sí, quitar
                         </button>
                         <button
                           className="button"
                           type="button"
                           disabled={busy}
-                          onClick={() => void run(() => deletePayment(repo, p, linked, false))}
+                          onClick={() => setConfirm(null)}
                         >
-                          Solo el abono
+                          Cancelar
                         </button>
-                      </>
-                    ) : (
-                      <>
-                        <span>¿Borrar el abono de {ymLabel(p.ym)}?</span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="atrasos__actions">
+                      {pending && (
+                        <>
+                          <button
+                            className="button"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setDialog({ kind: 'paid', payment: p })}
+                          >
+                            Pagado
+                          </button>
+                          <button
+                            className="button"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              setDialog({
+                                kind: 'replan',
+                                payment: p,
+                                paid: 0,
+                                noPay: true,
+                                saved: false,
+                              })
+                            }
+                          >
+                            No ha pagado
+                          </button>
+                          <button
+                            className="button"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void run(() => forgivePayment(repo, p, linked))}
+                          >
+                            Perdonar
+                          </button>
+                          {addableIds.has(p.id) && (
+                            <button
+                              className="button"
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(() =>
+                                  addPaymentsToMonth(
+                                    repo,
+                                    debt,
+                                    addable.filter((a) => a.payment.id === p.id),
+                                  ),
+                                )
+                              }
+                            >
+                              Añadir al mes
+                            </button>
+                          )}
+                        </>
+                      )}
+                      <button
+                        className="button"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setDialog({ kind: 'payment', payment: p })}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        className="button button--danger-outline"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirm(p.id)}
+                      >
+                        Borrar
+                      </button>
+                    </div>
+                    {confirm === p.id && (
+                      <div className="mov-form__confirm" role="alert">
+                        {linked ? (
+                          <>
+                            <span>Tiene un previsto en {ymLabel(p.ym)}. ¿Lo borro también?</span>
+                            <button
+                              className="button button--danger"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void run(() => deletePayment(repo, p, linked, true))}
+                            >
+                              Borrar los dos
+                            </button>
+                            <button
+                              className="button"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void run(() => deletePayment(repo, p, linked, false))}
+                            >
+                              Solo el abono
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <span>¿Borrar el abono de {ymLabel(p.ym)}?</span>
+                            <button
+                              className="button button--danger"
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(() => deletePayment(repo, p, undefined, false))
+                              }
+                            >
+                              Sí, borrar
+                            </button>
+                          </>
+                        )}
                         <button
-                          className="button button--danger"
+                          className="button"
                           type="button"
                           disabled={busy}
-                          onClick={() => void run(() => deletePayment(repo, p, undefined, false))}
+                          onClick={() => setConfirm(null)}
                         >
-                          Sí, borrar
+                          Cancelar
                         </button>
-                      </>
+                      </div>
                     )}
-                    <button
-                      className="button"
-                      type="button"
-                      disabled={busy}
-                      onClick={() => setConfirm(null)}
-                    >
-                      Cancelar
-                    </button>
-                  </div>
+                  </>
                 )}
               </li>
             );
@@ -376,8 +439,10 @@ export function DebtDetail({
       {confirm === 'debt' && (
         <div className="mov-form__confirm" role="alert">
           <span>
-            ¿Borrar «{debt.name}» y sus {own.length} abonos? Los movimientos se quedan en sus meses.
-            No se puede deshacer.
+            ¿Borrar «{debt.name}» y sus {own.length} abonos? Los movimientos se quedan en sus meses
+            {coverCount > 0 &&
+              `, salvo ${coverCount === 1 ? 'la compensación' : `las ${coverCount} compensaciones`} de lo que pagaste por ${debt.name.trim()}, que se borra${coverCount === 1 ? '' : 'n'} (los gastos se quedan)`}
+            . No se puede deshacer.
           </span>
           <button
             className="button button--danger"

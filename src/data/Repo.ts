@@ -3,6 +3,7 @@
 import type {
   BudgetValues,
   Category,
+  CoverInput,
   Debt,
   DebtPayment,
   ReplanMode,
@@ -30,11 +31,13 @@ export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
 /**
  * `debt_payment_id` sin indicar: al crear vale `null` y al editar se conserva el que tuviera.
  * `sort` lo pone el Repo: al final de su categoría al crear o al cambiar de categoría; si no, se conserva.
- * `pay_group` también: `null` al crear o al cambiar de categoría; si no, se conserva.
+ * `pay_group` también: `null` al crear o al cambiar de categoría; si no, se conserva (y un gasto
+ * pagado por otra persona lo conserva aunque cambie de categoría, spec 07 §8).
+ * `covers_movement_id` no se indica nunca: las compensaciones las crea `setMovementCover`.
  */
 export type MovementInput = Omit<
   Movement,
-  'id' | 'created_at' | 'debt_payment_id' | 'sort' | 'pay_group'
+  'id' | 'created_at' | 'debt_payment_id' | 'sort' | 'pay_group' | 'covers_movement_id'
 > & {
   id?: string;
   debt_payment_id?: string | null;
@@ -131,10 +134,24 @@ export interface Repo {
    * Si está enlazado a un abono pendiente, lo sincroniza (`domain/debtSyncFor`): importe del
    * previsto, pagado, o pagado de más con `replan`. Si se pagó de menos no lo toca: la app
    * ofrece replanificar.
+   * Si es un gasto pagado por otra persona (spec 07 §8): falla si pasa a ingreso o baja de su
+   * parte (`domain/coverAmountError`); su compensación toma la fecha y, si cambia de categoría,
+   * se va con él y siguen en el mismo grupo.
    */
   saveMovement(m: MovementInput): Promise<string>;
-  /** Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. */
+  /**
+   * Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. Si es un
+   * gasto pagado por otra persona, se borran también su compensación y su abono.
+   */
   deleteMovement(id: string): Promise<void>;
+  /**
+   * Pago por otra persona (spec 07 §8), atómico. Con `cover`: crea o cambia la compensación del
+   * gasto (ingreso interno de −X) y su abono (−X, pagado) en la deuda, junta los dos pagos en un
+   * grupo al crearlos y reabre la deuda si estaba saldada. Con `null`: quita el enlace (borra
+   * compensación y abono; el gasto sale del grupo si se queda solo). Falla con los errores de
+   * `domain/coverError`.
+   */
+  setMovementCover(movementId: string, cover: CoverInput | null): Promise<void>;
   /** Orden de los pagos de una categoría en el Mes: cada id toma su posición (`sort` 0, 1, 2…). */
   reorderMovements(ids: string[]): Promise<void>;
   /**
@@ -160,13 +177,19 @@ export interface Repo {
   listDebts(): Promise<Debt[]>;
   /** Falla si la categoría no existe. */
   saveDebt(d: DebtInput): Promise<string>;
-  /** Borra en cascada sus abonos; sus movimientos se quedan sin enlace. */
+  /**
+   * Borra en cascada sus abonos; sus movimientos se quedan sin enlace, salvo las compensaciones
+   * de pagos por otra persona, que se borran.
+   */
   deleteDebt(id: string): Promise<void>;
   /** Todos los abonos, en una sola consulta, por mes. */
   listDebtPayments(): Promise<DebtPayment[]>;
   /** Falla si la deuda no existe. */
   saveDebtPayment(p: DebtPaymentInput): Promise<string>;
-  /** Su movimiento, si lo tiene, se queda sin enlace. */
+  /**
+   * Su movimiento, si lo tiene, se queda sin enlace. Si es el abono de un pago por otra persona,
+   * su compensación se borra (el gasto se queda).
+   */
   deleteDebtPayment(id: string): Promise<void>;
   /** Movimientos enlazados a un abono (`debt_payment_id` no nulo), de todos los meses. */
   listDebtMovements(): Promise<Movement[]>;

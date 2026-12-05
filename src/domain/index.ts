@@ -21,3 +21,4 @@ export * from './atrasos';
 export * from './atrasosView';
 export * from './movementOrder';
 export * from './payGroups';
+export * from './cover';

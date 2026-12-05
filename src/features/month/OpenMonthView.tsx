@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
-import type { Month, Movement, Recurring } from '../../domain';
+import type { Debt, DebtPayment, Month, Movement, Recurring } from '../../domain';
 import type { MovementMarksInfo } from './MovementEntries';
 import { JarPayForm } from '../bank/JarPayForm';
 import { CategoryList } from './CategoryList';
@@ -29,6 +29,9 @@ interface Loaded {
   concepts: string[];
   /** Recurrentes por id: qué movimientos son huchas y de qué superhucha. */
   recurring: Map<string, Recurring>;
+  /** Deudas y abonos: "Lo pagué por otra persona" (spec 07 §8). */
+  debts: Debt[];
+  debtPayments: DebtPayment[];
 }
 
 /** Formulario abierto: nuevo (con categoría opcional) o edición de un movimiento. */
@@ -61,8 +64,10 @@ export function OpenMonthView({
       repo.previewNewMonth(month.ym),
       repo.listConcepts(),
       repo.listRecurring(),
+      repo.listDebts(),
+      repo.listDebtPayments(),
     ])
-      .then(([data, settings, preview, concepts, recurring]) => {
+      .then(([data, settings, preview, concepts, recurring, debts, debtPayments]) => {
         if (cancelled) return;
         setLoaded({
           data,
@@ -72,6 +77,8 @@ export function OpenMonthView({
           previousResto: preview.prev ? preview.plan.month.carry_over : null,
           concepts,
           recurring: new Map(recurring.map((r) => [r.id, r])),
+          debts,
+          debtPayments,
         });
         setError(false);
       })
@@ -140,7 +147,13 @@ export function OpenMonthView({
         readOnly={month.closed}
         onChanged={reload}
         onAdd={(categoryId) => setForm({ categoryId })}
-        onEditMovement={(movement) => setForm({ movement })}
+        onEditMovement={(movement) =>
+          // Una compensación no se edita sola: se abre el gasto que compensa (spec 07 §8.3).
+          setForm({
+            movement:
+              loaded.data.movements.find((m) => m.id === movement.covers_movement_id) ?? movement,
+          })
+        }
         onPayJar={(name, movements) => setJarPay({ name, movements })}
       />
 
@@ -188,6 +201,10 @@ export function OpenMonthView({
           presetCategoryId={form.categoryId}
           concepts={loaded.concepts}
           checkpointId={loaded.checkpointId}
+          movements={loaded.data.movements}
+          recurring={loaded.recurring}
+          debts={loaded.debts}
+          debtPayments={loaded.debtPayments}
           onSetFirst={setFirstMovement}
           onClose={() => setForm(null)}
           onDone={() => {

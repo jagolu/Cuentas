@@ -71,7 +71,7 @@ export function debtPaymentMovement(
   debt: Pick<Debt, 'name' | 'direction' | 'category_id'>,
   payment: DebtPayment,
   month: Pick<Month, 'id' | 'ym'>,
-): Omit<Movement, 'id' | 'created_at' | 'sort' | 'pay_group'> {
+): Omit<Movement, 'id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id'> {
   if (!debt.category_id) throw new Error(`«${debt.name}» no tiene categoría para el Mes.`);
   return {
     month_id: month.id,

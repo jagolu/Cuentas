@@ -1221,6 +1221,20 @@ h1 {
   outline-offset: 2px;
 }
 
+/* Pago por otra persona (spec 07 §8) en el formulario de movimiento. */
+.cover-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.mov__link {
+  margin-right: 4px;
+}
+
 /* ---------- Pantalla Ajustes ---------- */
 .check {
   display: flex;

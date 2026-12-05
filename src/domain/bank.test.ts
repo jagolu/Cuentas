@@ -29,6 +29,7 @@ const mov = (
   debt_payment_id: null,
   sort: 0,
   pay_group: null,
+  covers_movement_id: null,
   created_at: '2026-12-01T10:00:00.000Z',
   ...extra,
 });

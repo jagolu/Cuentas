@@ -6,9 +6,17 @@ import {
   SEED_RECURRING,
   SEED_SETTINGS,
   bySortThenName,
+  coverAmountError,
+  coverConcept,
+  coverError,
+  coverGroupName,
+  coverOf,
+  coverShare,
   debtMovementAmount,
   debtSyncFor,
+  groupAfterUncover,
   nextMovementSort,
+  payGroupOf,
   planNewMonth,
   r2,
   replan,
@@ -18,6 +26,7 @@ import {
 import type {
   BudgetValues,
   Category,
+  CoverInput,
   Debt,
   DebtPayment,
   ReplanMode,
@@ -275,6 +284,7 @@ export class MemoryRepo implements Repo {
       month_id: month.id,
       sort: 0,
       pay_group: null,
+      covers_movement_id: null,
       created_at: this.timestamp(),
     }));
     this.state.months.push(month);
@@ -349,6 +359,12 @@ export class MemoryRepo implements Repo {
       throw new Error(`No existe el abono ${debt_payment_id}.`);
     }
     const sameCategory = existing !== undefined && existing.category_id === input.category_id;
+    // Gasto pagado por otra persona: no puede bajar de su parte ni pasar a ingreso (spec 07 §8).
+    const cover = existing ? coverOf(this.state.movements, existing.id) : undefined;
+    if (cover) {
+      const error = coverAmountError(input.amount, coverShare(cover));
+      if (error) throw new Error(error);
+    }
     const row: Movement = {
       id: input.id ?? this.newId(),
       month_id: input.month_id,
@@ -360,13 +376,25 @@ export class MemoryRepo implements Repo {
       recurring_id: input.recurring_id,
       debt_payment_id,
       // Nuevo o cambia de categoría: al final de la suya y sin grupo. Si no, conserva ambos.
+      // Con compensación conserva el grupo aunque cambie de categoría: se van juntos.
       sort: sameCategory
         ? existing.sort
         : nextMovementSort(this.state.movements, input.month_id, input.category_id),
-      pay_group: sameCategory ? existing.pay_group : null,
+      pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
+      covers_movement_id: existing?.covers_movement_id ?? null,
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
+    if (cover) {
+      // La compensación sigue al gasto (como el trigger de la 0010).
+      cover.month_id = row.month_id;
+      cover.date = row.date;
+      if (!sameCategory) {
+        cover.category_id = row.category_id;
+        cover.sort = row.sort;
+        cover.pay_group = row.pay_group;
+      }
+    }
     await this.syncDebtPayment(row);
     this.persist();
     return row.id;
@@ -374,6 +402,70 @@ export class MemoryRepo implements Repo {
 
   async deleteMovement(id: string): Promise<void> {
     this.removeMovements((m) => m.id === id);
+    this.persist();
+  }
+
+  async setMovementCover(movementId: string, input: CoverInput | null): Promise<void> {
+    const expense = this.movementOrThrow(movementId);
+    const cover = coverOf(this.state.movements, expense.id);
+    if (input === null) {
+      if (!cover) return;
+      const group = groupAfterUncover(this.state.movements, expense, cover.id);
+      this.removeMovements((m) => m.id === cover.id);
+      expense.pay_group = group;
+      this.persist();
+      return;
+    }
+    const debt = this.state.debts.find((d) => d.id === input.debt_id);
+    const error = coverError(expense, debt, input.amount, this.recurringById());
+    if (error !== null || !debt) throw new Error(error ?? 'Elige quién te lo debe.');
+    const month = this.monthOrThrow(expense.month_id);
+    const amount = r2(-input.amount) + 0;
+    const payment = cover
+      ? this.state.debt_payments.find((p) => p.id === cover.debt_payment_id)
+      : undefined;
+    if (cover && payment) {
+      // Cambiar la parte o la deuda: el grupo se queda como esté.
+      Object.assign(payment, { debt_id: debt.id, ym: month.ym, amount, concept: expense.concept });
+      Object.assign(cover, { amount, concept: coverConcept(debt) });
+    } else {
+      if (cover) this.removeMovements((m) => m.id === cover.id);
+      const taken = this.state.movements
+        .filter(
+          (m) =>
+            m.id !== expense.id &&
+            m.month_id === expense.month_id &&
+            m.category_id === expense.category_id,
+        )
+        .flatMap((m) => payGroupOf(m) ?? []);
+      const group = payGroupOf(expense) ?? coverGroupName(expense.concept, debt, taken);
+      const paymentId = this.newId();
+      this.state.debt_payments.push({
+        id: paymentId,
+        debt_id: debt.id,
+        ym: month.ym,
+        amount,
+        status: 'pagado',
+        concept: expense.concept,
+      });
+      this.state.movements.push({
+        id: this.newId(),
+        month_id: expense.month_id,
+        category_id: expense.category_id,
+        date: expense.date,
+        amount,
+        concept: coverConcept(debt),
+        status: 'interno',
+        recurring_id: null,
+        debt_payment_id: paymentId,
+        sort: expense.sort,
+        pay_group: group,
+        covers_movement_id: expense.id,
+        created_at: this.timestamp(),
+      });
+      expense.pay_group = group;
+    }
+    debt.closed = false;
     this.persist();
   }
 
@@ -544,11 +636,17 @@ export class MemoryRepo implements Repo {
     else if (sync.kind === 'overpaid') await this.replanDebtPayment(payment.id, sync.paid, 'extra');
   }
 
-  /** Borra abonos y deja sus movimientos sin `debt_payment_id` (on delete set null). */
+  /**
+   * Borra abonos y deja sus movimientos sin `debt_payment_id` (on delete set null), salvo las
+   * compensaciones de pagos por otra persona, que se borran (trigger de la 0010).
+   */
   private removeDebtPayments(predicate: (p: DebtPayment) => boolean): void {
     const removed = new Set(this.state.debt_payments.filter(predicate).map((p) => p.id));
     if (removed.size === 0) return;
     this.state.debt_payments = this.state.debt_payments.filter((p) => !removed.has(p.id));
+    this.removeMovements(
+      (m) => m.covers_movement_id !== null && removed.has(m.debt_payment_id ?? ''),
+    );
     for (const m of this.state.movements) {
       if (m.debt_payment_id && removed.has(m.debt_payment_id)) m.debt_payment_id = null;
     }
@@ -565,11 +663,21 @@ export class MemoryRepo implements Repo {
 
   /**
    * Borra movimientos y limpia el marcador del banco y el primer gasto del mes si apuntaban
-   * a uno (on delete set null).
+   * a uno (on delete set null). Con un gasto se van su compensación (on delete cascade) y el
+   * abono de esta (trigger de la 0010).
    */
   private removeMovements(predicate: (m: Movement) => boolean): void {
     const removed = new Set(this.state.movements.filter(predicate).map((m) => m.id));
+    for (const m of this.state.movements) {
+      if (m.covers_movement_id && removed.has(m.covers_movement_id)) removed.add(m.id);
+    }
+    const coverPayments = new Set(
+      this.state.movements.flatMap((m) =>
+        removed.has(m.id) && m.covers_movement_id && m.debt_payment_id ? [m.debt_payment_id] : [],
+      ),
+    );
     this.state.movements = this.state.movements.filter((m) => !removed.has(m.id));
+    this.state.debt_payments = this.state.debt_payments.filter((p) => !coverPayments.has(p.id));
     const checkpoint = this.state.settings.bank_checkpoint_id;
     if (checkpoint && removed.has(checkpoint)) this.state.settings.bank_checkpoint_id = null;
     for (const month of this.state.months) {
@@ -577,6 +685,10 @@ export class MemoryRepo implements Repo {
         month.first_movement_id = null;
       }
     }
+  }
+
+  private recurringById(): Map<string, Recurring> {
+    return new Map(this.state.recurring.map((r) => [r.id, r]));
   }
 
   private monthOrThrow(id: string): Month {
@@ -624,6 +736,8 @@ export class MemoryRepo implements Repo {
         sort: m.sort ?? 0,
         // Y antes de la 0009.
         pay_group: m.pay_group ?? null,
+        // Y antes de la 0010.
+        covers_movement_id: m.covers_movement_id ?? null,
       }));
       state.recurring = state.recurring.map((r) => ({
         ...r,

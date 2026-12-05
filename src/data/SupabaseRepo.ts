@@ -6,6 +6,9 @@ import {
   SEED_CATEGORIES,
   SEED_RECURRING,
   SEED_SETTINGS,
+  coverAmountError,
+  coverError,
+  coverShare,
   debtSyncFor,
   nextMovementSort,
   planNewMonth,
@@ -16,6 +19,7 @@ import {
 } from '../domain';
 import type {
   BudgetValues,
+  CoverInput,
   Debt,
   DebtPayment,
   Month,
@@ -41,6 +45,7 @@ import type {
   User,
 } from './Repo';
 import {
+  coverArgs,
   num,
   openMonthArgs,
   replanArgs,
@@ -355,10 +360,17 @@ export class SupabaseRepo implements Repo {
     // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
     const sameCategory = existing !== null && existing.category_id === input.category_id;
+    // Gasto pagado por otra persona: no puede bajar de su parte ni pasar a ingreso (spec 07 §8).
+    // Si cambia de categoría conserva su grupo; el trigger de la 0010 lleva la compensación detrás.
+    const cover = existing ? await this.coverOf(existing.id) : null;
+    if (cover) {
+      const error = coverAmountError(input.amount, coverShare(cover));
+      if (error) throw new Error(error);
+    }
     const sort = sameCategory
       ? undefined
       : await this.nextMovementSort(input.month_id, input.category_id);
-    const pay_group = sameCategory ? undefined : null;
+    const pay_group = sameCategory || cover ? undefined : null;
     // Sin `debt_payment_id` (undefined) no se envía: al editar se conserva el enlace.
     const savedId = await this.insertOrUpdate(
       'movements',
@@ -407,8 +419,58 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteMovement(id: string): Promise<void> {
-    // Si era el marcador del banco o el primer gasto del mes, las FK lo dejan a null.
+    // Si era el marcador del banco o el primer gasto del mes, las FK lo dejan a null. Si era un
+    // gasto pagado por otra persona, su compensación cae en cascada y el trigger de la 0010
+    // borra su abono.
     check(await this.client.from('movements').delete().eq('id', id));
+  }
+
+  async setMovementCover(movementId: string, input: CoverInput | null): Promise<void> {
+    const expense = await this.getMovement(movementId);
+    if (!expense) throw new Error(`No existe el movimiento ${movementId}.`);
+    const [siblingRows, debts, recurring] = await Promise.all([
+      this.selectAll('movements', { month_id: expense.month_id, category_id: expense.category_id }),
+      input ? this.listDebts() : Promise.resolve([]),
+      input ? this.listRecurring() : Promise.resolve([]),
+    ]);
+    const siblings = siblingRows.map(toMovement);
+    const existing = siblings.find((m) => m.covers_movement_id === expense.id) ?? null;
+    if (input === null && !existing) return;
+    let cover: Parameters<typeof coverArgs>[2] = null;
+    if (input) {
+      const debt = debts.find((d) => d.id === input.debt_id);
+      const error = coverError(
+        expense,
+        debt,
+        input.amount,
+        new Map(recurring.map((r) => [r.id, r])),
+      );
+      if (error !== null || !debt) throw new Error(error ?? 'Elige quién te lo debe.');
+      cover = { ...input, debt };
+    }
+    // RPC de la migración 0010: compensación, abono y grupo en una sola transacción.
+    const { error } = await this.client.rpc(
+      'set_movement_cover',
+      coverArgs(expense, siblings, cover, existing?.id ?? null),
+    );
+    if (error?.code === 'PGRST202') {
+      throw new Error(
+        'Falta la función set_movement_cover: ejecuta la migración 0010 en Supabase.',
+      );
+    }
+    if (error) throw new Error(error.message);
+  }
+
+  /** La compensación de un gasto, si la tiene. Antes de la migración 0010 no hay ninguna. */
+  private async coverOf(movementId: string): Promise<Movement | null> {
+    const { data, error } = await this.client
+      .from('movements')
+      .select('*')
+      .eq('covers_movement_id', movementId)
+      .maybeSingle<Row>();
+    if (error?.code === '42703') return null; // columna inexistente: falta la 0010
+    const row = check({ data, error });
+    return row ? toMovement(row) : null;
   }
 
   async reorderMovements(ids: string[]): Promise<void> {
@@ -519,7 +581,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteDebt(id: string): Promise<void> {
-    // Sus abonos se borran en cascada; los movimientos enlazados se quedan con debt_payment_id = null.
+    // Sus abonos se borran en cascada; los movimientos enlazados se quedan con debt_payment_id = null,
+    // salvo las compensaciones, que borra el trigger de la 0010.
     check(await this.client.from('debts').delete().eq('id', id));
   }
 
