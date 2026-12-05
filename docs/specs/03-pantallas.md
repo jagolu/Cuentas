@@ -4,7 +4,7 @@ Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Históri
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
-- `--interno` azul (#2563eb), `--hucha` lila (#a855f7) y `--primero` amarillo (#eab308).
+- `--interno` azul (#2563eb), `--hucha` lila (#a855f7), `--grupo` azul (#3b82f6, grupos de pagos) y `--primero` amarillo (#eab308).
 
 ## Login
 Email + contraseña y botón "Entrar". No hay registro: el usuario se crea en el panel de Supabase. Si falla: "Email o contraseña incorrectos".
@@ -27,11 +27,15 @@ Cabecera: `‹  diciembre 2026  ›` (flechas para mes anterior y siguiente) y u
    - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
    - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
    - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
-   - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y los botones "+ Añadir aquí" y "Reordenar" (si hay dos pagos o más). "Reordenar" muestra flechas ↑ ↓ de 44 px en cada pago (una superhucha se mueve entera) y "Guardar orden" / "Cancelar". El orden vale solo para ese mes; los pagos nuevos salen al final de su categoría.
+   - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y los botones "+ Añadir aquí", "Reordenar" (si hay dos pagos o más) y "Agrupar" (si hay dos pagos sueltos o más). "Reordenar" muestra flechas ↑ ↓ de 44 px en cada pago (una superhucha o un grupo de pagos se mueve entero) y "Guardar orden" / "Cancelar". El orden vale solo para ese mes; los pagos nuevos salen al final de su categoría.
    - Al final de la lista, **"+ Categoría solo para este mes"** (no en meses cerrados): nombre, presupuesto y grupo (Opcionales por defecto). Su fila lleva el chip "solo este mes" y, al desplegarla, un botón **"Editar categoría"** (nombre, presupuesto y grupo; si cambia el presupuesto, el original y el previsto pasan a ese importe) con "Borrar" si no tiene movimientos.
 3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado, azul = interno), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco y una etiqueta amarilla "1.º" el primer gasto imputado del mes.
    - Las **huchas** (movimientos de un recurrente con cuotas) se pintan en **lila** (borde izquierdo y fondo suave). El punto sigue indicando el estado.
    - Las huchas de una misma **superhucha** se agrupan en una sola línea lila con el alias, el número de huchas, la suma y un punto (previsto si queda alguna prevista, interno si todas son internas, cobrado en otro caso). Al tocarla se despliegan las huchas, cada una editable. Si le queda alguna prevista (y el mes no está cerrado), a la derecha hay un botón **"Pagar"**: muestra el desglose, el total y la fecha (hoy si es del mes) y pasa todas las previstas a **Interno** o a **Cobrado** de una vez.
+   - **Grupos de pagos** (`movements.pay_group`, migración 0009): varios pagos de la misma categoría se ven en una sola línea **azul** con el nombre del grupo, "N pagos", la suma y un punto (mismo criterio que la superhucha). Al tocarla se despliegan los pagos, cada uno editable. Es solo visual: no cambia importes, estados ni cálculos, y en **Banco** cada pago sigue saliendo por separado.
+     - "Agrupar" abre un formulario con los pagos sueltos de la categoría (no las huchas de una superhucha ni los de otro grupo) como casillas, el nombre (se propone "Concepto A + Concepto B" con los marcados y se puede cambiar; obligatorio, máximo 60 caracteres, distinto de los otros grupos de la categoría) y el total. Hacen falta al menos dos pagos.
+     - La línea del grupo lleva un botón **"Editar"** (no en meses cerrados): el mismo formulario con sus pagos marcados, para renombrar, añadir o quitar pagos, y **"Desagrupar"**.
+     - Un pago nuevo nace suelto. Si un pago cambia de categoría, sale del grupo. Un grupo que se queda con un solo pago se ve como pago suelto. La superhucha manda: una hucha de una superhucha nunca va en un grupo de pagos.
 4. **Botón flotante "+"**: abre el formulario de movimiento.
 
 **Formulario de movimiento** (modal):

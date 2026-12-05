@@ -28,6 +28,7 @@ const mov = (
   recurring_id,
   debt_payment_id: null,
   sort: 0,
+  pay_group: null,
   created_at: `2026-12-01T00:00:0${id.length}Z`,
 });
 

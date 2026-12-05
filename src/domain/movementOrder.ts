@@ -1,5 +1,5 @@
 // Orden de los pagos dentro de su categoría en la pantalla Mes (migración 0008).
-import type { MovementItem } from './movementMarks';
+import type { MonthMovementItem } from './movementMarks';
 import type { Movement } from './types';
 
 type Sortable = Pick<Movement, 'sort' | 'date' | 'created_at'>;
@@ -41,14 +41,16 @@ export function moveMovementItem<T>(items: readonly T[], index: number, delta: n
   return next;
 }
 
-/** Ids en el orden de la lista; las huchas de una superhucha quedan seguidas. */
-export function movementItemIds(items: readonly MovementItem[]): string[] {
+/** Ids en el orden de la lista; las huchas de una superhucha y los pagos de un grupo quedan seguidos. */
+export function movementItemIds(items: readonly MonthMovementItem[]): string[] {
   return items.flatMap((item) =>
     item.kind === 'movement' ? [item.movement.id] : item.movements.map((m) => m.id),
   );
 }
 
 /** Clave estable de un elemento de la lista (para React y para comparar órdenes). */
-export function movementItemKey(item: MovementItem): string {
-  return item.kind === 'movement' ? item.movement.id : `jar:${item.name.toLocaleLowerCase('es')}`;
+export function movementItemKey(item: MonthMovementItem): string {
+  return item.kind === 'movement'
+    ? item.movement.id
+    : `${item.kind}:${item.name.toLocaleLowerCase('es')}`;
 }

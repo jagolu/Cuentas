@@ -1,6 +1,6 @@
 # 02 · Modelo de datos
 
-SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0007). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
+SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0009). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
 
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
@@ -9,7 +9,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 | `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
-| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `created_at` | Positivo = gasto. Negativo = ingreso. |
+| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `pay_group` (grupo de pagos del Mes, migración 0009; null = suelto, nunca en blanco), `created_at` | Positivo = gasto. Negativo = ingreso. |
 | `debts` | `id` | `name`, `direction` (`me_deben`/`debo`), `total`, `category_id` (categoría en la que entran sus abonos en el Mes; nullable, FK `on delete set null`), `note`, `closed`, `sort`, `created_at` | Migración 0006 (spec 07 §4). Sin categoría, sus abonos no entran en el Mes. |
 | `debt_payments` | `id` | `debt_id` (FK `on delete cascade`), `ym`, `amount`, `status` (`pendiente`/`pagado`/`perdonado`), `concept`, `created_at` | Abonos de una deuda. Un importe negativo aumenta la deuda. |
 
@@ -20,6 +20,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 - Al guardar un movimiento con `debt_payment_id`, el Repo sincroniza su abono (spec 07 §5): si pasa a `cobrado` o `interno`, el abono pasa a `pagado` con `|amount|`; si es un previsto con otro importe, el abono pendiente toma ese importe.
 - Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes, sin contar las que son de otro mes (`month_id` distinto).
 - En el Mes, los movimientos de una categoría se ordenan por `sort`, después por fecha y después por `created_at`. Los que crea `open_month` nacen con 0 (orden de la plantilla); uno nuevo, o uno que cambia de categoría, toma el `sort` mayor de su categoría en ese mes + 1 y sale al final. Editarlo sin cambiar de categoría conserva su sitio. El orden vale solo para ese mes: no cambia el de los recurrentes.
+- En el Mes, los movimientos de una categoría con el mismo `pay_group` (recortado, sin distinguir mayúsculas) se ven juntos en una línea azul (`domain/groupMonthMovements`). Es solo visual. Un movimiento nuevo, los que crea `open_month` y uno que cambia de categoría quedan con `pay_group` null; editarlo sin cambiar de categoría lo conserva.
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
 ## Interfaz del repositorio (`src/data/Repo.ts`)
@@ -44,6 +45,7 @@ interface Repo {
   // movimientos y banco
   saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
   reorderMovements(ids): Promise<void>;        // orden del Mes: cada id toma su posición (sort 0, 1, 2…)
+  setPayGroup(ids, name | null): Promise<void>; // grupo de pagos del Mes: agrupar, renombrar o soltar
   getMovement(id): Promise<Movement | null>;
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;
   listCleared({ after?, limit? }?): Promise<Movement[]>; // cobrados, created_at más reciente primero (spec 04)

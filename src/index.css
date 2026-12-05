@@ -21,12 +21,16 @@
   --interno: #2563eb;
   --hucha: #a855f7;
   --hucha-bg: #f5edff;
+  /* Grupos de pagos (varios pagos de una categoría en una línea). */
+  --grupo: #3b82f6;
+  --grupo-bg: #eaf2ff;
   --primero: #eab308;
   /* Variantes para texto, con contraste AA (≥ 4,5:1) sobre --color-surface. */
   --previsto-text: #b45309;
   --cobrado-text: #15803d;
   --extra-text: #c81e1e;
   --hucha-text: #7e22ce;
+  --grupo-text: #1d4ed8;
   --primero-text: #713f12;
   --space: 16px;
   --tab-bar-height: 60px;
@@ -63,10 +67,13 @@
     --interno: #60a5fa;
     --hucha: #c084fc;
     --hucha-bg: #2a1d38;
+    --grupo: #60a5fa;
+    --grupo-bg: #16233a;
     --previsto-text: #fbbf24;
     --cobrado-text: #4ade80;
     --extra-text: #f87171;
     --hucha-text: #d8b4fe;
+    --grupo-text: #93c5fd;
   }
 }
 
@@ -862,6 +869,75 @@ h1 {
   flex: none;
   padding: 6px 12px;
   font-size: 0.875rem;
+}
+
+/* Grupos de pagos en azul: una línea con la suma que se despliega; el punto dice el estado. */
+.mov--grupo {
+  padding-left: 8px;
+  background: var(--grupo-bg);
+  box-shadow: inset 3px 0 0 var(--grupo);
+}
+
+.mov__group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--grupo-text);
+}
+
+.mov-list--grupo {
+  margin: 0 0 4px 16px;
+  padding-left: 8px;
+  border-left: 2px solid var(--grupo);
+}
+
+.jar-head--grupo {
+  background: var(--grupo-bg);
+}
+
+/* Formulario «Agrupar pagos»: casillas con concepto, fecha e importe. */
+.pay-group__hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.pay-group__pick {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.pay-group__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pay-group__list .check {
+  width: 100%;
+}
+
+.pay-group__list .check > span {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pay-group__concept {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pay-group__total {
+  margin: 0;
 }
 
 /* Superhucha en Banco: un único pago que se despliega. */

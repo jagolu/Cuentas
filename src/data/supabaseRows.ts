@@ -133,5 +133,7 @@ export const toMovement = (r: Row): Movement => ({
   debt_payment_id: strOrNull(r.debt_payment_id),
   // Antes de la migración 0008 no existe: 0 conserva el orden por fecha.
   sort: r.sort == null ? 0 : num(r.sort),
+  // Antes de la migración 0009 no existe: pago suelto.
+  pay_group: strOrNull(r.pay_group),
   created_at: str(r.created_at),
 });

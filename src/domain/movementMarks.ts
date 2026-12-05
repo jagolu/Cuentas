@@ -90,6 +90,68 @@ export type MovementItem<M extends Movement = Movement> =
       status: MovementStatus;
     };
 
+/** Elemento de la lista del Mes: además de pagos y superhuchas, grupos de pagos (azul). */
+export type MonthMovementItem<M extends Movement = Movement> =
+  | MovementItem<M>
+  | {
+      kind: 'group';
+      /** Nombre del grupo de pagos (`movements.pay_group`). */
+      name: string;
+      movements: M[];
+      total: number;
+      status: MovementStatus;
+    };
+
+/** Nombre del grupo de pagos de un movimiento, recortado, o null si va suelto. */
+export function payGroupOf(m: Pick<Movement, 'pay_group'>): string | null {
+  return m.pay_group?.trim() || null;
+}
+
+type GroupKind = 'jar' | 'group';
+
+/**
+ * Junta en una sola línea los movimientos que `groupOf` pone en el mismo grupo (sin distinguir
+ * mayúsculas). La línea ocupa el sitio del primero.
+ */
+function collect<M extends Movement>(
+  movements: readonly M[],
+  groupOf: (m: M) => { kind: GroupKind; name: string } | null,
+): MonthMovementItem<M>[] {
+  const items: MonthMovementItem<M>[] = [];
+  const groups = new Map<string, M[]>();
+  for (const m of movements) {
+    const group = groupOf(m);
+    if (group === null) {
+      items.push({ kind: 'movement', movement: m });
+      continue;
+    }
+    const key = `${group.kind}:${group.name.toLocaleLowerCase('es')}`;
+    const members = groups.get(key);
+    if (members) {
+      members.push(m);
+    } else {
+      const list = [m];
+      groups.set(key, list);
+      items.push({
+        kind: group.kind,
+        name: group.name,
+        movements: list,
+        total: 0,
+        status: 'cobrado',
+      });
+    }
+  }
+  return items.map((item) =>
+    item.kind === 'movement'
+      ? item
+      : {
+          ...item,
+          total: sumBy(item.movements, (m) => m.amount),
+          status: jarGroupStatus(item.movements),
+        },
+  );
+}
+
 /**
  * Lista de movimientos de una categoría con las huchas de una misma superhucha juntas en una
  * sola línea, que ocupa el sitio de la primera. Si una superhucha tiene una sola hucha en la
@@ -99,31 +161,29 @@ export function groupMovements<M extends Movement>(
   movements: readonly M[],
   recurring: RecurringById,
 ): MovementItem<M>[] {
-  const items: MovementItem<M>[] = [];
-  const groups = new Map<string, M[]>();
-  for (const m of movements) {
+  return collect(movements, (m) => {
     const name = jarGroupOf(m, recurring);
-    if (name === null) {
-      items.push({ kind: 'movement', movement: m });
-      continue;
-    }
-    const key = name.toLocaleLowerCase('es');
-    const members = groups.get(key);
-    if (members) {
-      members.push(m);
-    } else {
-      const list = [m];
-      groups.set(key, list);
-      items.push({ kind: 'jar', name, movements: list, total: 0, status: 'cobrado' });
-    }
-  }
-  return items.map((item) =>
-    item.kind === 'jar'
-      ? {
-          ...item,
-          total: sumBy(item.movements, (m) => m.amount),
-          status: jarGroupStatus(item.movements),
-        }
-      : item,
-  );
+    return name === null ? null : { kind: 'jar', name };
+  }) as MovementItem<M>[];
+}
+
+/**
+ * Lista del Mes: como `groupMovements` y, además, los pagos con el mismo `pay_group` juntos en
+ * una línea azul (el grupo ocupa el sitio del primero). La superhucha manda: una hucha de una
+ * superhucha va con ella aunque tenga grupo. Un grupo con un solo pago (p. ej. tras borrar o
+ * mover el otro) se ve como pago suelto.
+ */
+export function groupMonthMovements<M extends Movement>(
+  movements: readonly M[],
+  recurring: RecurringById,
+): MonthMovementItem<M>[] {
+  return collect(movements, (m) => {
+    const jar = jarGroupOf(m, recurring);
+    if (jar !== null) return { kind: 'jar', name: jar };
+    const group = payGroupOf(m);
+    return group === null ? null : { kind: 'group', name: group };
+  }).map((item) => {
+    const [only, ...rest] = item.kind === 'group' ? item.movements : [];
+    return only !== undefined && rest.length === 0 ? { kind: 'movement', movement: only } : item;
+  });
 }

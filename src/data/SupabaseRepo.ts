@@ -351,17 +351,19 @@ export class SupabaseRepo implements Repo {
 
   async saveMovement(input: MovementInput): Promise<string> {
     const { id, ...rest } = input;
-    // Nuevo o cambia de categoría: al final de la suya. Si no, `sort` no se envía y se conserva.
+    // Nuevo o cambia de categoría: al final de la suya y sin grupo de pagos. Si no, `sort` y
+    // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
-    const sort =
-      existing && existing.category_id === input.category_id
-        ? undefined
-        : await this.nextMovementSort(input.month_id, input.category_id);
+    const sameCategory = existing !== null && existing.category_id === input.category_id;
+    const sort = sameCategory
+      ? undefined
+      : await this.nextMovementSort(input.month_id, input.category_id);
+    const pay_group = sameCategory ? undefined : null;
     // Sin `debt_payment_id` (undefined) no se envía: al editar se conserva el enlace.
     const savedId = await this.insertOrUpdate(
       'movements',
       id,
-      defined({ ...rest, amount: r2(rest.amount), concept: rest.concept.trim(), sort }),
+      defined({ ...rest, amount: r2(rest.amount), concept: rest.concept.trim(), sort, pay_group }),
     );
     if (input.debt_payment_id !== null) await this.syncDebtPayment(savedId);
     return savedId;
@@ -412,6 +414,17 @@ export class SupabaseRepo implements Repo {
   async reorderMovements(ids: string[]): Promise<void> {
     // RPC de la migración 0008: todo el orden en una sola sentencia.
     check(await this.client.rpc('reorder_movements', { p_ids: ids }));
+  }
+
+  async setPayGroup(ids: string[], name: string | null): Promise<void> {
+    if (ids.length === 0) return;
+    // Columna de la migración 0009: un solo update para todos los ids.
+    check(
+      await this.client
+        .from('movements')
+        .update({ pay_group: name?.trim() || null })
+        .in('id', ids),
+    );
   }
 
   /** `domain/nextMovementSort` con el mayor `sort` de esa categoría en el mes. */

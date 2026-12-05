@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRepo } from '../../data/RepoContext';
-import type { Movement, MovementItem } from '../../domain';
+import type { MonthMovementItem, Movement } from '../../domain';
 import {
   dayMonth,
-  groupMovements,
+  groupMonthMovements,
   isJarMovement,
   moveMovementItem,
   movementItemIds,
@@ -20,11 +20,24 @@ interface Props {
   onSaved(ids: string[]): void;
 }
 
-function itemLabel(item: MovementItem): string {
+function itemLabel(item: MonthMovementItem): string {
   return item.kind === 'movement' ? item.movement.concept : item.name;
 }
 
-function ItemLine({ item, marks }: { item: MovementItem; marks: MovementMarksInfo }) {
+function ItemLine({ item, marks }: { item: MonthMovementItem; marks: MovementMarksInfo }) {
+  if (item.kind === 'group') {
+    return (
+      <div className="mov mov--grupo">
+        <StatusDot status={item.status} />
+        <span className="mov__group">
+          {item.name}
+          <span className="mov__count">{item.movements.length} pagos</span>
+        </span>
+        <span />
+        <AmountText amount={item.total} />
+      </div>
+    );
+  }
   if (item.kind === 'jar') {
     return (
       <div className="mov mov--hucha">
@@ -52,12 +65,12 @@ function ItemLine({ item, marks }: { item: MovementItem; marks: MovementMarksInf
 }
 
 /**
- * Modo «Reordenar» del detalle de una categoría: flechas ↑ ↓ en cada pago (una superhucha se
- * mueve entera) y «Guardar orden». El orden vale solo para este mes.
+ * Modo «Reordenar» del detalle de una categoría: flechas ↑ ↓ en cada pago (una superhucha o un
+ * grupo de pagos se mueve entero) y «Guardar orden». El orden vale solo para este mes.
  */
 export function MovementReorder({ movements, marks, onCancel, onSaved }: Props) {
   const repo = useRepo();
-  const [initial] = useState(() => groupMovements(movements, marks.recurring));
+  const [initial] = useState(() => groupMonthMovements(movements, marks.recurring));
   const [items, setItems] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

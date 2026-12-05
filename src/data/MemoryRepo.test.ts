@@ -107,6 +107,45 @@ describe('MemoryRepo (humo)', () => {
     expect((await inCat(otherId)).at(-1)?.id).toBe(late);
   });
 
+  it('grupos de pagos: agrupar, conservar al editar, soltar al cambiar de categoría', async () => {
+    const repo = new MemoryRepo();
+    await repo.seedFromExcel();
+    const month = await repo.openMonth(202612);
+    const [cat, other] = (await repo.monthData(month)).categories;
+    const catId = cat?.id ?? '';
+    const otherId = other?.id ?? '';
+    const base = {
+      month_id: month.id,
+      category_id: catId,
+      date: '2026-12-03',
+      status: 'cobrado',
+      recurring_id: null,
+    } as const;
+    const a = await repo.saveMovement({ ...base, amount: 12.5, concept: 'Pedido 1' });
+    const b = await repo.saveMovement({ ...base, amount: 7.25, concept: 'Pedido 2' });
+    const groupOf = async (id: string) => (await repo.getMovement(id))?.pay_group;
+
+    // Nace suelto y se agrupa con el nombre recortado.
+    expect(await groupOf(a)).toBeNull();
+    await repo.setPayGroup([a, b], '  Amazon  ');
+    expect(await groupOf(a)).toBe('Amazon');
+    expect(await groupOf(b)).toBe('Amazon');
+
+    // Editarlo en su categoría conserva el grupo.
+    await repo.saveMovement({ ...base, id: a, amount: 13, concept: 'Pedido 1 bis' });
+    expect(await groupOf(a)).toBe('Amazon');
+
+    // Cambiarlo de categoría lo deja suelto; desagrupar con null.
+    await repo.saveMovement({ ...base, id: b, category_id: otherId, amount: 7.25, concept: 'x' });
+    expect(await groupOf(b)).toBeNull();
+    await repo.setPayGroup([a], null);
+    expect(await groupOf(a)).toBeNull();
+
+    // Un nombre en blanco también desagrupa.
+    await repo.setPayGroup([a], '   ');
+    expect(await groupOf(a)).toBeNull();
+  });
+
   it('si el almacenamiento está corrupto, empieza vacío', async () => {
     const storage = fakeStorage();
     storage.data.set('cuentas-demo', '{no es json');
