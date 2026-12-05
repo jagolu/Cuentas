@@ -12,6 +12,7 @@ import {
   replanArgs,
   toDebt,
   toDebtPayment,
+  coverArgs,
 } from './supabaseRows';
 
 describe('num', () => {
@@ -214,11 +215,14 @@ describe('filas de Supabase → tipos del dominio', () => {
       sort: 0,
       // Ni la de la 0009: pago suelto.
       pay_group: null,
+      // Ni la de la 0010: no es una compensación.
+      covers_movement_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
     });
     expect(toMovement({ id: 'x2', debt_payment_id: 'p1' }).debt_payment_id).toBe('p1');
     expect(toMovement({ id: 'x3', sort: 3 }).sort).toBe(3);
     expect(toMovement({ id: 'x4', pay_group: 'Amazon' }).pay_group).toBe('Amazon');
+    expect(toMovement({ id: 'x5', covers_movement_id: 'g' }).covers_movement_id).toBe('g');
   });
 
   it('deuda: total numeric, nota y categoría vacías', () => {
@@ -286,5 +290,50 @@ describe('replanArgs (parámetros de la RPC apply_debt_replan)', () => {
       p_created: result.created,
       p_deleted: ['p9'],
     });
+  });
+});
+
+describe('coverArgs (parámetros de la RPC set_movement_cover)', () => {
+  const mov = (id: string, extra: Partial<ReturnType<typeof toMovement>> = {}) => ({
+    ...toMovement({ id, month_id: 'm', category_id: 'c', amount: 60, concept: 'Cena' }),
+    ...extra,
+  });
+  const carlos = { id: 'd1', name: 'Carlos' };
+
+  it('al crear: textos de la compensación y del abono, y un grupo libre', () => {
+    const g = mov('g');
+    const taken = mov('o', { pay_group: 'Cena · Carlos' });
+    expect(coverArgs(g, [g, taken], { debt_id: 'd1', amount: 30.004, debt: carlos }, null)).toEqual(
+      {
+        p_movement: 'g',
+        p_debt: 'd1',
+        p_amount: 30,
+        p_concept: 'Carlos (su parte)',
+        p_payment_concept: 'Cena',
+        p_group: 'Cena · Carlos (2)',
+      },
+    );
+  });
+
+  it('si el gasto ya tiene grupo, se usa ese', () => {
+    const g = mov('g', { pay_group: 'Sábado' });
+    expect(coverArgs(g, [g], { debt_id: 'd1', amount: 30, debt: carlos }, null).p_group).toBe(
+      'Sábado',
+    );
+  });
+
+  it('al quitar: el gasto sale del grupo si se queda solo', () => {
+    const g = mov('g', { pay_group: 'Cena · Carlos' });
+    const k = mov('k', { pay_group: 'Cena · Carlos', covers_movement_id: 'g' });
+    expect(coverArgs(g, [g, k], null, 'k')).toEqual({
+      p_movement: 'g',
+      p_debt: null,
+      p_amount: null,
+      p_concept: null,
+      p_payment_concept: null,
+      p_group: null,
+    });
+    const otro = mov('o', { pay_group: 'Cena · Carlos' });
+    expect(coverArgs(g, [g, k, otro], null, 'k').p_group).toBe('Cena · Carlos');
   });
 });

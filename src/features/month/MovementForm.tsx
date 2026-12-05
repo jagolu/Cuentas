@@ -1,18 +1,33 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Segmented } from '../../components/Segmented';
+import { saveMovementWithCover } from '../../data/coverActions';
 import { useRepo } from '../../data/RepoContext';
 import type {
   Category,
+  CoverFormValues,
+  CoverInput,
+  Debt,
+  DebtPayment,
   Month,
   Movement,
   MovementFormValues,
   MovementKind,
   MovementStatus,
+  RecurringById,
 } from '../../domain';
 import {
   amountForKindChange,
+  amountText,
+  canCover,
+  coverDebtOptions,
+  coverOf,
+  coverShare,
+  eur,
+  parseAmount,
+  parseCoverForm,
   defaultMovementDate,
   emptyMovementForm,
   kindForAmountChange,
@@ -33,6 +48,12 @@ interface Props {
   presetCategoryId?: string;
   concepts: string[];
   checkpointId: string | null;
+  /** Movimientos del mes: de ahí sale la compensación de un gasto pagado por otra persona. */
+  movements: Movement[];
+  recurring: RecurringById;
+  /** Para "Lo pagué por otra persona" (spec 07 §8). */
+  debts: Debt[];
+  debtPayments: DebtPayment[];
   /** Marca (id) o quita (null) el primer gasto imputado del mes. */
   onSetFirst(id: string | null): Promise<void>;
   /** Se guardó, borró o marcó algo: recargar y cerrar. */
@@ -67,6 +88,10 @@ export function MovementForm({
   presetCategoryId,
   concepts,
   checkpointId,
+  movements,
+  recurring,
+  debts,
+  debtPayments,
   onSetFirst,
   onDone,
   onClose,
@@ -88,6 +113,20 @@ export function MovementForm({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // Pago por otra persona: compensación guardada (si la tiene) y lo que hay en el bloque.
+  const savedCover = movement ? coverOf(movements, movement.id) : undefined;
+  const savedDebtId = debtPayments.find((p) => p.id === savedCover?.debt_payment_id)?.debt_id ?? '';
+  const saved: CoverInput | null = savedCover
+    ? { debt_id: savedDebtId, amount: coverShare(savedCover) }
+    : null;
+  const [cover, setCover] = useState<CoverFormValues>(() => ({
+    on: saved !== null,
+    debtId: saved?.debt_id ?? '',
+    share: saved ? amountText(saved.amount) : '',
+  }));
+  const debtOptions = coverDebtOptions(debts);
+  const savedDebt = debts.find((d) => d.id === saved?.debt_id);
+
   const editing = Boolean(movement);
   const readOnly = month.closed;
 
@@ -98,6 +137,14 @@ export function MovementForm({
   }, [editing]);
   const result = parseMovementForm(values, month.ym);
   const errors = attempted && !result.ok ? result.errors : {};
+  const signedAmount = result.ok
+    ? result.value.amount
+    : (values.kind === 'ingreso' ? -1 : 1) * Math.abs(parseAmount(values.amount));
+  const coverResult = parseCoverForm(cover, signedAmount, saved?.amount ?? null);
+  const coverErrors = attempted && !coverResult.ok ? coverResult.errors : {};
+  // El bloque sale en gastos que se pueden enlazar, o si ya estaba enlazado (para quitarlo).
+  const showCover =
+    saved !== null || (values.kind === 'gasto' && (!movement || canCover(movement, recurring)));
   const { min, max } = monthDateRange(month.ym);
   const set = <K extends keyof MovementFormValues>(key: K, v: MovementFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
@@ -123,18 +170,35 @@ export function MovementForm({
 
   function handleSubmit() {
     setAttempted(true);
-    if (!result.ok || readOnly) return;
+    // Si el bloque no se ve (p. ej. un ingreso nuevo), no cuenta lo que se marcó en él.
+    if (!result.ok || (showCover && !coverResult.ok) || readOnly) return;
     const value = result.value;
+    const nextCover = showCover && coverResult.ok ? coverResult.value : null;
     void run(async () => {
-      const id = await repo.saveMovement({
-        id: movement?.id,
-        month_id: month.id,
-        recurring_id: movement?.recurring_id ?? null,
-        ...value,
-      });
+      const id = await saveMovementWithCover(
+        repo,
+        {
+          id: movement?.id,
+          month_id: month.id,
+          recurring_id: movement?.recurring_id ?? null,
+          ...value,
+        },
+        nextCover,
+        saved,
+      );
       if (!editing) rememberLastCategory(value.category_id);
       // Si es un abono que se pagó de menos, se ofrece replanificar.
       void offerReplan(id).catch(() => {});
+    });
+  }
+
+  function toggleCover(on: boolean) {
+    setCover((prev) => {
+      // Al marcar, su parte es por defecto el gasto entero.
+      const amount = Math.abs(parseAmount(values.amount));
+      const share = prev.share || (Number.isFinite(amount) && amount > 0 ? amountText(amount) : '');
+      const only = debtOptions.open.length === 1 ? (debtOptions.open[0]?.id ?? '') : '';
+      return { ...prev, on, share, debtId: prev.debtId || only };
     });
   }
 
@@ -268,6 +332,72 @@ export function MovementForm({
               </span>
             )}
           </div>
+
+          {showCover && (
+            <div className="cover-box">
+              {debtOptions.open.length + debtOptions.closed.length === 0 ? (
+                <p className="month-settings__hint">
+                  ¿Lo pagaste por otra persona? Crea primero la deuda en Atrasos.
+                </p>
+              ) : (
+                <Checkbox
+                  label="Lo pagué por otra persona"
+                  hint="Su parte no cuenta como gasto tuyo y se suma a lo que te debe."
+                  checked={cover.on}
+                  onChange={toggleCover}
+                />
+              )}
+              {cover.on && (
+                <>
+                  <div className="field">
+                    <label className="field__label" htmlFor={`${ids}-cover-debt`}>
+                      Quién
+                    </label>
+                    <select
+                      id={`${ids}-cover-debt`}
+                      className="field__input"
+                      value={cover.debtId}
+                      onChange={(e) => setCover((prev) => ({ ...prev, debtId: e.target.value }))}
+                      aria-invalid={Boolean(coverErrors.debt) || undefined}
+                    >
+                      {!cover.debtId && <option value="">Elige quién te lo debe</option>}
+                      {debtOptions.open.length > 0 && (
+                        <optgroup label="Te deben">
+                          {debtOptions.open.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {debtOptions.closed.length > 0 && (
+                        <optgroup label="Saldadas (se reabre)">
+                          {debtOptions.closed.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    {coverErrors.debt && <span className="form-error">{coverErrors.debt}</span>}
+                  </div>
+                  <MoneyInput
+                    label="Su parte"
+                    value={cover.share}
+                    onChange={(share) => setCover((prev) => ({ ...prev, share }))}
+                    error={coverErrors.share}
+                  />
+                </>
+              )}
+              {!cover.on && saved && (
+                <p className="summary__warn" role="status">
+                  Al guardar se quitará la parte de {savedDebt?.name ?? 'esa persona'} (
+                  {eur(saved.amount)}) de lo que te debe.
+                </p>
+              )}
+            </div>
+          )}
         </fieldset>
 
         {error && (
@@ -319,7 +449,12 @@ export function MovementForm({
             {!readOnly &&
               (confirmDelete ? (
                 <div className="mov-form__confirm" role="alert">
-                  <span>¿Borrar «{movement.concept}»? No se puede deshacer.</span>
+                  <span>
+                    ¿Borrar «{movement.concept}»?
+                    {saved &&
+                      ` También se quitará la parte de ${savedDebt?.name ?? 'esa persona'} (${eur(saved.amount)}) de lo que te debe.`}{' '}
+                    No se puede deshacer.
+                  </span>
                   <button
                     className="button button--danger"
                     type="button"

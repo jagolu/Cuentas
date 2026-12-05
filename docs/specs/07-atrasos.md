@@ -172,7 +172,7 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 
 ### 8.2 Formulario de movimiento (Mes)
 
-- Bloque **"Lo pagó por otra persona"** (casilla), visible solo si el movimiento es un **gasto** (importe > 0), no es una cuota de hucha (recurrente con `installments`), no está ya enlazado a un abono (`debt_payment_id` nulo), no es una compensación y el mes no está cerrado.
+- Bloque **"Lo pagué por otra persona"** (casilla), visible solo si el movimiento es un **gasto** (importe > 0), no es una cuota de hucha (recurrente con `installments`), no está ya enlazado a un abono (`debt_payment_id` nulo), no es una compensación y el mes no está cerrado.
 - Al marcarla aparecen **"Quién"** (las deudas `me_deben`: primero las abiertas y luego, en un apartado "Saldadas", las cerradas) y **"Su parte"** (campo de importe; por defecto, el importe entero del gasto).
 - Si se elige una deuda **cerrada**, al guardar se reabre (`closed = false`).
 - Errores: "Su parte" ≤ 0 → *"La parte tiene que ser mayor que 0."*; mayor que el gasto → *"No puede ser mayor que el gasto (60,00 €)."*; sin deuda → *"Elige quién te lo debe."*. Si no hay ninguna deuda `me_deben`, el bloque muestra *"Crea primero la deuda en Atrasos."*.
@@ -196,8 +196,8 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 ### 8.4 Datos y dominio
 
 - `movements.covers_movement_id uuid` → FK `movements(id)` **`on delete cascade`**, con `check (covers_movement_id <> id)`. Solo lo tienen las compensaciones, y siempre junto a un `debt_payment_id`.
-- El borrado del abono A al borrar G o K, y el de las K al borrar la deuda, se garantizan en la base de datos (trigger o función RPC de la 0010; se decide al implementar) y en `MemoryRepo`, con tests en los dos sitios.
-- Crear, cambiar y quitar el enlace son una sola operación atómica (en Supabase, una función RPC de la 0010).
+- El borrado del abono A al borrar G o K, y el de las K al borrar un abono o la deuda, lo hacen triggers de la 0010 (`movements_cover_delete_payment` y `debt_payments_delete_cover`); otro trigger (`movements_cover_follow`) lleva K detrás de G al cambiar fecha o categoría. `MemoryRepo` imita lo mismo.
+- Crear, cambiar y quitar el enlace son una sola operación atómica: `Repo.setMovementCover(gastoId, { debt_id, amount } | null)`, que en Supabase llama a la RPC `set_movement_cover` de la 0010. El formulario usa `data/saveMovementWithCover`, que guarda el gasto y el enlace en el orden que hace válido cada paso.
 - La sincronización de §5 no se aplica a las compensaciones: su abono ya nace `pagado`.
 - Dominio puro (`src/domain/atrasos.ts` o un fichero nuevo, con tests): validación de la parte, nombre del grupo y el plan de cambios (K, A y `pay_group`) de cada acción de §8.3.
 - `exportAll` incluye la columna nueva sin más.

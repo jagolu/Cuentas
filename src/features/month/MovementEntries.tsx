@@ -55,6 +55,11 @@ function MovementButton({ movement: m, marks, onEdit }: EntryProps) {
             🚩{' '}
           </span>
         )}
+        {m.covers_movement_id && (
+          <span className="mov__link" role="img" aria-label="Parte de otra persona">
+            🔗
+          </span>
+        )}
         {m.concept}
       </span>
       <span className="mov__date">{dayMonth(m.date)}</span>

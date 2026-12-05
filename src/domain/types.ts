@@ -87,6 +87,11 @@ export interface Movement {
    * Mes en una sola línea azul con la suma. Solo visual. null = pago suelto.
    */
   pay_group: string | null;
+  /**
+   * Compensación de un "pago por otra persona" (spec 07 §8, migración 0010): id del gasto cuya
+   * parte de otra persona anula este ingreso interno. null en el resto de movimientos.
+   */
+  covers_movement_id: string | null;
   created_at: string;
 }
 
@@ -166,7 +171,10 @@ export interface Summary<C extends CalcCategory = CalcCategory> {
 export type NewMonth = Omit<Month, 'id'>;
 export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
 /** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
-export type NewMovement = Omit<Movement, 'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group'>;
+export type NewMovement = Omit<
+  Movement,
+  'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id'
+>;
 
 export interface MonthPlan {
   month: NewMonth;
