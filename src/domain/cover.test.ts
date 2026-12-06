@@ -11,6 +11,8 @@ import {
   coverShare,
   coverShareError,
   groupAfterUncover,
+  NEW_COVER_DEBT,
+  newCoverDebt,
   parseCoverForm,
 } from './cover';
 
@@ -108,7 +110,7 @@ describe('grupo de pagos', () => {
 });
 
 describe('formulario', () => {
-  const on = { on: true, debtId: 'carlos', share: '30' };
+  const on = { on: true, debtId: 'carlos', newName: '', share: '30' };
 
   it('sin marcar no enlaza nada', () => {
     expect(parseCoverForm({ ...on, on: false, debtId: '' }, 60)).toEqual({ ok: true, value: null });
@@ -141,6 +143,40 @@ describe('formulario', () => {
       ok: false,
       errors: { share: 'Un ingreso no se puede pagar por otra persona; quita antes el enlace.' },
     });
+  });
+
+  it('"+ Nueva persona…": pide un nombre que no esté ya en la lista', () => {
+    const nueva = { ...on, debtId: NEW_COVER_DEBT, newName: ' Lucía ' };
+    expect(parseCoverForm(nueva, 60, null, [carlos])).toEqual({
+      ok: true,
+      value: { new_debt_name: 'Lucía', amount: 30 },
+    });
+    expect(parseCoverForm({ ...nueva, newName: ' ' }, 60)).toEqual({
+      ok: false,
+      errors: { newName: 'Escribe su nombre.' },
+    });
+    expect(parseCoverForm({ ...nueva, newName: 'carlos' }, 60, null, [carlos])).toEqual({
+      ok: false,
+      errors: { newName: 'Ya hay una deuda con ese nombre: elígela en la lista.' },
+    });
+    // César es "debo": no sale en la lista, pero el nombre tampoco se puede repetir.
+    expect(parseCoverForm({ ...nueva, newName: 'César' }, 60, null, [carlos, cesar])).toEqual({
+      ok: false,
+      errors: { newName: 'Ya hay una deuda con ese nombre.' },
+    });
+  });
+
+  it('la deuda nueva: me debe, total 0, sin categoría y al final', () => {
+    expect(newCoverDebt(' Lucía ', [{ sort: 0 }, { sort: 4 }])).toEqual({
+      name: 'Lucía',
+      direction: 'me_deben',
+      total: 0,
+      category_id: null,
+      note: '',
+      closed: false,
+      sort: 5,
+    });
+    expect(newCoverDebt('Lucía', []).sort).toBe(0);
   });
 
   it('con el importe sin escribir solo se comprueba que la parte sea positiva', () => {

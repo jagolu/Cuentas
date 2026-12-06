@@ -1,5 +1,6 @@
 // Orden de guardado del gasto y su enlace (spec 07 §8.3).
 import { describe, expect, it } from 'vitest';
+import { debtSummary } from '../domain';
 import { saveMovementWithCover } from './coverActions';
 import { MemoryRepo } from './MemoryRepo';
 import type { MovementInput } from './Repo';
@@ -102,6 +103,31 @@ describe('saveMovementWithCover', () => {
     expect(s.expense?.amount).toBe(-60);
     expect(s.cover).toBeUndefined();
     expect(s.payment).toBeUndefined();
+  });
+
+  it('con una persona nueva crea su deuda (me debe, total 0) y la enlaza', async () => {
+    const { repo, base, state } = await saveWithCoverSetup();
+    const id = await saveMovementWithCover(
+      repo,
+      base,
+      { new_debt_name: ' Lucía ', amount: 30 },
+      null,
+    );
+    const lucia = (await repo.listDebts()).find((d) => d.name === 'Lucía');
+    expect(lucia).toMatchObject({ direction: 'me_deben', total: 0, category_id: null, sort: 1 });
+    const s = await state(id);
+    expect(s.payment).toMatchObject({ debt_id: lucia?.id, amount: -30, status: 'pagado' });
+    expect(s.cover).toMatchObject({ concept: 'Lucía (su parte)', pay_group: 'Cena · Lucía' });
+    const payments = await repo.listDebtPayments();
+    expect(lucia && debtSummary(lucia, payments, 202612).remaining).toBe(30);
+  });
+
+  it('si el enlace falla, la deuda nueva no se queda', async () => {
+    const { repo, base } = await saveWithCoverSetup();
+    await expect(
+      saveMovementWithCover(repo, base, { new_debt_name: 'Lucía', amount: 70 }, null),
+    ).rejects.toThrow('No puede ser mayor que el gasto (60,00 €).');
+    expect((await repo.listDebts()).map((d) => d.name)).toEqual(['Carlos']);
   });
 
   it('un movimiento sin enlace se guarda sin más', async () => {

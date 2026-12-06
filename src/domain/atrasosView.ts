@@ -209,7 +209,13 @@ export function parseDebtForm(
     errors.name = 'Ya hay una deuda con ese nombre.';
   }
   const total = r2(parseAmount(v.total));
-  if (!Number.isFinite(total) || !(total > 0)) errors.total = 'El total tiene que ser mayor que 0.';
+  // Al editar vale 0: las deudas creadas desde "Lo pagué por otra persona" nacen así (spec 07 §8).
+  if (selfId === undefined) {
+    if (!Number.isFinite(total) || !(total > 0))
+      errors.total = 'El total tiene que ser mayor que 0.';
+  } else if (!Number.isFinite(total) || total < 0) {
+    errors.total = 'El total no puede ser negativo.';
+  }
 
   let plan: PlannedPayment[] = [];
   if (v.plan && !selfId && !errors.total) {
