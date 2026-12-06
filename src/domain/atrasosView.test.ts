@@ -253,6 +253,16 @@ describe('parseDebtForm: nueva deuda y editar', () => {
     expect(parseDebtForm({ ...debtToForm(carlos, YM) }, [carlos], 'c').ok).toBe(true);
   });
 
+  it('al editar, el total puede ser 0 (deuda creada desde un pago por otra persona)', () => {
+    const carlos = debt({ id: 'c', name: 'Carlos', total: 0 });
+    const zero = parseDebtForm({ ...debtToForm(carlos, YM) }, [carlos], 'c');
+    expect(zero.ok && zero.value.debt.total).toBe(0);
+    const negative = parseDebtForm({ ...debtToForm(carlos, YM), total: '-5' }, [carlos], 'c');
+    expect(negative.ok ? null : negative.errors).toEqual({
+      total: 'El total no puede ser negativo.',
+    });
+  });
+
   it('al editar no se planifica', () => {
     const carlos = debt({ id: 'c', name: 'Carlos', total: 600 });
     const r = parseDebtForm(

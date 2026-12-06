@@ -9,6 +9,7 @@ import type {
   Category,
   CoverFormValues,
   CoverInput,
+  CoverTarget,
   Debt,
   DebtPayment,
   Month,
@@ -21,6 +22,7 @@ import type {
 import {
   amountForKindChange,
   amountText,
+  NEW_COVER_DEBT,
   canCover,
   coverDebtOptions,
   coverOf,
@@ -122,6 +124,7 @@ export function MovementForm({
   const [cover, setCover] = useState<CoverFormValues>(() => ({
     on: saved !== null,
     debtId: saved?.debt_id ?? '',
+    newName: '',
     share: saved ? amountText(saved.amount) : '',
   }));
   const debtOptions = coverDebtOptions(debts);
@@ -140,7 +143,7 @@ export function MovementForm({
   const signedAmount = result.ok
     ? result.value.amount
     : (values.kind === 'ingreso' ? -1 : 1) * Math.abs(parseAmount(values.amount));
-  const coverResult = parseCoverForm(cover, signedAmount, saved?.amount ?? null);
+  const coverResult = parseCoverForm(cover, signedAmount, saved?.amount ?? null, debts);
   const coverErrors = attempted && !coverResult.ok ? coverResult.errors : {};
   // El bloque sale en gastos que se pueden enlazar, o si ya estaba enlazado (para quitarlo).
   const showCover =
@@ -173,7 +176,7 @@ export function MovementForm({
     // Si el bloque no se ve (p. ej. un ingreso nuevo), no cuenta lo que se marcó en él.
     if (!result.ok || (showCover && !coverResult.ok) || readOnly) return;
     const value = result.value;
-    const nextCover = showCover && coverResult.ok ? coverResult.value : null;
+    const nextCover: CoverTarget | null = showCover && coverResult.ok ? coverResult.value : null;
     void run(async () => {
       const id = await saveMovementWithCover(
         repo,
@@ -197,7 +200,14 @@ export function MovementForm({
       // Al marcar, su parte es por defecto el gasto entero.
       const amount = Math.abs(parseAmount(values.amount));
       const share = prev.share || (Number.isFinite(amount) && amount > 0 ? amountText(amount) : '');
-      const only = debtOptions.open.length === 1 ? (debtOptions.open[0]?.id ?? '') : '';
+      // Una sola deuda abierta: esa. Ninguna: directamente "+ Nueva persona…".
+      const total = debtOptions.open.length + debtOptions.closed.length;
+      const only =
+        total === 0
+          ? NEW_COVER_DEBT
+          : debtOptions.open.length === 1
+            ? (debtOptions.open[0]?.id ?? '')
+            : '';
       return { ...prev, on, share, debtId: prev.debtId || only };
     });
   }
@@ -335,18 +345,12 @@ export function MovementForm({
 
           {showCover && (
             <div className="cover-box">
-              {debtOptions.open.length + debtOptions.closed.length === 0 ? (
-                <p className="month-settings__hint">
-                  ¿Lo pagaste por otra persona? Crea primero la deuda en Atrasos.
-                </p>
-              ) : (
-                <Checkbox
-                  label="Lo pagué por otra persona"
-                  hint="Su parte no cuenta como gasto tuyo y se suma a lo que te debe."
-                  checked={cover.on}
-                  onChange={toggleCover}
-                />
-              )}
+              <Checkbox
+                label="Lo pagué por otra persona"
+                hint="Su parte no cuenta como gasto tuyo y se suma a lo que te debe."
+                checked={cover.on}
+                onChange={toggleCover}
+              />
               {cover.on && (
                 <>
                   <div className="field">
@@ -379,9 +383,33 @@ export function MovementForm({
                           ))}
                         </optgroup>
                       )}
+                      <option value={NEW_COVER_DEBT}>+ Nueva persona…</option>
                     </select>
                     {coverErrors.debt && <span className="form-error">{coverErrors.debt}</span>}
                   </div>
+                  {cover.debtId === NEW_COVER_DEBT && (
+                    <div className="field">
+                      <label className="field__label" htmlFor={`${ids}-cover-name`}>
+                        Nombre
+                      </label>
+                      <input
+                        id={`${ids}-cover-name`}
+                        className="field__input"
+                        type="text"
+                        autoComplete="off"
+                        value={cover.newName}
+                        onChange={(e) => setCover((prev) => ({ ...prev, newName: e.target.value }))}
+                        aria-invalid={Boolean(coverErrors.newName) || undefined}
+                      />
+                      {coverErrors.newName ? (
+                        <span className="form-error">{coverErrors.newName}</span>
+                      ) : (
+                        <span className="month-settings__hint">
+                          Se crea en Atrasos, en «Te deben», con su parte como lo que te debe.
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <MoneyInput
                     label="Su parte"
                     value={cover.share}

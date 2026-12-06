@@ -173,9 +173,11 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 ### 8.2 Formulario de movimiento (Mes)
 
 - Bloque **"Lo pagué por otra persona"** (casilla), visible solo si el movimiento es un **gasto** (importe > 0), no es una cuota de hucha (recurrente con `installments`), no está ya enlazado a un abono (`debt_payment_id` nulo), no es una compensación y el mes no está cerrado.
-- Al marcarla aparecen **"Quién"** (las deudas `me_deben`: primero las abiertas y luego, en un apartado "Saldadas", las cerradas) y **"Su parte"** (campo de importe; por defecto, el importe entero del gasto).
+- Al marcarla aparecen **"Quién"** (las deudas `me_deben`: primero las abiertas y luego, en un apartado "Saldadas", las cerradas, y al final **"+ Nueva persona…"**) y **"Su parte"** (campo de importe; por defecto, el importe entero del gasto). Si solo hay una deuda abierta, sale elegida; si no hay ninguna, sale elegida "+ Nueva persona…".
+- **"+ Nueva persona…"** muestra el campo **"Nombre"**. Al guardar se crea la deuda: `me_deben`, **total 0** (lo que me debe es solo su parte, que entra como abono negativo), sin categoría, sin nota y al final de la lista. Si el enlace falla, la deuda recién creada se borra. Errores: sin nombre → *"Escribe su nombre."*; nombre de una deuda `me_deben` que ya existe → *"Ya hay una deuda con ese nombre: elígela en la lista."*; de una `debo` → *"Ya hay una deuda con ese nombre."*.
+- En Atrasos, **editar** una deuda acepta total 0 (para poder tocar las que nacen así); solo un total negativo da error (*"El total no puede ser negativo."*). Al crearla desde Atrasos el total sigue teniendo que ser mayor que 0.
 - Si se elige una deuda **cerrada**, al guardar se reabre (`closed = false`).
-- Errores: "Su parte" ≤ 0 → *"La parte tiene que ser mayor que 0."*; mayor que el gasto → *"No puede ser mayor que el gasto (60,00 €)."*; sin deuda → *"Elige quién te lo debe."*. Si no hay ninguna deuda `me_deben`, el bloque muestra *"Crea primero la deuda en Atrasos."*.
+- Errores: "Su parte" ≤ 0 → *"La parte tiene que ser mayor que 0."*; mayor que el gasto → *"No puede ser mayor que el gasto (60,00 €)."*; sin deuda → *"Elige quién te lo debe."*.
 
 ### 8.3 Cambios después de enlazar (sincronización en el Repo, atómica)
 
@@ -217,6 +219,8 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 | F9 | Tras F1, G pasa a "Javi otros" | K pasa también a "Javi otros" y siguen en el grupo "Cena · Carlos" |
 | F10 | Tras F1, se borra la deuda Carlos | Se borran sus abonos y K; G 60 se queda; `spent` 60 |
 | F11 | Carlos cerrada (resto 0) y se enlaza un gasto de 15 | Carlos se reabre; resto 15 |
+| F12 | Sin deudas; cena 60 con "+ Nueva persona…" «Lucía» y su parte 30 | Deuda Lucía `me_deben`, total 0, sin categoría; abono −30 `pagado`; **resto 30**; grupo "Cena · Lucía" |
+| F13 | Como F12, pero su parte 70 | No se guarda nada: ni el enlace ni la deuda Lucía |
 
 ## 9. Deuda pagada con una hucha
 

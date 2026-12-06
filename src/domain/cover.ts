@@ -134,29 +134,61 @@ export function groupAfterUncover(
   return others ? expense.pay_group : null;
 }
 
+/** Valor de "Quién" para crear la deuda en el momento ("+ Nueva persona…"). */
+export const NEW_COVER_DEBT = 'nueva';
+
+/** Enlace con una deuda que aún no existe: se crea con ese nombre al guardar. */
+export interface NewDebtCover {
+  new_debt_name: string;
+  amount: number;
+}
+
+export type CoverTarget = CoverInput | NewDebtCover;
+
+export const isNewDebtCover = (t: CoverTarget): t is NewDebtCover => 'new_debt_name' in t;
+
 /** Lo que hay en el bloque "Lo pagué por otra persona" del formulario de movimiento. */
 export interface CoverFormValues {
   on: boolean;
+  /** Id de la deuda, o `NEW_COVER_DEBT` para crearla. */
   debtId: string;
+  /** Nombre de la deuda nueva. */
+  newName: string;
   /** "Su parte", texto tal cual. */
   share: string;
 }
 
+export type CoverFormErrors = { debt?: string; newName?: string; share?: string };
+
 export type CoverFormResult =
-  { ok: true; value: CoverInput | null } | { ok: false; errors: { debt?: string; share?: string } };
+  { ok: true; value: CoverTarget | null } | { ok: false; errors: CoverFormErrors };
 
 /**
  * Valida el bloque. `amount`: el importe del movimiento ya con signo (NaN si no es válido).
- * `savedShare`: la parte guardada, si el gasto ya estaba enlazado.
+ * `savedShare`: la parte guardada, si el gasto ya estaba enlazado. `debts`: las que existen, para
+ * no crear otra con el mismo nombre.
  */
 export function parseCoverForm(
   v: CoverFormValues,
   amount: number,
   savedShare: number | null = null,
+  debts: readonly Pick<Debt, 'name' | 'direction'>[] = [],
 ): CoverFormResult {
   if (!v.on) return { ok: true, value: null };
-  const errors: { debt?: string; share?: string } = {};
+  const errors: CoverFormErrors = {};
+  const creating = v.debtId === NEW_COVER_DEBT;
+  const newName = v.newName.trim();
   if (!v.debtId) errors.debt = 'Elige quién te lo debe.';
+  else if (creating && !newName) errors.newName = 'Escribe su nombre.';
+  else if (creating) {
+    const same = debts.find((d) => sameName(d.name, newName));
+    if (same) {
+      errors.newName =
+        same.direction === 'me_deben'
+          ? 'Ya hay una deuda con ese nombre: elígela en la lista.'
+          : 'Ya hay una deuda con ese nombre.';
+    }
+  }
   const share = parseAmount(v.share);
   if (Number.isFinite(amount) && r2(amount) <= 0) {
     errors.share = coverAmountError(amount, share) ?? undefined;
@@ -168,6 +200,25 @@ export function parseCoverForm(
         : 'La parte tiene que ser mayor que 0.';
     if (error) errors.share = error;
   }
-  if (errors.debt || errors.share) return { ok: false, errors };
-  return { ok: true, value: { debt_id: v.debtId, amount: r2(share) } };
+  if (errors.debt || errors.newName || errors.share) return { ok: false, errors };
+  const value: CoverTarget = creating
+    ? { new_debt_name: newName, amount: r2(share) }
+    : { debt_id: v.debtId, amount: r2(share) };
+  return { ok: true, value };
+}
+
+/**
+ * Deuda que se crea desde el formulario de movimiento: "me debe", con total 0 (lo que debe es
+ * solo su parte, que entra como abono negativo), sin categoría y al final de la lista.
+ */
+export function newCoverDebt(name: string, debts: readonly Pick<Debt, 'sort'>[]): Omit<Debt, 'id'> {
+  return {
+    name: name.trim(),
+    direction: 'me_deben',
+    total: 0,
+    category_id: null,
+    note: '',
+    closed: false,
+    sort: debts.reduce((max, d) => Math.max(max, d.sort + 1), 0),
+  };
 }
