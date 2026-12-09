@@ -581,6 +581,14 @@ export class MemoryRepo implements Repo {
   }
 
   async deleteDebt(id: string): Promise<void> {
+    // Borrar la deuda no borra nada de los meses: sus compensaciones (pago por otra persona) se
+    // quedan como movimientos normales, sin enlace (trigger de la 0015).
+    const own = new Set(this.state.debt_payments.filter((p) => p.debt_id === id).map((p) => p.id));
+    for (const m of this.state.movements) {
+      if (m.covers_movement_id !== null && own.has(m.debt_payment_id ?? '')) {
+        m.covers_movement_id = null;
+      }
+    }
     this.state.debts = this.state.debts.filter((d) => d.id !== id);
     this.removeDebtPayments((p) => p.debt_id === id);
     this.persist();

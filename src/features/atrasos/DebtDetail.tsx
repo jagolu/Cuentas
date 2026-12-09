@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import {
   addPaymentsToMonth,
   deletePayment,
+  deleteSettledDebt,
   forgivePayment,
   linkedPrevisto,
   noPayment,
@@ -19,6 +20,7 @@ import type {
 } from '../../domain';
 import {
   addableToMonth,
+  canDeleteDebt,
   dayMonth,
   debtSummary,
   defaultPlanStart,
@@ -100,10 +102,8 @@ export function DebtDetail({
   /** Compensación de un pago por otra persona (spec 07 §8): su abono solo se ve o se quita. */
   const coverFor = (p: DebtPayment) =>
     debtMovements.find((m) => m.debt_payment_id === p.id && m.covers_movement_id !== null);
-  const ownIds = new Set(own.map((p) => p.id));
-  const coverCount = debtMovements.filter(
-    (m) => m.covers_movement_id !== null && ownIds.has(m.debt_payment_id ?? ''),
-  ).length;
+  /** Solo se borra saldada: resto 0 y sin abonos pendientes (spec 07 §6). */
+  const canDelete = canDeleteDebt(debt, payments);
 
   async function run(action: () => Promise<unknown>, after: () => void = onChanged) {
     setBusy(true);
@@ -515,12 +515,17 @@ export function DebtDetail({
         <button
           className="button button--danger-outline"
           type="button"
-          disabled={busy}
+          disabled={busy || !canDelete}
           onClick={() => setConfirm('debt')}
         >
           Borrar
         </button>
       </div>
+      {!canDelete && (
+        <p className="month-settings__hint">
+          Solo se puede borrar cuando el resto es 0 y no queda ningún abono pendiente.
+        </p>
+      )}
       {confirm === 'close' && jar && (
         <div className="mov-form__confirm" role="alert">
           <span>¿Desactivar también la hucha «{jar.concept}»? Ya no hace falta.</span>
@@ -553,16 +558,14 @@ export function DebtDetail({
       {confirm === 'debt' && (
         <div className="mov-form__confirm" role="alert">
           <span>
-            ¿Borrar «{debt.name}» y sus {own.length} abonos? Los movimientos se quedan en sus meses
-            {coverCount > 0 &&
-              `, salvo ${coverCount === 1 ? 'la compensación' : `las ${coverCount} compensaciones`} de lo que pagaste por ${debt.name.trim()}, que se borra${coverCount === 1 ? '' : 'n'} (los gastos se quedan)`}
-            . No se puede deshacer.
+            ¿Borrar «{debt.name}» y sus {own.length} abonos de Atrasos? Los meses no se tocan: sus
+            movimientos se quedan como están, sin enlace. No se puede deshacer.
           </span>
           <button
             className="button button--danger"
             type="button"
-            disabled={busy}
-            onClick={() => void run(() => repo.deleteDebt(debt.id), onBack)}
+            disabled={busy || !canDelete}
+            onClick={() => void run(() => deleteSettledDebt(repo, debt, payments), onBack)}
           >
             Sí, borrar
           </button>

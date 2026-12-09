@@ -614,8 +614,9 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteDebt(id: string): Promise<void> {
-    // Sus abonos se borran en cascada; los movimientos enlazados se quedan con debt_payment_id = null,
-    // salvo las compensaciones, que borra el trigger de la 0010.
+    // Sus abonos se borran en cascada y los movimientos enlazados se quedan en sus meses con
+    // debt_payment_id = null. Las compensaciones también: el trigger de la 0015 les quita antes
+    // covers_movement_id para que el de la 0010 no las borre.
     check(await this.client.from('debts').delete().eq('id', id));
   }
 

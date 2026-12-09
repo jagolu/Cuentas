@@ -4,6 +4,7 @@ import {
   addPaymentsToMonth,
   createDebt,
   deletePayment,
+  deleteSettledDebt,
   forgivePayment,
   linkedPrevisto,
   markPaymentPaid,
@@ -180,6 +181,33 @@ describe('deletePayment: "Borrar"', () => {
     await deletePayment(repo, p1, await linked(), false);
     const [m] = (await repo.monthData(month)).movements;
     expect(m).toMatchObject({ amount: -50, debt_payment_id: null });
+  });
+});
+
+describe('deleteSettledDebt: "Borrar" la deuda', () => {
+  it('con resto 100 y abonos pendientes no se borra nada', async () => {
+    const { repo, debt, month } = await setup();
+    const before = await repo.monthData(month);
+    await expect(deleteSettledDebt(repo, debt, await repo.listDebtPayments())).rejects.toThrow(
+      'Solo se puede borrar una deuda con resto 0 y sin abonos pendientes.',
+    );
+    expect(await repo.listDebts()).toHaveLength(1);
+    expect(await repo.listDebtPayments()).toHaveLength(2);
+    expect(await repo.monthData(month)).toEqual(before);
+  });
+
+  it('saldada: sale de Atrasos y el mes se queda igual (el cobrado −50, sin enlace)', async () => {
+    const { repo, debt, p1, p2, linked, month } = await setup();
+    await markPaymentPaid(repo, debt, p1, 50, await linked());
+    await markPaymentPaid(repo, debt, p2, 50, undefined);
+    const before = await repo.monthData(month);
+    await deleteSettledDebt(repo, debt, await repo.listDebtPayments());
+    expect(await repo.listDebts()).toEqual([]);
+    expect(await repo.listDebtPayments()).toEqual([]);
+    const after = await repo.monthData(month);
+    expect(after.summary).toEqual(before.summary);
+    expect(after.movements).toEqual(before.movements.map((m) => ({ ...m, debt_payment_id: null })));
+    expect(after.movements).toEqual([expect.objectContaining({ amount: -50, status: 'cobrado' })]);
   });
 });
 

@@ -90,6 +90,9 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 - [x] Spec 07 §11: enlazar un movimiento cobrado del Mes a un abono pendiente o a una hucha (aportación extra), con sus casos de prueba.
 - [x] Dominio, migración `0014_aportacion_extra_hucha.sql`, repos y bloque "Es un pago de Atrasos o de una hucha" en el formulario de movimiento.
 
+## Fase 13c · Borrar una deuda sin tocar los meses (diciembre 2026)
+- [x] "Borrar" la deuda solo si el resto es 0 y no queda ningún abono pendiente (`canDeleteDebt`); la quita de Atrasos con sus abonos y en los meses no se borra nada: las compensaciones se quedan como movimientos normales. Migración `0015_borrar_deuda_sin_tocar_meses.sql`.
+
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
 - [x] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
 - [x] Migración `0013_saldo_huchas.sql` (`recurring.initial_balance`), Repo (`listJarMovements`), dominio `src/domain/jarBalance.ts` con los casos F de la spec 06 y pantalla: saldo en Ajustes › Recurrentes (con el campo "Saldo inicial") y en Mes, en la línea de cada hucha y en la de la superhucha.
