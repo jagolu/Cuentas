@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { Category, Recurring } from '../../domain';
-import { groupRecurringByCategory, movementAmountText, ymLabel } from '../../domain';
+import type { Category, Debt, Recurring } from '../../domain';
+import { debtOfJar, groupRecurringByCategory, movementAmountText, ymLabel } from '../../domain';
 import { RecurringForm } from './RecurringForm';
 
 interface Props {
   categories: Category[];
   recurring: Recurring[];
+  debts: Debt[];
   onChanged(): void;
   /** Recurrente cuyo formulario se abre al entrar (p. ej. desde un pago aplazado de Atrasos). */
   openId?: string | null;
@@ -17,6 +18,7 @@ interface Props {
 export function RecurringSettings({
   categories,
   recurring,
+  debts,
   onChanged,
   openId,
   onOpenClosed,
@@ -56,6 +58,9 @@ export function RecurringSettings({
                       </span>
                     )}
                     {r.installments != null && r.deferred && <span className="chip">aplazado</span>}
+                    {r.installments != null && debtOfJar(debts, r.id) && (
+                      <span className="chip">paga «{debtOfJar(debts, r.id)!.name}»</span>
+                    )}
                     {r.installments != null && r.jar_group && (
                       <span className="chip chip--hucha">{r.jar_group}</span>
                     )}
@@ -86,6 +91,7 @@ export function RecurringSettings({
         <RecurringForm
           categories={categories}
           recurring={recurring}
+          debt={form.item && debtOfJar(debts, form.item.id)}
           item={form.item}
           onClose={closeForm}
           onDone={() => {

@@ -129,6 +129,7 @@ describe('planNewMonth · abonos de deudas (spec 07, casos E)', () => {
     direction,
     total: 600,
     category_id: 'ajustes',
+    recurring_id: null,
     note: '',
     closed: false,
     sort: 0,

@@ -211,7 +211,10 @@ export function parseCoverForm(
  * Deuda que se crea desde el formulario de movimiento: "me debe", con total 0 (lo que debe es
  * solo su parte, que entra como abono negativo), sin categoría y al final de la lista.
  */
-export function newCoverDebt(name: string, debts: readonly Pick<Debt, 'sort'>[]): Omit<Debt, 'id'> {
+export function newCoverDebt(
+  name: string,
+  debts: readonly Pick<Debt, 'sort'>[],
+): Omit<Debt, 'id' | 'recurring_id'> {
   return {
     name: name.trim(),
     direction: 'me_deben',

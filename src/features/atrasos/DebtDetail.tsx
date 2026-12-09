@@ -8,7 +8,15 @@ import {
   noPayment,
 } from '../../data/debtActions';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, Debt, DebtPayment, Month, Movement, PaymentView } from '../../domain';
+import type {
+  Category,
+  Debt,
+  DebtPayment,
+  Month,
+  Movement,
+  PaymentView,
+  Recurring,
+} from '../../domain';
 import {
   addableToMonth,
   dayMonth,
@@ -19,6 +27,7 @@ import {
   ymLabel,
 } from '../../domain';
 import { DebtForm } from './DebtForm';
+import { JarLinkForm } from './JarLinkForm';
 import { PaidForm } from './PaidForm';
 import { PaymentForm } from './PaymentForm';
 import { PlanForm } from './PlanForm';
@@ -33,6 +42,8 @@ interface Props {
   debtMovements: Movement[];
   months: Month[];
   categories: Category[];
+  /** Recurrentes: la hucha que paga la deuda y las que se pueden elegir (spec 07 §9). */
+  recurring: Recurring[];
   /** Mes natural actual. */
   ym: number;
   onBack(): void;
@@ -45,7 +56,8 @@ type Dialog =
   | { kind: 'paid'; payment: DebtPayment }
   /** `noPay`: "No ha pagado". `saved`: el movimiento ya se guardó (cerrar no cancela). */
   | { kind: 'replan'; payment: DebtPayment; paid: number; noPay: boolean; saved: boolean }
-  | { kind: 'debt' };
+  | { kind: 'debt' }
+  | { kind: 'jar' };
 
 const CHIP: Record<PaymentView, string> = {
   pendiente: 'chip chip--previsto',
@@ -62,6 +74,7 @@ export function DebtDetail({
   debtMovements,
   months,
   categories,
+  recurring,
   ym,
   onBack,
   onChanged,
@@ -78,6 +91,10 @@ export function DebtDetail({
   const addable = addableToMonth(debt, payments, months, linkedIds);
   const addableIds = new Set(addable.map((a) => a.payment.id));
   const category = categories.find((c) => c.id === debt.category_id);
+  /** Hucha que paga la deuda (spec 07 §9). */
+  const jar = recurring.find((r) => r.id === debt.recurring_id);
+  const deactivateJar = () =>
+    jar ? repo.saveRecurring({ ...jar, active: false }) : Promise.resolve('');
   const previsto = (p: DebtPayment) => linkedPrevisto(debtMovements, p.id);
   const hasMovement = (p: DebtPayment) => debtMovements.some((m) => m.debt_payment_id === p.id);
   /** Compensación de un pago por otra persona (spec 07 §8): su abono solo se ve o se quita. */
@@ -131,12 +148,66 @@ export function DebtDetail({
           </div>
           <div>
             <dt>Categoría en el Mes</dt>
-            <dd>{category?.name ?? 'ninguna'}</dd>
+            <dd>{jar ? 'la de la hucha' : (category?.name ?? 'ninguna')}</dd>
           </div>
         </dl>
         {debt.note && <p className="month-settings__hint">{debt.note}</p>}
-        {!category && (
-          <p className="month-settings__hint">Sin categoría, sus abonos no entran en el Mes.</p>
+        {jar ? (
+          <div className="summary__warn">
+            <span>
+              Se paga con la hucha «{jar.concept}» · {eur(jar.amount)}/mes
+              {!jar.active && ' (inactiva)'}
+            </span>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirm('unlink')}
+            >
+              Dejar de pagar con la hucha
+            </button>
+          </div>
+        ) : (
+          !category && (
+            <p className="month-settings__hint">Sin categoría, sus abonos no entran en el Mes.</p>
+          )
+        )}
+        {confirm === 'unlink' && (
+          <div className="mov-form__confirm" role="alert">
+            <span>
+              ¿Dejar de pagar «{debt.name}» con la hucha? Los abonos se quedan como están y las
+              cuotas previstas pierden el enlace.
+            </span>
+            <button
+              className="button button--danger"
+              type="button"
+              disabled={busy}
+              onClick={() => void run(() => repo.unlinkDebtJar(debt.id))}
+            >
+              Sí, dejar de pagar
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirm(null)}
+            >
+              Cancelar
+            </button>
+          </div>
+        )}
+        {jar?.active && summary.remaining <= 0 && confirm !== 'close' && (
+          <div className="summary__warn" role="status">
+            <span>La deuda ya está pagada. ¿Desactivar la hucha?</span>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => void run(deactivateJar)}
+            >
+              Desactivar la hucha
+            </button>
+          </div>
         )}
         {debt.closed && <span className="chip chip--muted atrasos__closed">saldada</span>}
         {summary.unplanned !== 0 && (
@@ -398,6 +469,16 @@ export function DebtDetail({
             Planificar cuotas
           </button>
         )}
+        {!jar && debt.direction === 'debo' && !debt.closed && (
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => setDialog({ kind: 'jar' })}
+          >
+            Pagar con una hucha
+          </button>
+        )}
         <button
           className="button"
           type="button"
@@ -421,7 +502,11 @@ export function DebtDetail({
               className="button"
               type="button"
               disabled={busy}
-              onClick={() => void run(() => repo.saveDebt({ ...debt, closed: true }))}
+              onClick={() =>
+                jar?.active
+                  ? setConfirm('close')
+                  : void run(() => repo.saveDebt({ ...debt, closed: true }))
+              }
             >
               Cerrar
             </button>
@@ -436,6 +521,35 @@ export function DebtDetail({
           Borrar
         </button>
       </div>
+      {confirm === 'close' && jar && (
+        <div className="mov-form__confirm" role="alert">
+          <span>¿Desactivar también la hucha «{jar.concept}»? Ya no hace falta.</span>
+          <button
+            className="button button--primary"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await repo.saveDebt({ ...debt, closed: true });
+                await deactivateJar();
+              })
+            }
+          >
+            Cerrar y desactivar
+          </button>
+          <button
+            className="button"
+            type="button"
+            disabled={busy}
+            onClick={() => void run(() => repo.saveDebt({ ...debt, closed: true }))}
+          >
+            Solo cerrar
+          </button>
+          <button className="button" type="button" disabled={busy} onClick={() => setConfirm(null)}>
+            Cancelar
+          </button>
+        </div>
+      )}
       {confirm === 'debt' && (
         <div className="mov-form__confirm" role="alert">
           <span>
@@ -514,8 +628,22 @@ export function DebtDetail({
         <DebtForm
           debts={debts}
           categories={categories}
+          recurring={recurring}
+          months={months}
           ym={ym}
           debt={debt}
+          onClose={close}
+          onDone={doneAndReload}
+        />
+      )}
+      {dialog?.kind === 'jar' && (
+        <JarLinkForm
+          debt={debt}
+          debts={debts}
+          recurring={recurring}
+          payments={payments}
+          months={months}
+          ym={ym}
           onClose={close}
           onDone={doneAndReload}
         />

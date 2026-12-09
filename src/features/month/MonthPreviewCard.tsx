@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { MoneyInput } from '../../components/MoneyInput';
 import type { MonthPreview } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, Month } from '../../domain';
-import { amountText, eur, eurSigned, parseAmount, previewPlan, ymLabel } from '../../domain';
+import type { Category, Debt, DebtPayment, Month } from '../../domain';
+import {
+  amountText,
+  eur,
+  eurSigned,
+  jarLinksInPlan,
+  parseAmount,
+  previewPlan,
+  ymLabel,
+} from '../../domain';
 
 interface Props {
   ym: number;
@@ -13,6 +21,9 @@ interface Props {
 interface Loaded {
   preview: MonthPreview;
   categories: Category[];
+  /** Para el 🔗 de las cuotas de huchas que pagan una deuda (spec 07 §9.2). */
+  debts: Debt[];
+  debtPayments: DebtPayment[];
 }
 
 /** Tarjeta "Este mes aún no está abierto" con la vista previa y el botón "Abrir …". */
@@ -23,9 +34,14 @@ export function MonthPreviewCard({ ym, onOpened }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([repo.previewNewMonth(ym), repo.listCategories()])
-      .then(([preview, categories]) => {
-        if (!cancelled) setData({ preview, categories });
+    Promise.all([
+      repo.previewNewMonth(ym),
+      repo.listCategories(),
+      repo.listDebts(),
+      repo.listDebtPayments(),
+    ])
+      .then(([preview, categories, debts, debtPayments]) => {
+        if (!cancelled) setData({ preview, categories, debts, debtPayments });
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
@@ -54,7 +70,7 @@ export function MonthPreviewCard({ ym, onOpened }: Props) {
   return <PreviewForm ym={ym} {...data} onOpened={onOpened} />;
 }
 
-function PreviewForm({ ym, preview, categories, onOpened }: Props & Loaded) {
+function PreviewForm({ ym, preview, categories, debts, debtPayments, onOpened }: Props & Loaded) {
   const repo = useRepo();
   const { prev, plan } = preview;
   const [base, setBase] = useState(() => amountText(plan.month.base_income));
@@ -70,6 +86,7 @@ function PreviewForm({ ym, preview, categories, onOpened }: Props & Loaded) {
   };
   const valid = Object.values(values).every(Number.isFinite);
   const p = previewPlan(plan, categories, valid ? values : {});
+  const jarLinks = jarLinksInPlan(plan.movements, debts, debtPayments);
 
   async function handleOpen() {
     if (!valid) return;
@@ -99,6 +116,14 @@ function PreviewForm({ ym, preview, categories, onOpened }: Props & Loaded) {
             {p.recurringCount} · {eur(p.recurringTotal)}
           </dd>
         </div>
+        {jarLinks.map((l) => (
+          <div className="preview__row" key={l.concept}>
+            <dt>
+              {l.concept} <span title={`Paga la deuda «${l.debtName}»`}>🔗 {l.debtName}</span>
+            </dt>
+            <dd>{eur(l.amount)}</dd>
+          </div>
+        ))}
         {p.debtCount > 0 && (
           <div className="preview__row">
             <dt>Abonos de deudas</dt>

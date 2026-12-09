@@ -36,8 +36,9 @@ export function previewPlan(
   const budgets: BudgetMap = Object.fromEntries(plan.budgets.map((b) => [b.category_id, b]));
   const inPlan = categories.filter((c) => budgets[c.id]);
   const s = computeSummary(month, inPlan, budgets, plan.movements);
-  const debt = plan.movements.filter((m) => m.debt_payment_id);
-  const recurring = plan.movements.filter((m) => !m.debt_payment_id);
+  // Las cuotas de una hucha que paga una deuda (spec 07 §9) cuentan como recurrentes.
+  const debt = plan.movements.filter((m) => m.debt_payment_id && !m.recurring_id);
+  const recurring = plan.movements.filter((m) => !m.debt_payment_id || m.recurring_id);
 
   return {
     base: s.base,

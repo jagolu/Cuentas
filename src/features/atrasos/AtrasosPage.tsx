@@ -105,6 +105,7 @@ export function AtrasosPage() {
         debtMovements={loaded.debtMovements}
         months={loaded.months}
         categories={loaded.categories}
+        recurring={loaded.recurring}
         ym={ym}
         onBack={() => {
           setSelected(null);
@@ -204,6 +205,8 @@ export function AtrasosPage() {
         <DebtForm
           debts={loaded.debts}
           categories={loaded.categories}
+          recurring={loaded.recurring}
+          months={loaded.months}
           ym={ym}
           onClose={() => setCreating(false)}
           onDone={(id) => {
