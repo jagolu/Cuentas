@@ -137,6 +137,7 @@ export const toRecurring = (r: Row): Recurring => ({
   initial_status: status(r.initial_status ?? 'previsto'),
   jar_group: strOrNull(r.jar_group),
   deferred: Boolean(r.deferred),
+  initial_balance: num(r.initial_balance),
   active: Boolean(r.active),
   sort: Number(r.sort) || 0,
 });

@@ -97,6 +97,7 @@ export const SEED_RECURRING: readonly SeedRecurring[] = RECURRING_DATA.map((r, i
   initial_status: 'previsto' as const,
   jar_group: null,
   deferred: false,
+  initial_balance: 0,
   ...r,
   sort: i + 1,
 }));

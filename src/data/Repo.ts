@@ -11,6 +11,7 @@ import type {
   MonthBudget,
   MonthPlan,
   Movement,
+  MovementWithYm,
   Recurring,
   Settings,
   Summary,
@@ -218,6 +219,11 @@ export interface Repo {
   replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void>;
   /** Movimientos de un recurrente en todos los meses (p. ej. las cuotas de una hucha). */
   listRecurringMovements(recurringId: string): Promise<Movement[]>;
+  /**
+   * Movimientos con `recurring_id` de todos los meses, con el `ym` de su mes, en una sola carga
+   * (saldo de las huchas, spec 01 §7).
+   */
+  listJarMovements(): Promise<MovementWithYm[]>;
   /**
    * Pagar una deuda `debo` con una hucha (spec 07 §9.1), de forma atómica: aplica
    * `domain/planJarLink` (pendientes sustituidos, abonos nuevos y cuotas de meses que ya existen

@@ -146,6 +146,9 @@ describe('filas de Supabase → tipos del dominio', () => {
       deferred: false,
     });
     expect(toRecurring({ ...base, deferred: true }).deferred).toBe(true);
+    // Saldo inicial (0013): numeric como string; antes de la migración no viene → 0.
+    expect(toRecurring(base).initial_balance).toBe(0);
+    expect(toRecurring({ ...base, initial_balance: '45.00' }).initial_balance).toBe(45);
     expect(
       toRecurring({ ...base, initial_status: 'interno', jar_group: 'Mascotas' }),
     ).toMatchObject({ initial_status: 'interno', jar_group: 'Mascotas' });

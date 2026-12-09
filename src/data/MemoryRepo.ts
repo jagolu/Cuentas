@@ -37,6 +37,7 @@ import type {
   Month,
   MonthBudget,
   Movement,
+  MovementWithYm,
   Recurring,
   Settings,
 } from '../domain';
@@ -209,6 +210,7 @@ export class MemoryRepo implements Repo {
       initial_status: input.initial_status,
       jar_group: input.jar_group?.trim() || null,
       deferred: input.deferred,
+      initial_balance: r2(input.initial_balance),
       active: input.active,
       sort: input.sort,
     };
@@ -633,6 +635,16 @@ export class MemoryRepo implements Repo {
     return clone(this.state.movements.filter((m) => m.recurring_id === recurringId));
   }
 
+  async listJarMovements(): Promise<MovementWithYm[]> {
+    const ymById = new Map(this.state.months.map((m) => [m.id, m.ym]));
+    return clone(
+      this.state.movements.flatMap((m) => {
+        const ym = ymById.get(m.month_id);
+        return m.recurring_id !== null && ym !== undefined ? [{ ...m, ym }] : [];
+      }),
+    );
+  }
+
   async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
     const debt = this.state.debts.find((d) => d.id === debtId);
     if (!debt) throw new Error(`No existe la deuda ${debtId}.`);
@@ -825,6 +837,8 @@ export class MemoryRepo implements Repo {
         jar_group: r.jar_group ?? null,
         // Y antes de la 0006.
         deferred: r.deferred ?? false,
+        // Y antes de la 0013.
+        initial_balance: r.initial_balance ?? 0,
       }));
       this.lastTimestamp = Math.max(
         0,

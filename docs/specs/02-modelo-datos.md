@@ -1,12 +1,12 @@
 # 02 · Modelo de datos
 
-SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0012). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
+SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0013). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
 
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
 | `settings` | `user_id` | `base_income`, `savings_default`, `bank_checkpoint_id` | Una fila por usuario. Se crea al primer acceso. |
 | `categories` | `id` | `name`, `grp` (`fijo`/`opcional`), `budget`, `pool`, `external`, `sort`, `active`, `month_id` (solo para ese mes; FK `on delete cascade`, migración 0005) | No se borra si tiene movimientos: se desactiva. Las de un mes no se desactivan: se borran si no tienen movimientos. |
-| `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
+| `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `initial_balance` (saldo inicial de la hucha, spec 01 §7, migración 0013; `numeric(12,2) not null default 0`, `check (initial_balance >= 0)`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
 | `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `pay_group` (grupo de pagos del Mes, migración 0009; null = suelto, nunca en blanco), `covers_movement_id` (compensación de un pago por otra persona: id del gasto, FK `on delete cascade`, migración 0010), `validated` (comprobado contra el banco desde «Validar» del Mes, migración 0011; por defecto `false`), `created_at` | Positivo = gasto. Negativo = ingreso. |
@@ -23,6 +23,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 - Las categorías que se muestran en un mes son las activas más las inactivas que tengan presupuesto o movimientos en ese mes, sin contar las que son de otro mes (`month_id` distinto).
 - En el Mes, los movimientos de una categoría se ordenan por `sort`, después por fecha y después por `created_at`. Los que crea `open_month` nacen con 0 (orden de la plantilla); uno nuevo, o uno que cambia de categoría, toma el `sort` mayor de su categoría en ese mes + 1 y sale al final. Editarlo sin cambiar de categoría conserva su sitio. El orden vale solo para ese mes: no cambia el de los recurrentes.
 - En el Mes, los movimientos de una categoría con el mismo `pay_group` (recortado, sin distinguir mayúsculas) se ven juntos en una línea azul (`domain/groupMonthMovements`). Es solo visual. Un movimiento nuevo, los que crea `open_month` y uno que cambia de categoría quedan con `pay_group` null; editarlo sin cambiar de categoría lo conserva.
+- **Saldo de las huchas** (spec 01 §7, migración `0013_saldo_huchas.sql`): `recurring.initial_balance` se guarda con `saveRecurring`, sale en la copia JSON y el seed lo deja en 0. Al marcar una hucha como aplazada o al quitarle las cuotas se guarda 0. El saldo no se guarda: se calcula con `domain/jarBalance`.
 - `movements.validated` es solo una marca de revisión: no cambia importes, estados, cálculos ni la pantalla Banco. Nace en `false` (también los que crean `open_month` y `set_movement_cover`) y editar el movimiento la conserva.
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
@@ -62,6 +63,7 @@ interface Repo {
   listDebtMovements(): Promise<Movement[]>;              // movimientos con debt_payment_id, de todos los meses
   replanDebtPayment(id, paidAmount, mode): Promise<void>; // aplica domain/replan de forma atómica
   listRecurringMovements(recurringId): Promise<Movement[]>; // cuotas de una hucha en todos los meses
+  listJarMovements(): Promise<MovementWithYm[]>;               // movimientos con recurring_id de todos los meses, con el ym de su mes, en una sola consulta (saldo de las huchas, spec 01 §7)
   linkDebtJar(debtId, recurringId, firstYm): Promise<void>; // pagar con una hucha (domain/planJarLink), atómico
   unlinkDebtJar(debtId): Promise<void>;                     // dejar de pagar con la hucha
   // histórico y copia

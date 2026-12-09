@@ -7,9 +7,12 @@ import { useRepo } from '../../data/RepoContext';
 import type { Category, Debt, MovementStatus, Recurring, RecurringFormValues } from '../../domain';
 import {
   emptyRecurringForm,
+  jarBalanceText,
   jarGroupSuggestions,
   nextSort,
+  parseAmount,
   parseRecurringForm,
+  rebaseJarBalance,
   recurringToForm,
   ymFromDate,
 } from '../../domain';
@@ -21,6 +24,8 @@ interface Props {
   item?: Recurring;
   /** Deuda que paga esta hucha (spec 07 §9), si la hay. */
   debt?: Debt;
+  /** Saldo guardado de la hucha (spec 01 §7); sin él, no tiene saldo o es nueva. */
+  balance?: number;
   onDone(): void;
   onClose(): void;
 }
@@ -32,7 +37,15 @@ const STATUSES = [
 ] as const;
 
 /** Crear o editar un recurrente (spec 03), con la opción de hucha o anualidad. */
-export function RecurringForm({ categories, recurring, item, debt, onDone, onClose }: Props) {
+export function RecurringForm({
+  categories,
+  recurring,
+  item,
+  debt,
+  balance,
+  onDone,
+  onClose,
+}: Props) {
   const repo = useRepo();
   const ids = useId();
   const [values, setValues] = useState<RecurringFormValues>(() => {
@@ -49,6 +62,15 @@ export function RecurringForm({ categories, recurring, item, debt, onDone, onClo
   const errors = attempted && !result.ok ? result.errors : {};
   const set = <K extends keyof RecurringFormValues>(key: K, v: RecurringFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
+
+  // Saldo con el saldo inicial que se está escribiendo (si es válido); si no, el guardado.
+  const typedInitial = values.initial_balance.trim() ? parseAmount(values.initial_balance) : 0;
+  const shownBalance =
+    balance === undefined
+      ? undefined
+      : Number.isFinite(typedInitial) && typedInitial >= 0
+        ? rebaseJarBalance(balance, item?.initial_balance ?? 0, typedInitial)
+        : balance;
 
   const options = categories.filter((c) => c.active || c.id === item?.category_id);
   const groups = [
@@ -212,6 +234,22 @@ export function RecurringForm({ categories, recurring, item, debt, onDone, onClo
                 <p className="month-settings__hint" role="status">
                   Paga la deuda «{debt.name}».
                 </p>
+              )}
+              {!values.deferred && !debt && (
+                <div className="settings-fund__wide">
+                  <MoneyInput
+                    label="Saldo inicial"
+                    value={values.initial_balance}
+                    onChange={(v) => set('initial_balance', v)}
+                    error={errors.initial_balance}
+                    hint="Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta al momento."
+                  />
+                  {shownBalance !== undefined && (
+                    <p className="month-settings__hint" role="status">
+                      {jarBalanceText(shownBalance)}
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           )}

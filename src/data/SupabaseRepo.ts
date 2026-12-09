@@ -26,6 +26,7 @@ import type {
   DebtPayment,
   Month,
   Movement,
+  MovementWithYm,
   ReplanMode,
   Settings,
 } from '../domain';
@@ -185,6 +186,7 @@ export class SupabaseRepo implements Repo {
       ...rest,
       concept: rest.concept.trim(),
       amount: r2(rest.amount),
+      initial_balance: r2(rest.initial_balance),
       jar_group: rest.jar_group?.trim() || null,
     });
   }
@@ -654,6 +656,18 @@ export class SupabaseRepo implements Repo {
   async listRecurringMovements(recurringId: string): Promise<Movement[]> {
     const rows = await this.selectAll('movements', { recurring_id: recurringId });
     return rows.map(toMovement);
+  }
+
+  async listJarMovements(): Promise<MovementWithYm[]> {
+    const [months, rows] = await Promise.all([
+      this.listMonths(),
+      this.selectAll('movements', {}, ['recurring_id']),
+    ]);
+    const ymById = new Map(months.map((m) => [m.id, m.ym]));
+    return rows.map(toMovement).flatMap((m) => {
+      const ym = ymById.get(m.month_id);
+      return ym === undefined ? [] : [{ ...m, ym }];
+    });
   }
 
   async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
