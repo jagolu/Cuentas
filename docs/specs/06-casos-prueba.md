@@ -38,3 +38,28 @@ Ahorro 300 y arrastre +134,38 (el resto de noviembre). Se elimina el recurrente 
 
 ## E. Importes
 `'1.234,56'→1234.56`, `'12,5'→12.5`, `'-8.01'→-8.01`, `'20 €'→20`, `''→NaN`.
+
+## F. Saldo de las huchas (spec 01 §7)
+No están en la referencia: van en `src/domain/jarBalance.test.ts`.
+Datos comunes. Meses abiertos en la app: 202611, 202612 y 202701.
+- **Quasi:** "Hucha vacuna Quasi", 4,50 × 12 desde 202601, saldo inicial 45,00 (las 10 cuotas de enero a octubre, del Excel). Sus cuotas en la app son 202611 `cobrado` 4,50, 202612 `interno` 4,50 y 202701 `previsto` 4,50.
+- **Termi:** 4,50 × 12 desde 202610, saldo inicial 0. Sus cuotas son 202611 `cobrado` 4,50 y 202612 `interno` 4,50.
+- **Pipeta:** "Hucha pipeta trimestral", 6 × 3 desde 202611, saldo inicial 0. Sus cuotas son 202611 `cobrado` 6 y 202612 `previsto` 6.
+- **Pienso:** 36 × 2 desde 202612, saldo inicial 0. Su cuota es 202612 `previsto` 36.
+- Las cuatro están en la superhucha "Gaticos", categoría Gato.
+
+| # | Caso | Resultado |
+|---|---|---|
+| F1 | Saldo de Quasi | 45 + 4,50 + 4,50 = **54,00** (el previsto de 202701 no cuenta) |
+| F2 | Quasi hasta 202611 · hasta 202610 | **49,50** · **45,00** (el saldo inicial cuenta siempre) |
+| F3 | La cuota de 202701 de Quasi (1/12, empieza otra vuelta) pasa a `cobrado` | **58,50**: no vuelve a cero |
+| F4 | La cuota de 202612 de Quasi se edita a 5,00 (`interno`) | **54,50**: cuenta el importe del movimiento |
+| F5 | Superhucha Gaticos en 202612 | Quasi 54,00 + Termi 9,00 + Pipeta 6,00 + Pienso 0,00 = **69,00** |
+| F6 | En 202612, "Pagar" de Gaticos como Interno (Pipeta 6 y Pienso 36 pasan a `interno`) | **111,00** |
+| F7 | Superhucha Gaticos en 202611 (solo tiene cuota Quasi, Termi y Pipeta) | Quasi 49,50 + Termi 4,50 + Pipeta 6,00 = **60,00** |
+| F8 | "Furbo", pago aplazado 3,20 × 12, con cuotas `cobrado` | `null`: no tiene saldo |
+| F9 | Hucha "Préstamo César" 25 × 10 enlazada a una deuda `debo` | `null`. Tras "Dejar de pagar con la hucha", con 202701 `cobrado` enlazado (conserva `debt_payment_id`) y 202702 `cobrado` sin enlace: **25,00** |
+| F10 | Superhucha cuya única hucha es aplazada o paga una deuda | `null`: la línea no muestra saldo. Si además tiene una hucha normal, solo suma esa |
+| F11 | Netflix (sin `installments`) | `null` |
+| F12 | Hucha con saldo inicial 0 y tres cuotas `interno` de 0,10 | **0,30** (con `r2`, no 0,30000000000000004) |
+| F13 | Campo "Saldo inicial": `''` · `'12,5'` · `'-5'` | 0 · 12,50 · error *"El saldo inicial no puede ser negativo."* |

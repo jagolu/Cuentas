@@ -84,3 +84,16 @@ El arrastre queda fijado al abrir el mes. Si después se cambia el mes anterior,
 - Se muestra con `Intl.NumberFormat('es-ES')` y 2 decimales + " €".
 - Se aceptan `12,5`, `1.234,56`, `-8.01` y `20 €`. Un texto vacío no es un importe válido.
 - En el formulario hay un interruptor **Gasto/Ingreso**, porque el teclado decimal del iPhone no tiene signo menos. El signo se guarda en el importe.
+
+## 7. Saldo de las huchas
+Lo que llevo ahorrado en cada hucha. Sustituye la cuenta que hacía a mano con el contador "(k/N)" del Excel. Las retiradas (sacar dinero de la hucha) quedan para más adelante (fase opcional): hasta entonces el saldo solo crece.
+
+- **Qué hucha tiene saldo:** un recurrente con `installments` (activo o no) que **no** es un pago aplazado (`deferred`: ya está pagado, es lo contrario de ahorrar) y que **no** paga una deuda (ninguna deuda tiene `recurring_id` = esa hucha; su resto ya se ve en Atrasos, spec 07 §9). Para las demás, el saldo es `null` y no se muestra.
+- **Saldo** = `recurring.initial_balance` + Σ `amount` de las **aportaciones**, con `r2()` en cada suma. Una aportación es un movimiento con `recurring_id` = la hucha, estado `cobrado` o `interno` y `debt_payment_id` nulo, de cualquier mes (abierto o cerrado). Los `previsto` no cuentan hasta que se pagan (por ejemplo con "Pagar" de la superhucha o "Cobrado" en Banco).
+  - Cuenta el importe **del movimiento**, no el del recurrente: si se edita una cuota, cuenta lo editado.
+  - Una cuota enlazada a un abono (`debt_payment_id`) nunca cuenta, aunque la hucha se desenlace después: ese dinero pagó la deuda.
+  - **No vuelve a cero** al acabar una vuelta del contador: después de 12/12 la cuota 1/12 sigue sumando sobre lo anterior.
+- **Saldo inicial** (`recurring.initial_balance`, migración 0013): lo que ya llevaba ahorrado antes de apuntar sus cuotas en la app (los meses del Excel). Importe ≥ 0, por defecto 0. Cambiarlo afecta al saldo al momento (no espera a los meses que se abran). En una hucha aplazada no se usa.
+- **Hasta un mes:** el saldo "hasta `ym`" solo cuenta las aportaciones de meses ≤ `ym` (el saldo inicial cuenta siempre). Sin `ym`, cuentan todas.
+- **Saldo de una superhucha** en un mes = Σ saldos hasta ese mes de las huchas que forman su línea en ese mes (las que tienen cuota en ese mes y categoría), saltándose las que tienen saldo `null`. Si todas lo tienen `null`, la superhucha tampoco tiene saldo.
+- Funciones en `src/domain/jarBalance.ts`: `jarBalance(recurring, movements, debts, uptoYm?)` → `number | null` y `jarGroupBalance(recurrings, movements, debts, uptoYm)` → `number | null`, donde `movements` son los movimientos de huchas de todos los meses con el `ym` de su mes. Casos F de la spec 06.
