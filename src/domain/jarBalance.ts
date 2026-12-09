@@ -7,11 +7,15 @@ import type { Movement, Recurring } from './types';
 /** Un movimiento con el `ym` de su mes (lo que devuelve `Repo.listJarMovements`). */
 export type MovementWithYm = Movement & { ym: number };
 
-/** Lo que se mira de un movimiento para el saldo. */
+/**
+ * Lo que se mira de un movimiento para el saldo. `extra_jar_id` (aportación extra, spec 07 §11)
+ * puede faltar en datos sin esa columna: entonces no es aportación extra.
+ */
 export type JarBalanceMovement = Pick<
   Movement,
   'recurring_id' | 'amount' | 'status' | 'debt_payment_id'
-> & { ym: number };
+> &
+  Partial<Pick<Movement, 'extra_jar_id'>> & { ym: number };
 
 /** Lo que se mira de la hucha. */
 export type JarBalanceRecurring = Pick<
@@ -28,7 +32,10 @@ export function hasJarBalance(r: JarBalanceRecurring, debts: readonly JarDebt[])
   return r.installments != null && !r.deferred && !debts.some((d) => d.recurring_id === r.id);
 }
 
-/** Aportación: cuota pagada (`cobrado` o `interno`) que no está enlazada a un abono. */
+/**
+ * Aportación: cuota de la hucha o aportación extra (`extra_jar_id`, spec 07 §11), pagada
+ * (`cobrado` o `interno`) y sin abono enlazado.
+ */
 const isContribution = (m: JarBalanceMovement, uptoYm: number | undefined): boolean =>
   (m.status === 'cobrado' || m.status === 'interno') &&
   m.debt_payment_id === null &&
@@ -49,9 +56,12 @@ export function jarBalances(
     if (hasJarBalance(r, debts)) out.set(r.id, r2(r.initial_balance));
   }
   for (const m of movements) {
-    const current = m.recurring_id === null ? undefined : out.get(m.recurring_id);
-    if (current === undefined || !isContribution(m, uptoYm)) continue;
-    out.set(m.recurring_id!, r2(current + m.amount));
+    if (!isContribution(m, uptoYm)) continue;
+    // La cuota cuenta en su hucha y la aportación extra en la suya (nunca dos veces en la misma).
+    for (const id of new Set([m.recurring_id, m.extra_jar_id ?? null])) {
+      const current = id === null ? undefined : out.get(id);
+      if (current !== undefined) out.set(id!, r2(current + m.amount));
+    }
   }
   return out;
 }

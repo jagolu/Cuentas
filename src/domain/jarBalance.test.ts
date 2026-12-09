@@ -172,3 +172,47 @@ it('texto en Ajustes: con el contador del mes natural; sin él si está inactiva
   expect(jarSettingsText(r, 54, 202701)).toBe('Llevas 54,00 € · 1/12');
   expect(jarSettingsText({ ...r, active: false }, 54, 202612)).toBe('Llevas 54,00 €');
 });
+
+describe('aportaciones extra (spec 07 §11)', () => {
+  const extra = (
+    jarId: string,
+    ym: number,
+    status: MovementStatus,
+    amount: number,
+  ): JarBalanceMovement => ({
+    recurring_id: null,
+    extra_jar_id: jarId,
+    ym,
+    status,
+    amount,
+    debt_payment_id: null,
+  });
+
+  it('F14: un gasto cobrado enlazado a Quasi suma a su saldo (y hasta su mes)', () => {
+    const withExtra = [...movements, extra('quasi', 202612, 'cobrado', 10)];
+    expect(jarBalance(quasi, withExtra, [])).toBe(64);
+    expect(jarBalance(quasi, withExtra, [], 202611)).toBe(49.5);
+  });
+
+  it('F15: la superhucha también la suma', () => {
+    const withExtra = [...movements, extra('quasi', 202612, 'interno', 10)];
+    expect(jarGroupBalance(gaticos, withExtra, [], 202612)).toBe(79);
+  });
+
+  it('F16: si el gasto pasa a previsto, deja de contar', () => {
+    const withExtra = [...movements, extra('quasi', 202612, 'previsto', 10)];
+    expect(jarBalance(quasi, withExtra, [])).toBe(54);
+  });
+
+  it('F17: una cuota de otro recurrente enlazada como extra cuenta solo en la hucha enlazada', () => {
+    // Un movimiento de Netflix (recurrente sin cuotas) enlazado como aportación extra a Termi.
+    const netflix: JarBalanceMovement = {
+      ...extra('termi', 202612, 'cobrado', 8.99),
+      recurring_id: 'netflix',
+    };
+    expect([...jarBalances([quasi, termi], [...movements, netflix], [])]).toEqual([
+      ['quasi', 54],
+      ['termi', 17.99],
+    ]);
+  });
+});

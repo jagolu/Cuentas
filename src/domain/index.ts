@@ -22,6 +22,7 @@ export * from './atrasosView';
 export * from './movementOrder';
 export * from './payGroups';
 export * from './cover';
+export * from './paymentLink';
 export * from './jarLink';
 export * from './validation';
 export * from './printSheet';

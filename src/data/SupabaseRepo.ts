@@ -69,10 +69,14 @@ const PAGE = 1000;
 
 type Result<T> = { data: T; error: PostgrestError | null };
 
+/** El error lleva el `code` de PostgREST (p. ej. 42703, columna inexistente). */
 function check<T>({ data, error }: Result<T>): T {
-  if (error) throw new Error(error.message);
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data;
 }
+
+/** Columna inexistente: falta una migración. */
+const isMissingColumn = (e: unknown): boolean => (e as { code?: string } | null)?.code === '42703';
 
 /** Resultado de una lista: sin error, `null` se trata como lista vacía. */
 function list<T>(res: Result<T[] | null>): T[] {
@@ -659,12 +663,19 @@ export class SupabaseRepo implements Repo {
   }
 
   async listJarMovements(): Promise<MovementWithYm[]> {
-    const [months, rows] = await Promise.all([
+    const [months, quotas, extras] = await Promise.all([
       this.listMonths(),
       this.selectAll('movements', {}, ['recurring_id']),
+      // Aportaciones extra (spec 07 §11): sin cuota, enlazadas con extra_jar_id. Sin la migración
+      // 0014 no hay ninguna, y el saldo sigue saliendo con las cuotas.
+      this.selectAll('movements', {}, ['extra_jar_id']).catch((e: unknown) => {
+        if (isMissingColumn(e)) return [];
+        throw e;
+      }),
     ]);
     const ymById = new Map(months.map((m) => [m.id, m.ym]));
-    return rows.map(toMovement).flatMap((m) => {
+    const byId = new Map([...quotas, ...extras].map((r) => [String(r.id), r]));
+    return [...byId.values()].map(toMovement).flatMap((m) => {
       const ym = ymById.get(m.month_id);
       return ym === undefined ? [] : [{ ...m, ym }];
     });

@@ -64,3 +64,7 @@ Datos comunes. Meses abiertos en la app: 202611, 202612 y 202701.
 | F11 | Netflix (sin `installments`) | `null` |
 | F12 | Hucha con saldo inicial 0 y tres cuotas `interno` de 0,10 | **0,30** (con `r2`, no 0,30000000000000004) |
 | F13 | Campo "Saldo inicial": `''` · `'12,5'` · `'-5'` | 0 · 12,50 · error *"El saldo inicial no puede ser negativo."* |
+| F14 | Gasto "Vacuna extra" 10 `cobrado` en 202612 enlazado a Quasi como aportación extra (spec 07 §11) | Quasi **64,00**; hasta 202611 sigue en **49,50** |
+| F15 | Como F14 (o `interno`): superhucha Gaticos en 202612 | 69 + 10 = **79,00** |
+| F16 | Como F14, pero el gasto pasa a `previsto` (o se quita el enlace) | Quasi vuelve a **54,00** |
+| F17 | Un pago de Netflix (recurrente sin cuotas) de 8,99 `cobrado` enlazado como aportación extra a Termi | Termi 9 + 8,99 = **17,99**; Quasi no cambia |

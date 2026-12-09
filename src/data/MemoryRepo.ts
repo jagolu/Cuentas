@@ -292,6 +292,7 @@ export class MemoryRepo implements Repo {
       pay_group: null,
       covers_movement_id: null,
       validated: false,
+      extra_jar_id: null,
       created_at: this.timestamp(),
     }));
     this.state.months.push(month);
@@ -370,6 +371,11 @@ export class MemoryRepo implements Repo {
     if (debt_payment_id && !this.state.debt_payments.some((p) => p.id === debt_payment_id)) {
       throw new Error(`No existe el abono ${debt_payment_id}.`);
     }
+    const extra_jar_id =
+      input.extra_jar_id !== undefined ? input.extra_jar_id : (existing?.extra_jar_id ?? null);
+    if (extra_jar_id && !this.state.recurring.some((r) => r.id === extra_jar_id)) {
+      throw new Error(`No existe la hucha ${extra_jar_id}.`);
+    }
     const sameCategory = existing !== undefined && existing.category_id === input.category_id;
     // Gasto pagado por otra persona: no puede bajar de su parte ni pasar a ingreso (spec 07 §8).
     const cover = existing ? coverOf(this.state.movements, existing.id) : undefined;
@@ -395,6 +401,7 @@ export class MemoryRepo implements Repo {
       pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
       covers_movement_id: existing?.covers_movement_id ?? null,
       validated: existing?.validated ?? false,
+      extra_jar_id,
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
@@ -475,6 +482,7 @@ export class MemoryRepo implements Repo {
         pay_group: group,
         covers_movement_id: expense.id,
         validated: false,
+        extra_jar_id: null,
         created_at: this.timestamp(),
       });
       expense.pay_group = group;
@@ -640,7 +648,8 @@ export class MemoryRepo implements Repo {
     return clone(
       this.state.movements.flatMap((m) => {
         const ym = ymById.get(m.month_id);
-        return m.recurring_id !== null && ym !== undefined ? [{ ...m, ym }] : [];
+        const jar = m.recurring_id !== null || m.extra_jar_id !== null;
+        return jar && ym !== undefined ? [{ ...m, ym }] : [];
       }),
     );
   }
@@ -742,6 +751,8 @@ export class MemoryRepo implements Repo {
     this.state.recurring = this.state.recurring.filter((r) => !ids.has(r.id));
     for (const m of this.state.movements) {
       if (m.recurring_id && ids.has(m.recurring_id)) m.recurring_id = null;
+      // Y las aportaciones extra se quedan sin hucha (on delete set null, 0014).
+      if (m.extra_jar_id && ids.has(m.extra_jar_id)) m.extra_jar_id = null;
     }
     // La deuda que pagaba se queda sin hucha (on delete set null, 0012).
     for (const d of this.state.debts) {
@@ -828,6 +839,8 @@ export class MemoryRepo implements Repo {
         covers_movement_id: m.covers_movement_id ?? null,
         // Y antes de la 0011.
         validated: m.validated ?? false,
+        // Y antes de la 0014.
+        extra_jar_id: m.extra_jar_id ?? null,
       }));
       // Y antes de la 0012.
       state.debts = state.debts.map((d) => ({ ...d, recurring_id: d.recurring_id ?? null }));

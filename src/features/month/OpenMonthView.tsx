@@ -37,6 +37,8 @@ interface Loaded {
   /** Deudas y abonos: "Lo pagué por otra persona" (spec 07 §8). */
   debts: Debt[];
   debtPayments: DebtPayment[];
+  /** Abonos que ya tienen movimiento en algún mes ("Es un pago de Atrasos", spec 07 §11). */
+  linkedPaymentIds: string[];
   /** Saldo de cada hucha hasta este mes (spec 01 §7). */
   jarBalances: Map<string, number>;
 }
@@ -75,24 +77,40 @@ export function OpenMonthView({
       repo.listRecurring(),
       repo.listDebts(),
       repo.listDebtPayments(),
+      repo.listDebtMovements(),
       repo.listJarMovements(),
     ])
-      .then(([data, settings, preview, concepts, recurring, debts, debtPayments, jarMovements]) => {
-        if (cancelled) return;
-        setLoaded({
+      .then(
+        ([
           data,
-          savingsDefault: settings.savings_default,
-          checkpointId: settings.bank_checkpoint_id,
-          // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
-          previousResto: preview.prev ? preview.plan.month.carry_over : null,
+          settings,
+          preview,
           concepts,
-          recurring: new Map(recurring.map((r) => [r.id, r])),
+          recurring,
           debts,
           debtPayments,
-          jarBalances: jarBalances(recurring, jarMovements, debts, month.ym),
-        });
-        setError(false);
-      })
+          debtMovements,
+          jarMovements,
+        ]) => {
+          if (cancelled) return;
+          setLoaded({
+            data,
+            savingsDefault: settings.savings_default,
+            checkpointId: settings.bank_checkpoint_id,
+            // previewNewMonth calcula el resto actual del mes existente más reciente anterior.
+            previousResto: preview.prev ? preview.plan.month.carry_over : null,
+            concepts,
+            recurring: new Map(recurring.map((r) => [r.id, r])),
+            debts,
+            debtPayments,
+            linkedPaymentIds: debtMovements.flatMap((m) =>
+              m.debt_payment_id ? [m.debt_payment_id] : [],
+            ),
+            jarBalances: jarBalances(recurring, jarMovements, debts, month.ym),
+          });
+          setError(false);
+        },
+      )
       .catch(() => {
         if (!cancelled) setError(true);
       });
@@ -230,6 +248,7 @@ export function OpenMonthView({
           recurring={loaded.recurring}
           debts={loaded.debts}
           debtPayments={loaded.debtPayments}
+          linkedPaymentIds={loaded.linkedPaymentIds}
           onSetFirst={setFirstMovement}
           onClose={() => setForm(null)}
           onDone={() => {

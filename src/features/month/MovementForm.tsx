@@ -3,7 +3,7 @@ import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Segmented } from '../../components/Segmented';
-import { saveMovementWithCover } from '../../data/coverActions';
+import { saveMovementWithLinks } from '../../data/linkActions';
 import { useRepo } from '../../data/RepoContext';
 import type {
   Category,
@@ -12,18 +12,21 @@ import type {
   CoverTarget,
   Debt,
   DebtPayment,
+  LinkFormValues,
   Month,
   Movement,
   MovementFormValues,
   MovementKind,
   MovementStatus,
-  RecurringById,
+  PaymentLink,
+  Recurring,
 } from '../../domain';
 import {
   amountForKindChange,
   amountText,
   NEW_COVER_DEBT,
   canCover,
+  canLinkPayment,
   coverDebtOptions,
   coverOf,
   coverShare,
@@ -32,10 +35,18 @@ import {
   parseCoverForm,
   defaultMovementDate,
   emptyMovementForm,
+  hasLinkOptions,
   kindForAmountChange,
+  linkOptions,
+  linkPreview,
+  linkValue,
   monthDateRange,
   movementToForm,
+  parseLinkForm,
+  parseLinkValue,
   parseMovementForm,
+  savedLinkOf,
+  ymFromDate,
 } from '../../domain';
 import { useOfferReplan } from '../atrasos/ReplanProvider';
 import { readLastCategory, rememberLastCategory } from './lastCategory';
@@ -52,10 +63,13 @@ interface Props {
   checkpointId: string | null;
   /** Movimientos del mes: de ahí sale la compensación de un gasto pagado por otra persona. */
   movements: Movement[];
-  recurring: RecurringById;
-  /** Para "Lo pagué por otra persona" (spec 07 §8). */
+  /** Recurrentes por id: qué es hucha y a qué huchas se puede aportar (spec 07 §11). */
+  recurring: ReadonlyMap<string, Recurring>;
+  /** Para "Lo pagué por otra persona" (spec 07 §8) y "Es un pago de Atrasos" (§11). */
   debts: Debt[];
   debtPayments: DebtPayment[];
+  /** Abonos que ya tienen movimiento en algún mes: no se pueden volver a enlazar. */
+  linkedPaymentIds: string[];
   /** Marca (id) o quita (null) el primer gasto imputado del mes. */
   onSetFirst(id: string | null): Promise<void>;
   /** Se guardó, borró o marcó algo: recargar y cerrar. */
@@ -94,6 +108,7 @@ export function MovementForm({
   recurring,
   debts,
   debtPayments,
+  linkedPaymentIds,
   onSetFirst,
   onDone,
   onClose,
@@ -130,6 +145,13 @@ export function MovementForm({
   const debtOptions = coverDebtOptions(debts);
   const savedDebt = debts.find((d) => d.id === saved?.debt_id);
 
+  // Pago ya hecho (spec 07 §11): abono o hucha que paga, guardado y en el bloque.
+  const savedLink: PaymentLink | null = movement ? savedLinkOf(movement, recurring) : null;
+  const [link, setLink] = useState<LinkFormValues>(() => ({
+    on: savedLink !== null,
+    value: savedLink ? linkValue(savedLink) : '',
+  }));
+
   const editing = Boolean(movement);
   const readOnly = month.closed;
 
@@ -145,9 +167,41 @@ export function MovementForm({
     : (values.kind === 'ingreso' ? -1 : 1) * Math.abs(parseAmount(values.amount));
   const coverResult = parseCoverForm(cover, signedAmount, saved?.amount ?? null, debts);
   const coverErrors = attempted && !coverResult.ok ? coverResult.errors : {};
-  // El bloque sale en gastos que se pueden enlazar, o si ya estaba enlazado (para quitarlo).
+  const linkOpts = linkOptions(
+    values.kind,
+    debts,
+    debtPayments,
+    linkedPaymentIds,
+    [...recurring.values()],
+    ymFromDate(),
+    savedLink,
+  );
+  const linkResult = parseLinkForm(
+    link,
+    values.kind,
+    values.status,
+    savedLink,
+    debts,
+    debtPayments,
+  );
+  const linkError = attempted && !linkResult.ok ? linkResult.error : undefined;
+  const linkNote = link.on
+    ? linkPreview(parseLinkValue(link.value), signedAmount, debts, debtPayments)
+    : null;
+  // Los dos bloques se excluyen: con uno marcado (o guardado), el otro no sale.
+  // El de otra persona sale en gastos que se pueden enlazar, o si ya estaba enlazado (para quitarlo).
   const showCover =
-    saved !== null || (values.kind === 'gasto' && (!movement || canCover(movement, recurring)));
+    saved !== null ||
+    (savedLink === null &&
+      !link.on &&
+      values.kind === 'gasto' &&
+      (!movement || canCover(movement, recurring)));
+  // El de Atrasos, en pagos cobrados o internos (o si ya está marcado, para ver el error).
+  const showLink =
+    savedLink !== null ||
+    (!cover.on &&
+      canLinkPayment(movement, recurring, saved !== null) &&
+      (values.status !== 'previsto' || link.on));
   const { min, max } = monthDateRange(month.ym);
   const set = <K extends keyof MovementFormValues>(key: K, v: MovementFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
@@ -174,11 +228,14 @@ export function MovementForm({
   function handleSubmit() {
     setAttempted(true);
     // Si el bloque no se ve (p. ej. un ingreso nuevo), no cuenta lo que se marcó en él.
-    if (!result.ok || (showCover && !coverResult.ok) || readOnly) return;
+    if (!result.ok || (showCover && !coverResult.ok) || (showLink && !linkResult.ok) || readOnly) {
+      return;
+    }
     const value = result.value;
     const nextCover: CoverTarget | null = showCover && coverResult.ok ? coverResult.value : null;
+    const nextLink: PaymentLink | null = showLink && linkResult.ok ? linkResult.value : null;
     void run(async () => {
-      const id = await saveMovementWithCover(
+      const id = await saveMovementWithLinks(
         repo,
         {
           id: movement?.id,
@@ -186,8 +243,8 @@ export function MovementForm({
           recurring_id: movement?.recurring_id ?? null,
           ...value,
         },
-        nextCover,
-        saved,
+        { next: nextCover, saved },
+        { next: nextLink, saved: savedLink },
       );
       if (!editing) rememberLastCategory(value.category_id);
       // Si es un abono que se pagó de menos, se ofrece replanificar.
@@ -209,6 +266,15 @@ export function MovementForm({
             ? (debtOptions.open[0]?.id ?? '')
             : '';
       return { ...prev, on, share, debtId: prev.debtId || only };
+    });
+  }
+
+  function toggleLink(on: boolean) {
+    setLink((prev) => {
+      // Si solo hay una opción, sale elegida.
+      const all = [...linkOpts.debts.flatMap((g) => g.options), ...linkOpts.jars];
+      const only = all.length === 1 ? (all[0]?.value ?? '') : '';
+      return { on, value: prev.value || only };
     });
   }
 
@@ -422,6 +488,74 @@ export function MovementForm({
                 <p className="summary__warn" role="status">
                   Al guardar se quitará la parte de {savedDebt?.name ?? 'esa persona'} (
                   {eur(saved.amount)}) de lo que te debe.
+                </p>
+              )}
+            </div>
+          )}
+
+          {showLink && (
+            <div className="cover-box">
+              <Checkbox
+                label={
+                  values.kind === 'gasto'
+                    ? 'Es un pago de Atrasos o de una hucha'
+                    : 'Es un cobro de Atrasos'
+                }
+                hint={
+                  hasLinkOptions(linkOpts)
+                    ? values.kind === 'gasto'
+                      ? 'Paga un abono pendiente de lo que debes, o es una aportación extra a una hucha.'
+                      : 'Cobra un abono pendiente de alguien que te debe.'
+                    : 'No hay abonos pendientes ni huchas para enlazar.'
+                }
+                checked={link.on}
+                disabled={!link.on && !hasLinkOptions(linkOpts)}
+                onChange={toggleLink}
+              />
+              {link.on && (
+                <div className="field">
+                  <label className="field__label" htmlFor={`${ids}-link`}>
+                    Qué paga
+                  </label>
+                  <select
+                    id={`${ids}-link`}
+                    className="field__input"
+                    value={link.value}
+                    onChange={(e) => setLink((prev) => ({ ...prev, value: e.target.value }))}
+                    aria-invalid={Boolean(linkError) || undefined}
+                  >
+                    {!link.value && <option value="">Elige qué paga</option>}
+                    {linkOpts.debts.map((g) => (
+                      <optgroup key={g.debt.id} label={g.debt.name}>
+                        {g.options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    {linkOpts.jars.length > 0 && (
+                      <optgroup label="Huchas (aportación extra)">
+                        {linkOpts.jars.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                  {linkError ? (
+                    <span className="form-error">{linkError}</span>
+                  ) : (
+                    linkNote && <span className="month-settings__hint">{linkNote}</span>
+                  )}
+                </div>
+              )}
+              {!link.on && savedLink && (
+                <p className="summary__warn" role="status">
+                  {savedLink.kind === 'abono'
+                    ? 'Al guardar se quitará el enlace y el abono volverá a pendiente.'
+                    : 'Al guardar se quitará el enlace con la hucha.'}
                 </p>
               )}
             </div>
