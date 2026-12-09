@@ -8,6 +8,7 @@ import {
   isJarMovement,
   movementAmountText,
   movementItemKey,
+  savedLinkOf,
 } from '../../domain';
 
 /** Lo que hace falta para pintar las marcas de un movimiento. */
@@ -48,6 +49,8 @@ export function MovementMarkIcons({
   movement: Movement;
   marks: MovementMarksInfo;
 }) {
+  // Pago ya hecho enlazado a un abono o a una hucha (spec 07 §11).
+  const link = savedLinkOf(m, marks.recurring);
   return (
     <>
       {m.id === marks.firstId && (
@@ -62,6 +65,15 @@ export function MovementMarkIcons({
       )}
       {m.covers_movement_id && (
         <span className="mov__link" role="img" aria-label="Parte de otra persona">
+          🔗
+        </span>
+      )}
+      {link && (
+        <span
+          className="mov__link"
+          role="img"
+          aria-label={link.kind === 'hucha' ? 'Aportación a una hucha' : 'Pago de Atrasos'}
+        >
           🔗
         </span>
       )}

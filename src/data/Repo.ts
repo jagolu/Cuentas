@@ -35,6 +35,8 @@ export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
  * pagado por otra persona lo conserva aunque cambie de categoría, spec 07 §8).
  * `covers_movement_id` no se indica nunca: las compensaciones las crea `setMovementCover`.
  * `validated` tampoco: `false` al crear y, al editar, se conserva (se cambia con `setValidated`).
+ * `extra_jar_id` (aportación extra a una hucha, spec 07 §11) como `debt_payment_id`: sin indicar,
+ * `null` al crear y al editar se conserva.
  */
 export type MovementInput = Omit<
   Movement,
@@ -45,9 +47,11 @@ export type MovementInput = Omit<
   | 'pay_group'
   | 'covers_movement_id'
   | 'validated'
+  | 'extra_jar_id'
 > & {
   id?: string;
   debt_payment_id?: string | null;
+  extra_jar_id?: string | null;
 };
 /**
  * `recurring_id` no se indica: al crear vale `null` y al editar se conserva (se cambia con

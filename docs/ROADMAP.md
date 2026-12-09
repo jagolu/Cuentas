@@ -86,8 +86,12 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 - [x] Pago por otra persona: en el formulario de movimiento de Mes, enlazar un gasto a una deuda "me deben" (p. ej. 30 € de la cena de Carlos). La app crea en el mismo mes y categoría un ingreso de −30 € para que no cuente como gasto propio, suma 30 € a la deuda (abono negativo) y junta los dos pagos en un grupo azul de forma automática.
 - [x] Deuda pagada con una hucha: una deuda "debo" se enlaza a una hucha (recurrente con N cuotas) y cada cuota de la hucha cuenta como abono de esa deuda.
 
+## Fase 13b · Enlazar un pago ya hecho (diciembre 2026)
+- [x] Spec 07 §11: enlazar un movimiento cobrado del Mes a un abono pendiente o a una hucha (aportación extra), con sus casos de prueba.
+- [x] Dominio, migración `0013_aportacion_extra_hucha.sql`, repos y bloque "Es un pago de Atrasos o de una hucha" en el formulario de movimiento.
+
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
-- [ ] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
+- [ ] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
 - [ ] Dominio + pantalla: saldo por hucha y por superhucha.
 
 ## Fase 15 · Histórico: gráficos y exportar (diciembre 2026)

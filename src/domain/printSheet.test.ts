@@ -61,6 +61,7 @@ const mov = (concept: string, amount: number, extra: Partial<Movement> = {}): Mo
     pay_group: null,
     covers_movement_id: null,
     validated: false,
+    extra_jar_id: null,
     created_at: `2026-11-01T00:00:${String(seq).padStart(2, '0')}Z`,
     ...extra,
   };

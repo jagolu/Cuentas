@@ -287,3 +287,75 @@ Las cuotas enlazadas siguen las reglas de sincronización de §5 sin cambios: "C
 - Que otra persona pague algo mío (aumentar una deuda `debo` desde el Mes): se apunta a mano como abono negativo, como hasta ahora.
 - Repartir un mismo gasto entre varias personas: un gasto se enlaza a una sola deuda. Para dos personas se parte el gasto en dos movimientos.
 - Saldo acumulado de las huchas: es la fase 14.
+
+---
+
+# Ampliación (fase 13b): enlazar un pago ya hecho
+
+## 11. Enlazar un pago ya hecho
+
+A veces el pago de un atraso no pasa por su previsto "(abono)": por ejemplo, hago a César una transferencia de 50 € y la apunto en el Mes como un gasto normal, ya `cobrado`. Hasta ahora había que marcar además el abono como pagado en Atrasos, apuntando lo mismo dos veces. Lo mismo pasa con una aportación a una hucha fuera de su cuota.
+
+### 11.1 Qué se puede enlazar
+
+En el formulario de movimiento del Mes, bloque **"Es un pago de Atrasos o de una hucha"** (casilla). Sale si:
+- el movimiento está **`cobrado` o `interno`** (un previsto ya tiene su propio camino: "Añadir al mes"),
+- no es una cuota de hucha (recurrente con `installments`), ni una compensación, ni un gasto con "Lo pagué por otra persona" (los dos bloques se excluyen: al marcar uno, el otro se oculta),
+- no tiene ya un abono enlazado de otra forma (si tiene uno, el bloque sale marcado: ver §11.3),
+- y el mes no está cerrado.
+
+Al marcarla aparece **"Qué paga"**, un desplegable con:
+- **Abonos** pendientes **sin movimiento** (en ningún mes) de las deudas **abiertas**, agrupados por deuda: *"diciembre 2026 · 50,00 €"*, con *"· atrasado"* si su mes ya pasó. Un **gasto** solo ve las deudas **`debo`**; un **ingreso**, solo las **`me_deben`** (Carlos me paga). Los abonos con previsto "(abono)" no salen: ese previsto ya es su pago.
+- **Huchas** (solo para gastos): los recurrentes **activos** con `installments` y **no aplazados**, como **aportación extra**.
+
+Si no hay nada que enlazar, la casilla sale desactivada con el texto *"No hay abonos pendientes ni huchas para enlazar."*
+
+### 11.2 Qué hace
+
+**Abono:** el movimiento toma `debt_payment_id` = el abono y se aplica la sincronización de §5, sin nada nuevo:
+- Importe igual que el abono → el abono pasa a **`pagado`**.
+- **Menor** → el abono sigue pendiente y se ofrece **Replanificar** con `pagadoReal` = el importe (como E2).
+- **Mayor** → el abono pasa a `pagado` con el importe y el exceso se descuenta de los pendientes posteriores (§3).
+- El abono **no cambia de mes**: un atrasado de noviembre pagado en diciembre se queda en noviembre, ya pagado.
+
+Debajo del desplegable se ve qué va a pasar: *"El abono pasará a pagado (50,00 €)."*, *"Faltan 20,00 €: después podrás replanificarlos."* o *"Sobran 20,00 €: se descuentan de los abonos siguientes."*
+
+**Hucha (aportación extra):** el movimiento toma `extra_jar_id` = la hucha. Es solo un enlace: la cuota prevista de ese mes **no cambia**, ni su número (3/10), ni los cálculos del Mes (el gasto cuenta en su categoría como cualquier otro). El saldo de la hucha (fase 14) sumará también estas aportaciones.
+
+### 11.3 Después de enlazar
+
+| Acción | Resultado |
+|---|---|
+| Abrir un movimiento enlazado | El bloque sale marcado con lo que paga (aunque el abono ya esté pagado y no salga en la lista). |
+| Cambiar "Qué paga" a otro abono | El nuevo se sincroniza como en §11.2 y el anterior vuelve a **`pendiente`** con su importe actual. |
+| Desmarcar la casilla (**"Quitar enlace"**) | Abono: el movimiento pierde el enlace y el abono vuelve a **`pendiente`** con su importe actual (si se había replanificado, lo replanificado se queda). Hucha: solo se quita `extra_jar_id`. El movimiento no cambia. |
+| Cambiar el importe o el estado de un movimiento enlazado a un abono ya pagado | Nada cambia en el abono (como hasta ahora). |
+| Borrar el movimiento | Abono: se queda como esté (como hasta ahora). Hucha: nada. |
+| Borrar la hucha (Ajustes) | `extra_jar_id` → null por la FK. El gasto se queda. |
+| En el Mes | El movimiento lleva un 🔗 (*"Pago de Atrasos"* o *"Aportación a una hucha"*). |
+
+Errores: casilla marcada sin elegir → *"Elige qué paga."*; enlace nuevo con el movimiento `previsto` → *"Solo se puede enlazar un pago cobrado o interno."*; signo que no cuadra (un ingreso con un abono de lo que debes, o con una hucha) → *"Un gasto solo puede pagar lo que debes o una hucha; un ingreso, lo que te deben."*.
+
+### 11.4 Datos y dominio
+
+- Migración **`0013_aportacion_extra_hucha.sql`**: `movements.extra_jar_id uuid` → FK `recurring(id)` **`on delete set null`**. `open_month` y `set_movement_cover` no cambian (la columna nace null). `exportAll` la incluye sin más.
+- Enlazar con un abono no cambia el esquema: es `saveMovement` con `debt_payment_id`.
+- Dominio puro en `src/domain/paymentLink.ts`, con tests: qué movimientos pueden enlazarse, opciones del desplegable, validación, texto de lo que va a pasar y el enlace guardado de un movimiento.
+- `data/linkActions.ts` guarda el movimiento con el enlace (encima de `saveMovementWithCover`) y devuelve a `pendiente` el abono que se suelta.
+
+### 11.5 Casos de prueba (`ym = 202612`)
+
+César `debo` 250 sin hucha, con abonos `pendiente` de 50 en 202611 (atrasado) y 50 en 202612, ninguno con movimiento. Carlos como en B1.
+
+| # | Datos | Resultado |
+|---|---|---|
+| H1 | Gasto "Transferencia César" 50 `cobrado` en 202612, enlazado al abono de 202611 | Abono 202611 `pagado` 50 (sigue en 202611); `atrasado` 0; resto 200 |
+| H2 | Como H1, pero el gasto es 30 | El abono sigue pendiente y se ofrece Replanificar con 30 (faltan 20) |
+| H3 | Como H1, pero el gasto es 70 | Abono 202611 `pagado` 70; el de 202612 baja a 30; resto 180 |
+| H4 | Ingreso −40 `cobrado` y Carlos con un pendiente de 40 sin movimiento | Abono `pagado` 40. Un gasto no ve a Carlos en la lista, y un ingreso no ve a César ni las huchas |
+| H5 | El abono de 202612 tiene su previsto "César (abono)" | No sale en la lista |
+| H6 | Tras H1, "Quitar enlace" | El gasto se queda sin enlace; abono 202611 `pendiente` 50; resto 250 |
+| H7 | Gasto 30 `cobrado` "Extra viaje" enlazado a la hucha "Viaje" | `extra_jar_id` = Viaje; la cuota de "Viaje" del mes no cambia; la categoría suma 30 como cualquier gasto |
+| H8 | Gasto `previsto` con la casilla marcada | No se guarda: "Solo se puede enlazar un pago cobrado o interno." |
+| H9 | Tras H7, se borra la hucha "Viaje" | El gasto se queda, con `extra_jar_id` null |
+| H10 | Cuota de una hucha, compensación "(su parte)" o gasto con "Lo pagué por otra persona" | El bloque no sale |

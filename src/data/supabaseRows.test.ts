@@ -220,6 +220,8 @@ describe('filas de Supabase → tipos del dominio', () => {
       covers_movement_id: null,
       // Ni la de la 0011: sin validar.
       validated: false,
+      // Ni la de la 0013: sin aportación extra.
+      extra_jar_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
     });
     expect(toMovement({ id: 'x2', debt_payment_id: 'p1' }).debt_payment_id).toBe('p1');
@@ -227,6 +229,7 @@ describe('filas de Supabase → tipos del dominio', () => {
     expect(toMovement({ id: 'x4', pay_group: 'Amazon' }).pay_group).toBe('Amazon');
     expect(toMovement({ id: 'x5', covers_movement_id: 'g' }).covers_movement_id).toBe('g');
     expect(toMovement({ id: 'x6', validated: true }).validated).toBe(true);
+    expect(toMovement({ id: 'x7', extra_jar_id: 'j' }).extra_jar_id).toBe('j');
   });
 
   it('deuda: total numeric, nota y categoría vacías', () => {

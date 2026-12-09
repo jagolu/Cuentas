@@ -31,6 +31,7 @@ const mov = (
   pay_group: null,
   covers_movement_id: null,
   validated: false,
+  extra_jar_id: null,
   created_at: `2026-12-01T00:00:0${id.length}Z`,
 });
 
