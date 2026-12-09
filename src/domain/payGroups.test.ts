@@ -28,6 +28,7 @@ const mov = (id: string, amount: number, extra: Partial<Movement> = {}): Movemen
   sort: 0,
   pay_group: null,
   covers_movement_id: null,
+  validated: false,
   created_at: '2026-12-01T00:00:00Z',
   ...extra,
 });

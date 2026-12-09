@@ -15,6 +15,8 @@ Pantalla de bienvenida con dos botones: **"Cargar mi configuración del Excel"**
 ## Mes (`/mes/202612`)
 Cabecera: `+  ‹  diciembre 2026  ›  ⚙`: flechas para mes anterior y siguiente, un botón ⚙ con los ajustes del mes y, a la izquierda, un botón **«+» / «−»** (solo con el mes abierto). Si hay algo desplegado (una categoría, una superhucha o un grupo de pagos) muestra «−» y lo oculta todo; si no, muestra «+» y lo despliega todo, también las superhuchas y los grupos de dentro de cada categoría. Después se puede seguir abriendo o cerrando cada fila a mano.
 
+Bajo el ⚙ hay un botón **✓ «Validar pagos»** (solo con el mes abierto) para repasar el mes con el extracto del banco (migración 0011, `movements.validated`). Abre una lista con los pagos del mes **sin validar**, del más antiguo al más reciente (por fecha y, el mismo día, por orden de alta), con "Quedan N por validar". Cada pago sale suelto (sin grupos de pagos ni superhuchas) con sus colores (punto de estado, lila si es hucha, "1.º", 🚩 y 🔗), el concepto, la fecha, el nombre de su **categoría** y el importe. El botón **✓** (44 px) lo marca como validado y lo quita de la lista; "Deshacer" devuelve el último. Desde aquí no se editan ni se borran pagos. En un mes cerrado la lista es de solo lectura (sin ✓). Validar no cambia ningún cálculo ni la pantalla Banco.
+
 **Si el mes no existe:** tarjeta "Este mes aún no está abierto" con una vista previa del arrastre del mes anterior, el número de recurrentes, los abonos de deudas que entran como previstos (número e importe, si hay alguno; spec 07 §5) y el total esperado. Botón **"Abrir diciembre 2026"**.
 
 **Si existe:**

@@ -146,6 +146,60 @@ describe('MemoryRepo (humo)', () => {
     expect(await groupOf(a)).toBeNull();
   });
 
+  it('validar: nace sin validar, se conserva al editar y se puede deshacer', async () => {
+    const storage = fakeStorage();
+    const repo = new MemoryRepo({ storage });
+    await repo.seedFromExcel();
+    const month = await repo.openMonth(202612);
+    const data = await repo.monthData(month);
+    // Los previstos que crea abrir el mes nacen sin validar.
+    expect(data.movements.length).toBeGreaterThan(0);
+    expect(data.movements.every((m) => !m.validated)).toBe(true);
+
+    const base = {
+      month_id: month.id,
+      category_id: data.categories[0]?.id ?? '',
+      date: '2026-12-03',
+      status: 'cobrado',
+      recurring_id: null,
+    } as const;
+    const a = await repo.saveMovement({ ...base, amount: 62.35, concept: 'Súper' });
+    const b = await repo.saveMovement({ ...base, amount: -20, concept: 'Devolución' });
+    const validatedOf = async (id: string) => (await repo.getMovement(id))?.validated;
+    expect(await validatedOf(a)).toBe(false);
+
+    await repo.setValidated([a, b], true);
+    expect(await validatedOf(a)).toBe(true);
+    expect(await validatedOf(b)).toBe(true);
+
+    // Editarlo lo conserva y no cambia el importe del resumen.
+    await repo.saveMovement({ ...base, id: a, amount: 62.4, concept: 'Súper' });
+    const after = await repo.getMovement(a);
+    expect(after?.validated).toBe(true);
+    expect(after?.amount).toBe(62.4);
+
+    // Deshacer y persistencia en el almacenamiento.
+    await repo.setValidated([b], false);
+    const reloaded = new MemoryRepo({ storage });
+    expect((await reloaded.getMovement(a))?.validated).toBe(true);
+    expect((await reloaded.getMovement(b))?.validated).toBe(false);
+  });
+
+  it('datos del modo demo de antes de la 0011: sin validar', async () => {
+    const storage = fakeStorage();
+    const repo = new MemoryRepo({ storage });
+    await repo.seedFromExcel();
+    await repo.openMonth(202612);
+    const raw = JSON.parse(storage.data.get('cuentas-demo') ?? '{}') as {
+      movements: Record<string, unknown>[];
+    };
+    for (const m of raw.movements) delete m.validated;
+    storage.data.set('cuentas-demo', JSON.stringify(raw));
+    const month = await new MemoryRepo({ storage }).getMonth(202612);
+    const data = month ? await new MemoryRepo({ storage }).monthData(month) : null;
+    expect(data?.movements.every((m) => m.validated === false)).toBe(true);
+  });
+
   it('si el almacenamiento está corrupto, empieza vacío', async () => {
     const storage = fakeStorage();
     storage.data.set('cuentas-demo', '{no es json');

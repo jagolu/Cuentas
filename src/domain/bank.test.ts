@@ -30,6 +30,7 @@ const mov = (
   sort: 0,
   pay_group: null,
   covers_movement_id: null,
+  validated: false,
   created_at: '2026-12-01T10:00:00.000Z',
   ...extra,
 });

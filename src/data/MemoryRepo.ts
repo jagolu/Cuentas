@@ -285,6 +285,7 @@ export class MemoryRepo implements Repo {
       sort: 0,
       pay_group: null,
       covers_movement_id: null,
+      validated: false,
       created_at: this.timestamp(),
     }));
     this.state.months.push(month);
@@ -382,6 +383,7 @@ export class MemoryRepo implements Repo {
         : nextMovementSort(this.state.movements, input.month_id, input.category_id),
       pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
       covers_movement_id: existing?.covers_movement_id ?? null,
+      validated: existing?.validated ?? false,
       created_at: existing?.created_at ?? this.timestamp(),
     };
     upsert(this.state.movements, row);
@@ -461,6 +463,7 @@ export class MemoryRepo implements Repo {
         sort: expense.sort,
         pay_group: group,
         covers_movement_id: expense.id,
+        validated: false,
         created_at: this.timestamp(),
       });
       expense.pay_group = group;
@@ -483,6 +486,14 @@ export class MemoryRepo implements Repo {
     const wanted = new Set(ids);
     for (const m of this.state.movements) {
       if (wanted.has(m.id)) m.pay_group = pay_group;
+    }
+    this.persist();
+  }
+
+  async setValidated(ids: string[], validated: boolean): Promise<void> {
+    const wanted = new Set(ids);
+    for (const m of this.state.movements) {
+      if (wanted.has(m.id)) m.validated = validated;
     }
     this.persist();
   }
@@ -738,6 +749,8 @@ export class MemoryRepo implements Repo {
         pay_group: m.pay_group ?? null,
         // Y antes de la 0010.
         covers_movement_id: m.covers_movement_id ?? null,
+        // Y antes de la 0011.
+        validated: m.validated ?? false,
       }));
       state.recurring = state.recurring.map((r) => ({
         ...r,

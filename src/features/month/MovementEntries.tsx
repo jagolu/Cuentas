@@ -40,27 +40,42 @@ interface EntryProps {
   onEdit(m: Movement): void;
 }
 
+/** Marcas delante del concepto: primer gasto (amarillo), marcador del banco y parte de otro. */
+export function MovementMarkIcons({
+  movement: m,
+  marks,
+}: {
+  movement: Movement;
+  marks: MovementMarksInfo;
+}) {
+  return (
+    <>
+      {m.id === marks.firstId && (
+        <span className="mov__first" role="img" aria-label="Primer gasto del mes">
+          1.º
+        </span>
+      )}
+      {m.id === marks.checkpointId && (
+        <span role="img" aria-label="Último revisado en el banco">
+          🚩{' '}
+        </span>
+      )}
+      {m.covers_movement_id && (
+        <span className="mov__link" role="img" aria-label="Parte de otra persona">
+          🔗
+        </span>
+      )}
+    </>
+  );
+}
+
 function MovementButton({ movement: m, marks, onEdit }: EntryProps) {
   const jar = isJarMovement(m, marks.recurring);
   return (
     <button className={`mov${jar ? ' mov--hucha' : ''}`} type="button" onClick={() => onEdit(m)}>
       <StatusDot status={m.status} />
       <span className="mov__concept">
-        {m.id === marks.firstId && (
-          <span className="mov__first" role="img" aria-label="Primer gasto del mes">
-            1.º
-          </span>
-        )}
-        {m.id === marks.checkpointId && (
-          <span role="img" aria-label="Último revisado en el banco">
-            🚩{' '}
-          </span>
-        )}
-        {m.covers_movement_id && (
-          <span className="mov__link" role="img" aria-label="Parte de otra persona">
-            🔗
-          </span>
-        )}
+        <MovementMarkIcons movement={m} marks={marks} />
         {m.concept}
       </span>
       <span className="mov__date">{dayMonth(m.date)}</span>

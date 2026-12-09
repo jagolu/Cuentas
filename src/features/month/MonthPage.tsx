@@ -15,8 +15,17 @@ export function MonthPage() {
   return <MonthBody key={ym} ym={ym} />;
 }
 
-/** `+ ‹ diciembre 2026 › ⚙`. El +/− y el ⚙ solo aparecen con el mes abierto. */
-function MonthHeader({ ym, onSettings }: { ym: number; onSettings?: () => void }) {
+interface HeaderProps {
+  ym: number;
+  onSettings?: () => void;
+  onValidate?: () => void;
+}
+
+/**
+ * `+ ‹ diciembre 2026 › ⚙` con ✓ (Validar) bajo el ⚙. El +/−, el ⚙ y el ✓ solo aparecen con el
+ * mes abierto.
+ */
+function MonthHeader({ ym, onSettings, onValidate }: HeaderProps) {
   return (
     <header className="month-nav">
       {onSettings ? (
@@ -32,14 +41,27 @@ function MonthHeader({ ym, onSettings }: { ym: number; onSettings?: () => void }
         ›
       </Link>
       {onSettings ? (
-        <button
-          className="month-nav__gear"
-          type="button"
-          onClick={onSettings}
-          aria-label="Ajustes del mes"
-        >
-          ⚙
-        </button>
+        <div className="month-nav__side">
+          <button
+            className="month-nav__gear"
+            type="button"
+            onClick={onSettings}
+            aria-label="Ajustes del mes"
+          >
+            ⚙
+          </button>
+          {onValidate && (
+            <button
+              className="month-nav__gear month-nav__validate"
+              type="button"
+              onClick={onValidate}
+              aria-label="Validar pagos"
+              title="Validar pagos"
+            >
+              ✓
+            </button>
+          )}
+        </div>
       ) : (
         <span className="month-nav__gear" aria-hidden="true" />
       )}
@@ -55,6 +77,7 @@ function MonthBody({ ym }: { ym: number }) {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [validateOpen, setValidateOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +100,7 @@ function MonthBody({ ym }: { ym: number }) {
         <MonthHeader
           ym={ym}
           onSettings={state.kind === 'open' ? () => setSettingsOpen(true) : undefined}
+          onValidate={state.kind === 'open' ? () => setValidateOpen(true) : undefined}
         />
         {state.kind === 'open' && state.month.closed && (
           <p className="month-closed" role="status">
@@ -123,6 +147,8 @@ function MonthBody({ ym }: { ym: number }) {
             onMonthChange={(month) => setState({ kind: 'open', month })}
             settingsOpen={settingsOpen}
             onCloseSettings={() => setSettingsOpen(false)}
+            validateOpen={validateOpen}
+            onCloseValidate={() => setValidateOpen(false)}
             onDeleted={() => {
               setSettingsOpen(false);
               setState({ kind: 'missing' });
