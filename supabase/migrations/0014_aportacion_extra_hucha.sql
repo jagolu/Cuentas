@@ -1,8 +1,8 @@
--- 0013 · Aportación extra a una hucha (spec 07 §11).
+-- 0014 · Aportación extra a una hucha (spec 07 §11).
 --
 -- movements.extra_jar_id: el movimiento (un gasto cobrado o interno) es una aportación extra a esa
 -- hucha, fuera de su cuota. Es solo un enlace: la cuota del mes no cambia ni cambian los cálculos.
--- La fase 14 (saldo de las huchas) la sumará. null en el resto de movimientos, también en los que
+-- El saldo de las huchas (fase 14, spec 01 §7) la suma. null en el resto de movimientos, también en los que
 -- crean open_month y set_movement_cover, que no la indican.
 --
 -- Borrar la hucha deja el gasto sin enlace (on delete set null).

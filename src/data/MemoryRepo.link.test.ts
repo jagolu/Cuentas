@@ -1,6 +1,6 @@
 // Enlazar un pago ya hecho en MemoryRepo (spec 07 §11.5, casos H1–H9). ym = 202612.
 import { describe, expect, it } from 'vitest';
-import { debtSummary, debtSyncFor } from '../domain';
+import { debtSummary, debtSyncFor, jarBalances } from '../domain';
 import type { PaymentLink } from '../domain';
 import { saveMovementWithLinks } from './linkActions';
 import { MemoryRepo } from './MemoryRepo';
@@ -136,6 +136,7 @@ describe('aportación extra a una hucha', () => {
       initial_status: 'previsto',
       jar_group: null,
       deferred: false,
+      initial_balance: 0,
       active: true,
       sort: 99,
     });
@@ -157,6 +158,26 @@ describe('aportación extra a una hucha', () => {
     // Editar el gasto sin tocar el bloque conserva el enlace.
     await repo.saveMovement({ ...expense(35, 'Extra viaje'), id });
     expect((await repo.getMovement(id))?.extra_jar_id).toBe(viaje);
+  });
+
+  it('H7 + saldo (spec 01 §7): la aportación extra suma al saldo de la hucha', async () => {
+    const { repo, viaje, expense, save } = await withJar();
+    const balance = async () => {
+      const [recurring, movements, debts] = await Promise.all([
+        repo.listRecurring(),
+        repo.listJarMovements(),
+        repo.listDebts(),
+      ]);
+      return jarBalances(recurring, movements, debts).get(viaje);
+    };
+    expect(await balance()).toBe(0);
+    const link: PaymentLink = { kind: 'hucha', jarId: viaje };
+    const id = await save(expense(30, 'Extra viaje'), link);
+    expect((await repo.listJarMovements()).find((m) => m.id === id)?.ym).toBe(YM);
+    expect(await balance()).toBe(30);
+    // Quitar el enlace la saca del saldo.
+    await save({ ...expense(30, 'Extra viaje'), id }, null, link);
+    expect(await balance()).toBe(0);
   });
 
   it('quitar el enlace', async () => {

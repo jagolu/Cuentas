@@ -6,9 +6,11 @@ import {
   dayMonth,
   groupMonthMovements,
   isJarMovement,
+  jarBalanceText,
   movementAmountText,
   movementItemKey,
   savedLinkOf,
+  sumJarBalances,
 } from '../../domain';
 
 /** Lo que hace falta para pintar las marcas de un movimiento. */
@@ -19,6 +21,17 @@ export interface MovementMarksInfo {
   firstId: string | null;
   /** Recurrentes por id: dicen qué es hucha (lila) y a qué superhucha pertenece. */
   recurring: RecurringById;
+  /**
+   * Saldo de cada hucha hasta el mes que se ve (spec 01 §7), por id de recurrente. Sin él, o sin
+   * la hucha en el mapa, no sale saldo.
+   */
+  jarBalances?: ReadonlyMap<string, number>;
+}
+
+/** "Llevas 54,00 €" bajo el concepto de una hucha o de una superhucha. */
+function JarBalance({ balance }: { balance: number | null | undefined }) {
+  if (balance == null) return null;
+  return <span className="mov__saldo">{jarBalanceText(balance)}</span>;
 }
 
 export function StatusDot({ status }: { status: MovementStatus }) {
@@ -89,6 +102,7 @@ function MovementButton({ movement: m, marks, onEdit }: EntryProps) {
       <span className="mov__concept">
         <MovementMarkIcons movement={m} marks={marks} />
         {m.concept}
+        {jar && m.recurring_id && <JarBalance balance={marks.jarBalances?.get(m.recurring_id)} />}
       </span>
       <span className="mov__date">{dayMonth(m.date)}</span>
       <AmountText amount={m.amount} />
@@ -115,6 +129,12 @@ function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }:
   const [open, setOpen] = useExpandable();
   const listId = useId();
   const canPay = onPay !== undefined && status === 'previsto';
+  const balance = marks.jarBalances
+    ? sumJarBalances(
+        movements.flatMap((m) => m.recurring_id ?? []),
+        marks.jarBalances,
+      )
+    : null;
   return (
     <>
       <div className="jar-head">
@@ -126,11 +146,14 @@ function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }:
           onClick={() => setOpen((o) => !o)}
         >
           <StatusDot status={status} />
-          <span className="mov__jar">
-            {open ? '▾' : '▸'} {name}
-            <span className="mov__count">
-              {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+          <span className="mov__jar-name">
+            <span className="mov__jar">
+              {open ? '▾' : '▸'} {name}
+              <span className="mov__count">
+                {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+              </span>
             </span>
+            <JarBalance balance={balance} />
           </span>
           <span />
           <AmountText amount={total} />

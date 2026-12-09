@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Debt, DebtPayment, Month, Movement, Recurring } from '../../domain';
+import { jarBalances } from '../../domain';
 import type { MovementMarksInfo } from './MovementEntries';
 import { JarPayForm } from '../bank/JarPayForm';
 import { CategoryList } from './CategoryList';
@@ -38,6 +39,8 @@ interface Loaded {
   debtPayments: DebtPayment[];
   /** Abonos que ya tienen movimiento en algún mes ("Es un pago de Atrasos", spec 07 §11). */
   linkedPaymentIds: string[];
+  /** Saldo de cada hucha hasta este mes (spec 01 §7). */
+  jarBalances: Map<string, number>;
 }
 
 /** Formulario abierto: nuevo (con categoría opcional) o edición de un movimiento. */
@@ -75,9 +78,20 @@ export function OpenMonthView({
       repo.listDebts(),
       repo.listDebtPayments(),
       repo.listDebtMovements(),
+      repo.listJarMovements(),
     ])
       .then(
-        ([data, settings, preview, concepts, recurring, debts, debtPayments, debtMovements]) => {
+        ([
+          data,
+          settings,
+          preview,
+          concepts,
+          recurring,
+          debts,
+          debtPayments,
+          debtMovements,
+          jarMovements,
+        ]) => {
           if (cancelled) return;
           setLoaded({
             data,
@@ -92,6 +106,7 @@ export function OpenMonthView({
             linkedPaymentIds: debtMovements.flatMap((m) =>
               m.debt_payment_id ? [m.debt_payment_id] : [],
             ),
+            jarBalances: jarBalances(recurring, jarMovements, debts, month.ym),
           });
           setError(false);
         },
@@ -142,6 +157,7 @@ export function OpenMonthView({
     checkpointId: loaded.checkpointId,
     firstId: month.first_movement_id,
     recurring: loaded.recurring,
+    jarBalances: loaded.jarBalances,
   };
 
   return (

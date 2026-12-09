@@ -133,6 +133,8 @@ export interface RecurringFormValues {
   jar_group: string;
   /** "Pago aplazado (ya lo pagué)" (solo huchas, spec 07). */
   deferred: boolean;
+  /** "Saldo inicial" (solo huchas que no son pagos aplazados, spec 01 §7). Vacío = 0. */
+  initial_balance: string;
   /** "Nace como": estado del movimiento al abrir un mes. */
   initial_status: MovementStatus;
   active: boolean;
@@ -160,6 +162,7 @@ export const emptyRecurringForm = (category_id: string, ym: number): RecurringFo
   start_ym: ymToMonthInput(ym),
   jar_group: '',
   deferred: false,
+  initial_balance: '',
   initial_status: 'previsto',
   active: true,
 });
@@ -173,6 +176,7 @@ export const recurringToForm = (r: Recurring, ym: number): RecurringFormValues =
   start_ym: ymToMonthInput(r.start_ym ?? ym),
   jar_group: r.jar_group ?? '',
   deferred: r.deferred,
+  initial_balance: r.initial_balance ? amountText(r.initial_balance) : '',
   initial_status: r.initial_status,
   active: r.active,
 });
@@ -192,6 +196,7 @@ export function parseRecurringForm(
   let start_ym: number | null = null;
   let jar_group: string | null = null;
   let deferred = false;
+  let initial_balance = 0;
   if (v.isFund) {
     deferred = v.deferred;
     const text = v.installments.trim();
@@ -200,6 +205,14 @@ export function parseRecurringForm(
     start_ym = monthInputToYm(v.start_ym);
     if (start_ym === null) errors.start_ym = 'Elige el mes de la cuota 1.';
     jar_group = v.jar_group.trim() || null;
+    if (!deferred) {
+      const text = v.initial_balance.trim();
+      initial_balance = text ? parseAmount(text) : 0;
+      if (!Number.isFinite(initial_balance)) errors.initial_balance = 'Escribe un importe.';
+      else if (r2(initial_balance) < 0) {
+        errors.initial_balance = 'El saldo inicial no puede ser negativo.';
+      }
+    }
   }
 
   return done(
@@ -212,6 +225,7 @@ export function parseRecurringForm(
       initial_status: v.initial_status,
       jar_group,
       deferred,
+      initial_balance: r2(initial_balance),
       active: v.active,
     },
     errors,

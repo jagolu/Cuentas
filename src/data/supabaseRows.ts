@@ -137,6 +137,7 @@ export const toRecurring = (r: Row): Recurring => ({
   initial_status: status(r.initial_status ?? 'previsto'),
   jar_group: strOrNull(r.jar_group),
   deferred: Boolean(r.deferred),
+  initial_balance: num(r.initial_balance),
   active: Boolean(r.active),
   sort: Number(r.sort) || 0,
 });
@@ -198,7 +199,7 @@ export const toMovement = (r: Row): Movement => ({
   covers_movement_id: strOrNull(r.covers_movement_id),
   // Antes de la migración 0011 no existe: sin validar.
   validated: r.validated === true,
-  // Antes de la migración 0013 no existe: sin aportación extra.
+  // Antes de la migración 0014 no existe: sin aportación extra.
   extra_jar_id: strOrNull(r.extra_jar_id),
   created_at: str(r.created_at),
 });

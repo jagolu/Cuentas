@@ -320,7 +320,7 @@ Si no hay nada que enlazar, la casilla sale desactivada con el texto *"No hay ab
 
 Debajo del desplegable se ve qué va a pasar: *"El abono pasará a pagado (50,00 €)."*, *"Faltan 20,00 €: después podrás replanificarlos."* o *"Sobran 20,00 €: se descuentan de los abonos siguientes."*
 
-**Hucha (aportación extra):** el movimiento toma `extra_jar_id` = la hucha. Es solo un enlace: la cuota prevista de ese mes **no cambia**, ni su número (3/10), ni los cálculos del Mes (el gasto cuenta en su categoría como cualquier otro). El saldo de la hucha (fase 14) sumará también estas aportaciones.
+**Hucha (aportación extra):** el movimiento toma `extra_jar_id` = la hucha. Es solo un enlace: la cuota prevista de ese mes **no cambia**, ni su número (3/10), ni los cálculos del Mes (el gasto cuenta en su categoría como cualquier otro). El saldo de la hucha (fase 14, spec 01 §7) suma también estas aportaciones mientras estén `cobrado` o `interno`; al quitar el enlace dejan de contar.
 
 ### 11.3 Después de enlazar
 
@@ -338,7 +338,7 @@ Errores: casilla marcada sin elegir → *"Elige qué paga."*; enlace nuevo con e
 
 ### 11.4 Datos y dominio
 
-- Migración **`0013_aportacion_extra_hucha.sql`**: `movements.extra_jar_id uuid` → FK `recurring(id)` **`on delete set null`**. `open_month` y `set_movement_cover` no cambian (la columna nace null). `exportAll` la incluye sin más.
+- Migración **`0014_aportacion_extra_hucha.sql`**: `movements.extra_jar_id uuid` → FK `recurring(id)` **`on delete set null`**. `open_month` y `set_movement_cover` no cambian (la columna nace null). `exportAll` la incluye sin más.
 - Enlazar con un abono no cambia el esquema: es `saveMovement` con `debt_payment_id`.
 - Dominio puro en `src/domain/paymentLink.ts`, con tests: qué movimientos pueden enlazarse, opciones del desplegable, validación, texto de lo que va a pasar y el enlace guardado de un movimiento.
 - `data/linkActions.ts` guarda el movimiento con el enlace (encima de `saveMovementWithCover`) y devuelve a `pendiente` el abono que se suelta.

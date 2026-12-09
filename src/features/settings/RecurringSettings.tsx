@@ -1,12 +1,21 @@
 import { useState } from 'react';
 import type { Category, Debt, Recurring } from '../../domain';
-import { debtOfJar, groupRecurringByCategory, movementAmountText, ymLabel } from '../../domain';
+import {
+  debtOfJar,
+  groupRecurringByCategory,
+  jarSettingsText,
+  movementAmountText,
+  ymFromDate,
+  ymLabel,
+} from '../../domain';
 import { RecurringForm } from './RecurringForm';
 
 interface Props {
   categories: Category[];
   recurring: Recurring[];
   debts: Debt[];
+  /** Saldo de cada hucha que lo tiene (spec 01 §7). */
+  balances: ReadonlyMap<string, number>;
   onChanged(): void;
   /** Recurrente cuyo formulario se abre al entrar (p. ej. desde un pago aplazado de Atrasos). */
   openId?: string | null;
@@ -19,6 +28,7 @@ export function RecurringSettings({
   categories,
   recurring,
   debts,
+  balances,
   onChanged,
   openId,
   onOpenClosed,
@@ -32,6 +42,7 @@ export function RecurringSettings({
     onOpenClosed?.();
   };
   const groups = groupRecurringByCategory(recurring, categories);
+  const ym = ymFromDate();
 
   return (
     <>
@@ -68,6 +79,11 @@ export function RecurringSettings({
                       <span className="chip chip--muted">nace {r.initial_status}</span>
                     )}
                     {!r.active && <span className="chip chip--muted">inactivo</span>}
+                    {balances.has(r.id) && (
+                      <span className="settings-row__saldo">
+                        {jarSettingsText(r, balances.get(r.id)!, ym)}
+                      </span>
+                    )}
                   </span>
                   <span className={`mov__amount${r.amount < 0 ? ' mov__amount--in' : ''}`}>
                     {movementAmountText(r.amount)}
@@ -92,6 +108,7 @@ export function RecurringSettings({
           categories={categories}
           recurring={recurring}
           debt={form.item && debtOfJar(debts, form.item.id)}
+          balance={form.item ? balances.get(form.item.id) : undefined}
           item={form.item}
           onClose={closeForm}
           onDone={() => {

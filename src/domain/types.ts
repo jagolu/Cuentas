@@ -43,6 +43,11 @@ export interface Recurring {
   jar_group: string | null;
   /** Pago aplazado: ya lo pagué entero y me lo devuelvo en cuotas (spec 07). Solo con `installments`. */
   deferred: boolean;
+  /**
+   * Saldo inicial de la hucha (spec 01 §7, migración 0013): lo ahorrado antes de apuntar sus
+   * cuotas en la app. ≥ 0; 0 si no es hucha o es un pago aplazado.
+   */
+  initial_balance: number;
   active: boolean;
   sort: number;
 }
@@ -98,7 +103,7 @@ export interface Movement {
    */
   validated: boolean;
   /**
-   * Aportación extra a una hucha (spec 07 §11, migración 0013): id del recurrente con cuotas al
+   * Aportación extra a una hucha (spec 07 §11, migración 0014): id del recurrente con cuotas al
    * que se enlaza un gasto ya cobrado. Solo es un enlace: no cambia la cuota ni los cálculos.
    */
   extra_jar_id: string | null;
