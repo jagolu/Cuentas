@@ -8,6 +8,7 @@ import {
   payGroupCandidates,
 } from '../../domain';
 import { BudgetEditor } from './BudgetEditor';
+import { useExpandable } from './expandAll';
 import { MovementEntries } from './MovementEntries';
 import type { MovementMarksInfo } from './MovementEntries';
 import { MovementReorder } from './MovementReorder';
@@ -52,7 +53,7 @@ export function CategoryRowView({
   onEditCategory,
   onPayJar,
 }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExpandable();
   const [reordering, setReordering] = useState(false);
   /**
    * Orden recién guardado, para no ver el antiguo mientras se recarga el mes. Solo vale para la

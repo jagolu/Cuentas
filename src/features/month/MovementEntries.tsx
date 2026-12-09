@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { Movement, MovementStatus, RecurringById } from '../../domain';
+import { useExpandable } from './expandAll';
 import {
   STATUS_LABEL,
   dayMonth,
@@ -84,7 +85,7 @@ interface JarProps {
  * huchas previstas, el botón «Pagar» las paga todas de una vez.
  */
 function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }: JarProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExpandable();
   const listId = useId();
   const canPay = onPay !== undefined && status === 'previsto';
   return (
@@ -155,7 +156,7 @@ function PayGroupEntry({
   onEdit,
   onEditGroup,
 }: PayGroupProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExpandable();
   const listId = useId();
   return (
     <>
