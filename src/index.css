@@ -765,6 +765,14 @@ h1 {
   align-self: flex-start;
 }
 
+/* "PDF" es un enlace con aspecto de botón. */
+.month-settings__pdf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 /* ---------- Control segmentado ---------- */
 .segmented {
   display: inline-flex;

@@ -1,0 +1,517 @@
+/* ---------- Hoja PDF del mes cerrado (spec 03 § "PDF del mes cerrado") ---------- */
+
+/* A4 apaisado con márgenes de 10 mm: área útil de 277 × 190 mm. */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+/* Siempre en modo claro, aunque el sistema esté en oscuro. */
+.print-theme {
+  color-scheme: light;
+  --color-bg: #f6f7f5;
+  --color-surface: #ffffff;
+  --color-text: #1d2421;
+  --color-muted: #5f6b66;
+  --color-border: #dde2df;
+  --color-primary: #1f6f5c;
+  --color-on-primary: #ffffff;
+  --color-chip-bg: #e3f0ec;
+  --color-error: #b91c1c;
+  --previsto: #f59e0b;
+  --cobrado: #16a34a;
+  --extra: #dc2626;
+  --interno: #2563eb;
+  --hucha: #a855f7;
+  --hucha-bg: #f5edff;
+  --grupo: #3b82f6;
+  --grupo-bg: #eaf2ff;
+  --primero: #eab308;
+  --previsto-text: #b45309;
+  --cobrado-text: #15803d;
+  --extra-text: #c81e1e;
+  --hucha-text: #7e22ce;
+  --grupo-text: #1d4ed8;
+  --primero-text: #713f12;
+  color: var(--color-text);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-page {
+  min-height: 100dvh;
+  padding: 12px;
+  background: var(--color-bg);
+}
+
+.print-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: var(--space);
+}
+
+.print-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.print-toolbar__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.print-toolbar__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.print-toolbar__warn {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  color: var(--color-demo-text, #78350f);
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+}
+
+/* En pantalla: la hoja reducida para caber a lo ancho. */
+.print-fit {
+  width: 100%;
+}
+
+.print-fit__box {
+  overflow: hidden;
+}
+
+.print-paper {
+  width: 297mm;
+  height: 210mm;
+  padding: 10mm;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 25%);
+  transform-origin: 0 0;
+}
+
+.print-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  width: 277mm;
+  height: 190mm;
+  overflow: hidden;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.3;
+  color: var(--color-text);
+  background: #fff;
+}
+
+/* Contenedor oculto donde se miden los bloques: mismos estilos, sin transformaciones. */
+.print-measure {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.psheet__head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* ---------- Resumen ---------- */
+.psum {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, 1fr);
+  gap: 4px 16px;
+  font-size: 11px;
+}
+
+.psum__resto,
+.psum__group {
+  display: flex;
+  flex-direction: column;
+}
+
+.psum__label {
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.psum__big {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.psum__value {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.psum__sub {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.psum__foot {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 24px;
+  color: var(--color-muted);
+}
+
+.psum__foot strong {
+  color: var(--color-text);
+}
+
+/* ---------- Leyenda ---------- */
+.plegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 3px 0;
+  font-size: 10px;
+  color: var(--color-muted);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.plegend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.plegend__box {
+  display: inline-block;
+  width: 14px;
+  height: 9px;
+}
+
+.plegend__box--jar {
+  background: var(--hucha-bg);
+  box-shadow: inset 3px 0 0 var(--hucha);
+}
+
+.plegend__box--group {
+  background: var(--grupo-bg);
+  box-shadow: inset 3px 0 0 var(--grupo);
+}
+
+/* ---------- Zona de pagos ---------- */
+.psheet__zone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.psheet__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  height: 14px;
+  font-size: 9px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--color-muted);
+  border-top: 1px solid var(--color-border);
+}
+
+.pcols {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 22px;
+  transform-origin: 0 0;
+}
+
+/* La letra de los pagos: 11 px con k = 1 (8,3 pt). */
+.pcols,
+.print-measure {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.pcol {
+  flex: none;
+}
+
+.pblock {
+  display: flow-root;
+}
+
+.psec {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0 1px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary);
+  border-bottom: 1.5px solid var(--color-primary);
+}
+
+.pcat {
+  padding: 5px 0 2px;
+}
+
+.pcat__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pcat__name {
+  overflow-wrap: anywhere;
+}
+
+.pcat__total {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pchip {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 5px;
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--color-primary);
+  background: var(--color-chip-bg);
+  border-radius: 999px;
+}
+
+.pcat__note {
+  font-size: 9.5px;
+  color: var(--color-muted);
+}
+
+.pextra {
+  color: var(--extra-text);
+}
+
+.pbar {
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+}
+
+.pcont {
+  padding: 2px 0;
+  font-style: italic;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+/* Pago: punto, concepto, día e importe. */
+.pl {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  padding: 0 2px;
+}
+
+.pl--jar {
+  padding-left: 5px;
+  background: var(--hucha-bg);
+  box-shadow: inset 2px 0 0 var(--hucha);
+}
+
+.pl__concept {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pl__day {
+  color: var(--color-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl__amount {
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl__amount--in {
+  color: var(--cobrado-text);
+}
+
+/* Estados por color y forma: ● cobrado, ○ previsto, ■ interno. */
+.pdot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cobrado);
+}
+
+.pdot--previsto {
+  background: transparent;
+  border: 1.5px solid var(--previsto);
+}
+
+.pdot--interno {
+  border-radius: 1px;
+  background: var(--interno);
+}
+
+.pfirst {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 4px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--primero-text);
+  background: var(--primero);
+  border-radius: 999px;
+}
+
+.pfirst--after {
+  margin: 0 0 0 2px;
+}
+
+.plink {
+  margin-right: 2px;
+}
+
+/* Paso 2: dos nombres cortos por fila. */
+.ppair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.pcell {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.pcell .pl__concept {
+  flex: 1 1 auto;
+}
+
+/* Listas: nombres largos repetidos y superhuchas o grupos en una línea (paso 3). */
+.pentries {
+  margin: 0;
+  padding-left: 14px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.pentry__day {
+  color: var(--color-muted);
+}
+
+.pentry__amount--previsto {
+  color: var(--previsto-text);
+}
+
+.pentry__amount--interno {
+  color: var(--interno);
+}
+
+.pentry__amount--in {
+  color: var(--cobrado-text);
+}
+
+/* Superhuchas (lila) y grupos de pagos (azul), siempre desplegados. */
+.pgroup--jar {
+  background: var(--hucha-bg);
+  box-shadow: inset 2px 0 0 var(--hucha);
+}
+
+.pgroup--group {
+  background: var(--grupo-bg);
+  box-shadow: inset 2px 0 0 var(--grupo);
+}
+
+.pgroup__head {
+  padding-left: 5px;
+  font-weight: 600;
+}
+
+.pgroup--jar .pgroup__head {
+  color: var(--hucha-text);
+}
+
+.pgroup--group .pgroup__head {
+  color: var(--grupo-text);
+}
+
+.pgroup__count {
+  margin-left: 5px;
+  font-size: 0.85em;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.pgroup__body {
+  padding-left: 10px;
+}
+
+.pgroup__body .pentries {
+  padding-left: 4px;
+}
+
+/* ---------- Impresión ---------- */
+@media print {
+  /* index.css va después en la cascada: hace falta !important. */
+  html,
+  body {
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  .print-toolbar,
+  .print-measure {
+    display: none !important;
+  }
+
+  .print-page {
+    min-height: 0;
+    padding: 0;
+    background: #fff;
+  }
+
+  .print-fit__box {
+    width: auto !important;
+    height: auto !important;
+    overflow: visible;
+  }
+
+  .print-paper {
+    width: auto;
+    height: auto;
+    padding: 0;
+    box-shadow: none;
+    transform: none !important;
+  }
+}

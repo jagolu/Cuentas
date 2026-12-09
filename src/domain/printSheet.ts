@@ -111,10 +111,16 @@ const SECTIONS: { grp: Group; title: string; total: (r: PrintMonthInput['real'])
 
 /** Concepto para comparar: sin mayúsculas, tildes ni espacios sobrantes. */
 export function normalizeConcept(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es').replace(/\s+/g, ' ').trim();
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('es')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-const cleanConcept = (s: string) => s.replace(/\s+/g, ' ').trim();
+/** Concepto sin espacios sobrantes. */
+export const cleanPrintConcept = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
 function toPayment(m: Movement, input: PrintMonthInput): PrintPayment {
   return {
@@ -176,7 +182,7 @@ export function compactCandidates(input: PrintMonthInput): PrintPayment[] {
 
 /** Nombre que se ve en una línea de repetidos: el primero que empiece por mayúscula, o el primero. */
 function repeatedName(payments: readonly PrintPayment[]): string {
-  const names = payments.map((p) => cleanConcept(p.concept));
+  const names = payments.map((p) => cleanPrintConcept(p.concept));
   return names.find((n) => /^\p{Lu}/u.test(n)) ?? names[0] ?? '';
 }
 
@@ -637,5 +643,5 @@ export function repeatedEntryText(p: Pick<PrintPayment, 'date' | 'amount' | 'sta
 /** Entrada de una superhucha o grupo en lista: "Hucha vacuna Quasi (11/12) 4,50". */
 export function groupEntryText(p: Pick<PrintPayment, 'concept' | 'amount' | 'status'>): string {
   const mark = p.status === 'cobrado' ? '' : `${STATUS_SHAPE[p.status]} `;
-  return `${cleanConcept(p.concept)} ${mark}${printAmount(p.amount)}`;
+  return `${cleanPrintConcept(p.concept)} ${mark}${printAmount(p.amount)}`;
 }
