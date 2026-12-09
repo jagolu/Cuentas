@@ -228,11 +228,7 @@ export function OpenMonthView({
           movements={loaded.data.movements}
           categories={loaded.data.categories}
           marks={marks}
-          readOnly={month.closed}
-          onClose={(changed) => {
-            onCloseValidate();
-            if (changed) reload();
-          }}
+          onClose={onCloseValidate}
         />
       )}
 

@@ -221,8 +221,6 @@ describe('filas de Supabase → tipos del dominio', () => {
       pay_group: null,
       // Ni la de la 0010: no es una compensación.
       covers_movement_id: null,
-      // Ni la de la 0011: sin validar.
-      validated: false,
       // Ni la de la 0014: sin aportación extra.
       extra_jar_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
@@ -231,7 +229,6 @@ describe('filas de Supabase → tipos del dominio', () => {
     expect(toMovement({ id: 'x3', sort: 3 }).sort).toBe(3);
     expect(toMovement({ id: 'x4', pay_group: 'Amazon' }).pay_group).toBe('Amazon');
     expect(toMovement({ id: 'x5', covers_movement_id: 'g' }).covers_movement_id).toBe('g');
-    expect(toMovement({ id: 'x6', validated: true }).validated).toBe(true);
     expect(toMovement({ id: 'x7', extra_jar_id: 'j' }).extra_jar_id).toBe('j');
   });
 

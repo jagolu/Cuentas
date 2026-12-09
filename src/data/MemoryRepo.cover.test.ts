@@ -317,14 +317,42 @@ describe('F8–F11', () => {
     expect(k).toMatchObject({ category_id: javi, pay_group: 'Cena · Carlos', sort: g?.sort });
   });
 
-  it('F10: borrar la deuda borra sus compensaciones y deja el gasto', async () => {
+  it('F10: borrar la deuda no toca el mes: gasto y compensación se quedan, sin enlace', async () => {
     const { repo, fuera, carlos, cena, state } = await setup();
     await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    const before = await state();
+    const k = before.movements.find((m) => m.covers_movement_id === cena);
     await repo.deleteDebt(carlos);
     const s = await state();
-    expect(s.movements.some((m) => m.covers_movement_id === cena)).toBe(false);
-    expect(s.movements.find((m) => m.id === cena)?.amount).toBe(60);
-    expect(s.row(fuera)?.spent).toBe(60);
+    expect(s.movements).toHaveLength(before.movements.length);
+    expect(s.movements.find((m) => m.id === cena)).toEqual(
+      before.movements.find((m) => m.id === cena),
+    );
+    expect(s.movements.find((m) => m.id === k?.id)).toEqual({
+      ...k,
+      covers_movement_id: null,
+      debt_payment_id: null,
+    });
+    expect(s.row(fuera)?.spent).toBe(30);
+    expect(s.data.summary).toEqual(before.data.summary);
+  });
+
+  it('F10: la compensación que queda sin enlace no se borra al borrar otro abono', async () => {
+    const { repo, carlos, cena, state } = await setup();
+    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    const k = (await state()).movements.find((m) => m.covers_movement_id === cena);
+    await repo.deleteDebt(carlos);
+    const ana = (await repo.listDebts()).find((d) => d.name === 'Ana')?.id ?? '';
+    const otro = await repo.saveDebtPayment({
+      debt_id: ana,
+      ym: YM,
+      amount: 5,
+      status: 'pagado',
+      concept: '',
+    });
+    await repo.deleteDebtPayment(otro);
+    await repo.deleteMovement(cena);
+    expect((await state()).movements.some((m) => m.id === k?.id)).toBe(true);
   });
 
   it('F11: enlazar a una deuda saldada la reabre', async () => {

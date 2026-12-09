@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyReplan,
   atrasosBalance,
+  canDeleteDebt,
   laterPendingCount,
   debtMovementAmount,
   debtSummary,
@@ -136,6 +137,30 @@ describe('deudas (B)', () => {
   it('solo cuenta los abonos de su deuda', () => {
     const s = debtSummary(debt('ana', 'me_deben', 56), carlosPayments(), YM);
     expect(s).toMatchObject({ paid: 0, remaining: 56, planned: 0, unplanned: 56 });
+  });
+  it('B3: solo se borra una deuda con resto 0 y sin abonos pendientes', () => {
+    const carlos = debt('carlos', 'me_deben', 600);
+    // Resto 270 con su abono de 270 pendiente.
+    expect(canDeleteDebt(carlos, carlosPayments())).toBe(false);
+    // Pagado el último abono: resto 0 y nada pendiente.
+    const saldada = carlosPayments().map((p) =>
+      p.ym === 202706 ? { ...p, status: 'pagado' as const } : p,
+    );
+    expect(canDeleteDebt(carlos, saldada)).toBe(true);
+    // Resto 0 pero con un abono de 0 pendiente.
+    expect(canDeleteDebt(carlos, [...saldada, pay('carlos', 202707, 0)])).toBe(false);
+    // Sin abonos pendientes, pero con 56 de resto.
+    expect(canDeleteDebt(debt('ana', 'me_deben', 56), carlosPayments())).toBe(false);
+    // Pago por otra persona saldado: total 0, abono −30 y cobro de 30 (con decimales, r2).
+    const lucia = debt('lucia', 'me_deben', 0);
+    const luciaPayments = [
+      pay('lucia', 202612, -30, 'pagado'),
+      pay('lucia', 202701, 10.1, 'pagado'),
+      pay('lucia', 202702, 19.9, 'pagado'),
+    ];
+    expect(canDeleteDebt(lucia, luciaPayments)).toBe(true);
+    // Una deuda sin nada (total 0, sin abonos) se puede borrar.
+    expect(canDeleteDebt(debt('vacia', 'debo', 0), [])).toBe(true);
   });
 });
 

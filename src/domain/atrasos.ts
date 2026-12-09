@@ -133,6 +133,18 @@ export function debtSummary(
   };
 }
 
+/**
+ * Solo se puede borrar una deuda saldada: resto 0 y ningún abono pendiente (spec 07 §6). Borrarla
+ * no toca los meses: sus movimientos se quedan como están, solo pierden el enlace.
+ */
+export function canDeleteDebt(
+  debt: Pick<Debt, 'id' | 'total'>,
+  payments: readonly DebtPayment[],
+): boolean {
+  const pending = payments.some((p) => p.debt_id === debt.id && !isSettled(p));
+  return !pending && debtSummary(debt, payments, 0).remaining === 0;
+}
+
 // ---------- Balance (F24) ----------
 
 export interface AtrasosBalance {

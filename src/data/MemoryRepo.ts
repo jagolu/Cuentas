@@ -291,7 +291,6 @@ export class MemoryRepo implements Repo {
       sort: 0,
       pay_group: null,
       covers_movement_id: null,
-      validated: false,
       extra_jar_id: null,
       created_at: this.timestamp(),
     }));
@@ -400,7 +399,6 @@ export class MemoryRepo implements Repo {
         : nextMovementSort(this.state.movements, input.month_id, input.category_id),
       pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
       covers_movement_id: existing?.covers_movement_id ?? null,
-      validated: existing?.validated ?? false,
       extra_jar_id,
       created_at: existing?.created_at ?? this.timestamp(),
     };
@@ -481,7 +479,6 @@ export class MemoryRepo implements Repo {
         sort: expense.sort,
         pay_group: group,
         covers_movement_id: expense.id,
-        validated: false,
         extra_jar_id: null,
         created_at: this.timestamp(),
       });
@@ -505,14 +502,6 @@ export class MemoryRepo implements Repo {
     const wanted = new Set(ids);
     for (const m of this.state.movements) {
       if (wanted.has(m.id)) m.pay_group = pay_group;
-    }
-    this.persist();
-  }
-
-  async setValidated(ids: string[], validated: boolean): Promise<void> {
-    const wanted = new Set(ids);
-    for (const m of this.state.movements) {
-      if (wanted.has(m.id)) m.validated = validated;
     }
     this.persist();
   }
@@ -581,6 +570,14 @@ export class MemoryRepo implements Repo {
   }
 
   async deleteDebt(id: string): Promise<void> {
+    // Borrar la deuda no borra nada de los meses: sus compensaciones (pago por otra persona) se
+    // quedan como movimientos normales, sin enlace (trigger de la 0015).
+    const own = new Set(this.state.debt_payments.filter((p) => p.debt_id === id).map((p) => p.id));
+    for (const m of this.state.movements) {
+      if (m.covers_movement_id !== null && own.has(m.debt_payment_id ?? '')) {
+        m.covers_movement_id = null;
+      }
+    }
     this.state.debts = this.state.debts.filter((d) => d.id !== id);
     this.removeDebtPayments((p) => p.debt_id === id);
     this.persist();
@@ -828,20 +825,23 @@ export class MemoryRepo implements Repo {
       }));
       // Y antes de la 0005.
       state.categories = state.categories.map((c) => ({ ...c, month_id: c.month_id ?? null }));
-      state.movements = state.movements.map((m) => ({
-        ...m,
-        debt_payment_id: m.debt_payment_id ?? null,
-        // Y antes de la 0008.
-        sort: m.sort ?? 0,
-        // Y antes de la 0009.
-        pay_group: m.pay_group ?? null,
-        // Y antes de la 0010.
-        covers_movement_id: m.covers_movement_id ?? null,
-        // Y antes de la 0011.
-        validated: m.validated ?? false,
-        // Y antes de la 0014.
-        extra_jar_id: m.extra_jar_id ?? null,
-      }));
+      state.movements = state.movements.map((old) => {
+        const m: Movement & { validated?: unknown } = {
+          ...old,
+          debt_payment_id: old.debt_payment_id ?? null,
+          // Y antes de la 0008.
+          sort: old.sort ?? 0,
+          // Y antes de la 0009.
+          pay_group: old.pay_group ?? null,
+          // Y antes de la 0010.
+          covers_movement_id: old.covers_movement_id ?? null,
+          // Y antes de la 0014.
+          extra_jar_id: old.extra_jar_id ?? null,
+        };
+        // La marca de «Validar» (0011) ya no se guarda: las validaciones no son persistentes.
+        delete m.validated;
+        return m;
+      });
       // Y antes de la 0012.
       state.debts = state.debts.map((d) => ({ ...d, recurring_id: d.recurring_id ?? null }));
       state.recurring = state.recurring.map((r) => ({

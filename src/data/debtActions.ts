@@ -9,6 +9,7 @@ import type {
   NewDebtPayment,
 } from '../domain';
 import {
+  canDeleteDebt,
   debtMovementAmount,
   debtPaymentConcept,
   debtPaymentMovement,
@@ -48,6 +49,21 @@ export async function createDebt(
   const paymentIds: string[] = [];
   for (const p of plan) paymentIds.push(await repo.saveDebtPayment({ ...p, debt_id: id }));
   return { id, paymentIds };
+}
+
+/**
+ * "Borrar" la deuda desde Atrasos (spec 07 §6): solo si está saldada (resto 0 y sin abonos
+ * pendientes). Se quita de Atrasos con sus abonos; los meses no se tocan.
+ */
+export async function deleteSettledDebt(
+  repo: Repo,
+  debt: Pick<Debt, 'id' | 'total'>,
+  payments: readonly DebtPayment[],
+): Promise<void> {
+  if (!canDeleteDebt(debt, payments)) {
+    throw new Error('Solo se puede borrar una deuda con resto 0 y sin abonos pendientes.');
+  }
+  await repo.deleteDebt(debt.id);
 }
 
 /**

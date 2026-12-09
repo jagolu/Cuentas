@@ -119,7 +119,8 @@ Debes
   - **"Pagado"**: importe real (por defecto el planificado). Si es menor, abre Replanificar.
   - **"No ha pagado"**: abre Replanificar con `pagadoReal = 0`.
   - "Perdonar", "Editar" (mes, importe, concepto), "Borrar" (si tiene previsto, pregunta si se borra también) y "Añadir al mes".
-  - Botones de la deuda: **"+ Abono"**, **"Planificar cuotas"** (cuota y mes de inicio para lo que queda por planificar), "Editar", "Cerrar" (si el resto es 0; las cerradas van a un desplegable "Saldadas") y "Borrar" (con confirmación; los movimientos enlazados se quedan en sus meses).
+  - Botones de la deuda: **"+ Abono"**, **"Planificar cuotas"** (cuota y mes de inicio para lo que queda por planificar), "Editar", "Cerrar" (si el resto es 0; las cerradas van a un desplegable "Saldadas") y "Borrar".
+  - **"Borrar" la deuda** solo se puede si el resto es 0 y no queda ningún abono pendiente; si no, el botón sale desactivado con el aviso *"Solo se puede borrar cuando el resto es 0 y no queda ningún abono pendiente."*. Pide confirmación y quita la deuda y sus abonos **solo de Atrasos**: en los meses no se borra ni cambia **nada**. Sus movimientos (previstos, cobrados, cuotas de hucha, gastos G y compensaciones K) se quedan como están, solo sin enlace (`debt_payment_id` = null y, las K, también `covers_movement_id` = null).
 - **Nueva deuda:** nombre, sentido ("Me deben" por defecto / "Debo"), total, categoría para el Mes (opcional; sugerencia: ninguna) y, opcionalmente, "Planificar cuotas" en el mismo formulario.
 - **Replanificar** (modal): "Ha pagado [X] de Y €. Quedan Z €:" con las opciones *Mes extra al final* (por defecto), *Repartir en los N meses restantes* y *Perdonar*. Antes de confirmar, se ve cómo quedan los abonos.
 
@@ -192,13 +193,13 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 | **Borrar G** | Se borran también K y A: la deuda vuelve a como estaba. La confirmación lo dice: *"También se quitará la parte de Carlos (30,00 €) de lo que te debe."*. |
 | Tocar K en el Mes | No se edita por separado: abre el formulario de G. K lleva un 🔗 con el nombre de la deuda. |
 | En Atrasos, el abono A | Sale como `pagado` con 🔗 y el texto "pagado por ti · <fecha de G>". Solo tiene **"Ver en el mes"** y **"Borrar"** (= Quitar enlace). No tiene Pagado, No ha pagado, Perdonar, Editar ni Replanificar. |
-| **Borrar la deuda** | Se borran sus abonos (como ya pasaba) y **también sus compensaciones K**; los gastos G se quedan en sus meses. La confirmación lo dice. |
+| **Borrar la deuda** | Solo con resto 0 y sin abonos pendientes (§6). Se borran sus abonos, pero **en los meses no se borra nada**: G y K se quedan; K pasa a ser un movimiento normal (`covers_movement_id` y `debt_payment_id` a null) y deja de abrir el formulario de G. |
 | Borrar el mes | Se borran G y K en cascada, como cualquier movimiento, y también los abonos A de ese mes que venían de una compensación. |
 
 ### 8.4 Datos y dominio
 
 - `movements.covers_movement_id uuid` → FK `movements(id)` **`on delete cascade`**, con `check (covers_movement_id <> id)`. Solo lo tienen las compensaciones, y siempre junto a un `debt_payment_id`.
-- El borrado del abono A al borrar G o K, y el de las K al borrar un abono o la deuda, lo hacen triggers de la 0010 (`movements_cover_delete_payment` y `debt_payments_delete_cover`); otro trigger (`movements_cover_follow`) lleva K detrás de G al cambiar fecha o categoría. `MemoryRepo` imita lo mismo.
+- El borrado del abono A al borrar G o K, y el de K al borrar un abono suelto, lo hacen triggers de la 0010 (`movements_cover_delete_payment` y `debt_payments_delete_cover`); otro trigger (`movements_cover_follow`) lleva K detrás de G al cambiar fecha o categoría. Al borrar la deuda, el trigger `debts_keep_covers` de la 0015 quita antes `covers_movement_id` a sus K, para que no se borren. `MemoryRepo` imita lo mismo.
 - Crear, cambiar y quitar el enlace son una sola operación atómica: `Repo.setMovementCover(gastoId, { debt_id, amount } | null)`, que en Supabase llama a la RPC `set_movement_cover` de la 0010. El formulario usa `data/saveMovementWithCover`, que guarda el gasto y el enlace en el orden que hace válido cada paso.
 - La sincronización de §5 no se aplica a las compensaciones: su abono ya nace `pagado`.
 - Dominio puro (`src/domain/atrasos.ts` o un fichero nuevo, con tests): validación de la parte, nombre del grupo y el plan de cambios (K, A y `pay_group`) de cada acción de §8.3.
@@ -217,7 +218,7 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 | F7 | Tras F1, "Quitar enlace" | G 60 se queda suelto (`pay_group` null); K y A borrados; `spent` 60 |
 | F8 | Como F1, pero G `previsto` | Banco: G entre los pendientes, K no sale; `pendingTotal` 60; A ya `pagado` |
 | F9 | Tras F1, G pasa a "Javi otros" | K pasa también a "Javi otros" y siguen en el grupo "Cena · Carlos" |
-| F10 | Tras F1, se borra la deuda Carlos | Se borran sus abonos y K; G 60 se queda; `spent` 60 |
+| F10 | Tras F1, se borra la deuda Carlos | Se borran sus abonos; G 60 y K −30 se quedan (K sin enlace); `spent` sigue en 30 y el resumen del mes no cambia. Borrar después otro abono u otro gasto no borra esa K |
 | F11 | Carlos cerrada (resto 0) y se enlaza un gasto de 15 | Carlos se reabre; resto 15 |
 | F12 | Sin deudas; cena 60 con "+ Nueva persona…" «Lucía» y su parte 30 | Deuda Lucía `me_deben`, total 0, sin categoría; abono −30 `pagado`; **resto 30**; grupo "Cena · Lucía" |
 | F13 | Como F12, pero su parte 70 | No se guarda nada: ni el enlace ni la deuda Lucía |

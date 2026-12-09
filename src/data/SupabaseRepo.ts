@@ -498,16 +498,6 @@ export class SupabaseRepo implements Repo {
     );
   }
 
-  async setValidated(ids: string[], validated: boolean): Promise<void> {
-    if (ids.length === 0) return;
-    // Columna de la migración 0011: un solo update para todos los ids.
-    const { error } = await this.client.from('movements').update({ validated }).in('id', ids);
-    if (error?.code === '42703' || error?.code === 'PGRST204') {
-      throw new Error('Falta la columna validated: ejecuta la migración 0011 en Supabase.');
-    }
-    if (error) throw new Error(error.message);
-  }
-
   /** `domain/nextMovementSort` con el mayor `sort` de esa categoría en el mes. */
   private async nextMovementSort(monthId: string, categoryId: string): Promise<number> {
     const rows = list(
@@ -614,8 +604,9 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteDebt(id: string): Promise<void> {
-    // Sus abonos se borran en cascada; los movimientos enlazados se quedan con debt_payment_id = null,
-    // salvo las compensaciones, que borra el trigger de la 0010.
+    // Sus abonos se borran en cascada y los movimientos enlazados se quedan en sus meses con
+    // debt_payment_id = null. Las compensaciones también: el trigger de la 0015 les quita antes
+    // covers_movement_id para que el de la 0010 no las borre.
     check(await this.client.from('debts').delete().eq('id', id));
   }
 

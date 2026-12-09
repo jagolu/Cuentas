@@ -80,6 +80,8 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 ## Fase 12b · Validar pagos (diciembre 2026)
 - [x] Mes: botón ✓ «Validar pagos» en la cabecera con los pagos del mes sin validar, del más antiguo al más reciente (importe, concepto y categoría, con sus colores); el ✓ los marca como validados y salen de la lista ("Deshacer" el último). No se editan ni se borran desde ahí. Migración `0011_validar_movimientos.sql`: `movements.validated`.
 
+- [x] «Validar» sin guardar: se puede usar en cualquier momento (también con el mes cerrado) y cada vez empieza de cero con todos los pagos; lo validado solo sale de la lista de esa ronda. Migración `0016_validar_sin_guardar.sql` (quita `movements.validated`).
+
 ## Fase 13 · Atrasos enlazados (diciembre 2026)
 Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).
 - [x] Spec 07: secciones nuevas "Pago por otra persona" y "Deuda pagada con una hucha", con sus casos de prueba.
@@ -89,6 +91,9 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 ## Fase 13b · Enlazar un pago ya hecho (diciembre 2026)
 - [x] Spec 07 §11: enlazar un movimiento cobrado del Mes a un abono pendiente o a una hucha (aportación extra), con sus casos de prueba.
 - [x] Dominio, migración `0014_aportacion_extra_hucha.sql`, repos y bloque "Es un pago de Atrasos o de una hucha" en el formulario de movimiento.
+
+## Fase 13c · Borrar una deuda sin tocar los meses (diciembre 2026)
+- [x] "Borrar" la deuda solo si el resto es 0 y no queda ningún abono pendiente (`canDeleteDebt`); la quita de Atrasos con sus abonos y en los meses no se borra nada: las compensaciones se quedan como movimientos normales. Migración `0015_borrar_deuda_sin_tocar_meses.sql`.
 
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
 - [x] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.

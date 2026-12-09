@@ -197,8 +197,6 @@ export const toMovement = (r: Row): Movement => ({
   pay_group: strOrNull(r.pay_group),
   // Antes de la migración 0010 no existe: no es una compensación.
   covers_movement_id: strOrNull(r.covers_movement_id),
-  // Antes de la migración 0011 no existe: sin validar.
-  validated: r.validated === true,
   // Antes de la migración 0014 no existe: sin aportación extra.
   extra_jar_id: strOrNull(r.extra_jar_id),
   created_at: str(r.created_at),
