@@ -63,7 +63,7 @@ interface Repo {
   listDebtMovements(): Promise<Movement[]>;              // movimientos con debt_payment_id, de todos los meses
   replanDebtPayment(id, paidAmount, mode): Promise<void>; // aplica domain/replan de forma atómica
   listRecurringMovements(recurringId): Promise<Movement[]>; // cuotas de una hucha en todos los meses
-  listJarMovements(): Promise<JarMovement[]>;               // movimientos con recurring_id de todos los meses, con el ym de su mes, en una sola consulta (saldo de las huchas, spec 01 §7)
+  listJarMovements(): Promise<MovementWithYm[]>;               // movimientos con recurring_id de todos los meses, con el ym de su mes, en una sola consulta (saldo de las huchas, spec 01 §7)
   linkDebtJar(debtId, recurringId, firstYm): Promise<void>; // pagar con una hucha (domain/planJarLink), atómico
   unlinkDebtJar(debtId): Promise<void>;                     // dejar de pagar con la hucha
   // histórico y copia

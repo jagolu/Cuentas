@@ -41,6 +41,7 @@ const rec = (id: string, category_id: string, sort: number, extra: Partial<Recur
     initial_status: 'previsto' as const,
     jar_group: null,
     deferred: false,
+    initial_balance: 0,
     active: true,
     sort,
     ...extra,
@@ -144,6 +145,7 @@ describe('formulario de recurrente', () => {
       start_ym: '2026-12',
       jar_group: '',
       deferred: false,
+      initial_balance: '',
       initial_status: 'previsto',
       active: true,
     });
@@ -176,6 +178,7 @@ describe('formulario de recurrente', () => {
         initial_status: 'interno',
         jar_group: 'Mascotas',
         deferred: false,
+        initial_balance: 0,
         active: true,
       },
     });
@@ -201,6 +204,7 @@ describe('formulario de recurrente', () => {
         initial_status: 'cobrado',
         jar_group: null,
         deferred: false,
+        initial_balance: 0,
         active: true,
       },
     });
@@ -218,6 +222,57 @@ describe('formulario de recurrente', () => {
     expect(parseRecurringForm(form)).toMatchObject({
       ok: true,
       value: { installments: 12, start_ym: 202609, deferred: true },
+    });
+  });
+
+  it('F13: saldo inicial de la hucha (vacío = 0, es-ES, nunca negativo)', () => {
+    const hucha = {
+      ...emptyRecurringForm('c1', 202612),
+      concept: 'Hucha vacuna Quasi',
+      amount: '4,50',
+      isFund: true,
+      installments: '12',
+      start_ym: '2026-01',
+    };
+    const parse = (initial_balance: string) => parseRecurringForm({ ...hucha, initial_balance });
+    expect(parse('')).toMatchObject({ ok: true, value: { initial_balance: 0 } });
+    expect(parse('12,5')).toMatchObject({ ok: true, value: { initial_balance: 12.5 } });
+    expect(parse('1.234,56')).toMatchObject({ ok: true, value: { initial_balance: 1234.56 } });
+    expect(parse('-5')).toMatchObject({
+      ok: false,
+      errors: { initial_balance: 'El saldo inicial no puede ser negativo.' },
+    });
+    expect(parse('abc')).toMatchObject({
+      ok: false,
+      errors: { initial_balance: 'Escribe un importe.' },
+    });
+    // Ida y vuelta: 45 → "45,00" → 45.
+    const quasi = rec('Hucha vacuna Quasi', 'c1', 0, {
+      amount: 4.5,
+      installments: 12,
+      start_ym: 202601,
+      initial_balance: 45,
+    });
+    const form = recurringToForm(quasi, 202612);
+    expect(form.initial_balance).toBe('45,00');
+    expect(parseRecurringForm(form)).toMatchObject({ ok: true, value: { initial_balance: 45 } });
+  });
+
+  it('saldo inicial: se guarda 0 si no es hucha o es un pago aplazado (y no se valida)', () => {
+    const base = {
+      ...emptyRecurringForm('c1', 202612),
+      concept: 'Furbo',
+      amount: '3,20',
+      installments: '12',
+      initial_balance: '-5',
+    };
+    expect(parseRecurringForm({ ...base, isFund: true, deferred: true })).toMatchObject({
+      ok: true,
+      value: { initial_balance: 0 },
+    });
+    expect(parseRecurringForm({ ...base, isFund: false })).toMatchObject({
+      ok: true,
+      value: { initial_balance: 0 },
     });
   });
 
@@ -253,6 +308,7 @@ describe('formulario de recurrente', () => {
         start_ym: '',
         jar_group: '',
         deferred: false,
+        initial_balance: '',
         initial_status: 'previsto',
         active: true,
       }),

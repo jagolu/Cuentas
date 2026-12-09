@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Debt, Recurring, Settings } from '../../domain';
-import { permanentCategories } from '../../domain';
+import { jarBalances, permanentCategories } from '../../domain';
 import { CategorySettings } from './CategorySettings';
 import { DataSettings } from './DataSettings';
 import { GeneralSettings } from './GeneralSettings';
@@ -14,6 +14,8 @@ interface Loaded {
   recurring: Recurring[];
   /** Para ver qué deuda paga cada hucha (spec 07 §9.4). */
   debts: Debt[];
+  /** Saldo de cada hucha que lo tiene (spec 01 §7), con todos los meses. */
+  balances: Map<string, number>;
 }
 
 /** Ajustes (spec 03): general, categorías, recurrentes y datos. */
@@ -27,11 +29,23 @@ export function SettingsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([repo.getSettings(), repo.listCategories(), repo.listRecurring(), repo.listDebts()])
-      .then(([settings, categories, recurring, debts]) => {
+    Promise.all([
+      repo.getSettings(),
+      repo.listCategories(),
+      repo.listRecurring(),
+      repo.listDebts(),
+      repo.listJarMovements(),
+    ])
+      .then(([settings, categories, recurring, debts, jarMovements]) => {
         if (cancelled) return;
-        // Las categorías de un solo mes se gestionan desde la pantalla Mes.
-        setLoaded({ settings, categories: permanentCategories(categories), recurring, debts });
+        setLoaded({
+          settings,
+          // Las categorías de un solo mes se gestionan desde la pantalla Mes.
+          categories: permanentCategories(categories),
+          recurring,
+          debts,
+          balances: jarBalances(recurring, jarMovements, debts),
+        });
         setError(false);
       })
       .catch(() => {
@@ -72,6 +86,7 @@ export function SettingsPage() {
             categories={loaded.categories}
             recurring={loaded.recurring}
             debts={loaded.debts}
+            balances={loaded.balances}
             onChanged={reload}
             openId={searchParams.get('recurrente')}
             onOpenClosed={() => setSearchParams({}, { replace: true })}

@@ -1639,3 +1639,29 @@ h1 {
   background: var(--color-surface);
   border-top: 1px solid var(--color-border);
 }
+
+/* ---------- Saldo de las huchas (spec 01 §7) ---------- */
+.settings-row__saldo {
+  flex-basis: 100%;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-fund__wide {
+  grid-column: 1 / -1;
+}
+
+/* Bajo el concepto de una hucha o bajo el alias de una superhucha: "Llevas 54,00 €". */
+.mov__saldo {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mov__jar-name {
+  min-width: 0;
+}

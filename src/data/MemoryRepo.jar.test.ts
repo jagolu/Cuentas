@@ -1,6 +1,6 @@
 // Deuda pagada con una hucha en MemoryRepo (spec 07 §9, casos G con ym = 202612).
 import { describe, expect, it } from 'vitest';
-import { debtSummary } from '../domain';
+import { debtSummary, jarBalance } from '../domain';
 import type { Recurring } from '../domain';
 import { MemoryRepo } from './MemoryRepo';
 import type { DebtInput } from './Repo';
@@ -38,6 +38,7 @@ async function setup(jar: Partial<Omit<Recurring, 'id' | 'category_id'>> = {}) {
     initial_status: 'previsto',
     jar_group: null,
     deferred: false,
+    initial_balance: 0,
     active: true,
     sort: 0,
     ...jar,
@@ -157,6 +158,7 @@ describe('enlazar (§9.1)', () => {
       initial_status: 'previsto',
       jar_group: null,
       deferred: true,
+      initial_balance: 0,
       active: true,
       sort: 1,
     });
@@ -275,5 +277,59 @@ describe('abrir un mes y sincronizar (§9.2 y §9.3)', () => {
       'Préstamo César (1/10)',
       'Préstamo César (2/10)',
     ]);
+  });
+});
+
+describe('saldo de las huchas (spec 01 §7)', () => {
+  it('guarda el saldo inicial y listJarMovements da las cuotas con su ym', async () => {
+    const { repo, jarId, movementsOf } = await setup({ initial_balance: 45.004, start_ym: 202611 });
+    expect((await repo.listRecurring()).find((r) => r.id === jarId)?.initial_balance).toBe(45);
+    for (const ym of [202611, 202612]) await repo.openMonth(ym);
+    const nov = (await movementsOf(202611)).find((m) => m.recurring_id === jarId);
+    await repo.saveMovement({ ...nov!, status: 'cobrado' });
+    const all = await repo.listJarMovements();
+    expect(all.map((m) => [m.ym, m.recurring_id, m.status])).toEqual([
+      [202611, jarId, 'cobrado'],
+      [202612, jarId, 'previsto'],
+    ]);
+    const [jar] = await repo.listRecurring();
+    // Sin deuda enlazada (setup no la enlaza): 45 + 25 cobrado; el previsto no cuenta.
+    expect(jarBalance(jar!, all, [])).toBe(70);
+  });
+
+  it('los datos del modo demo guardados antes de la 0013 cargan con saldo inicial 0', async () => {
+    const storage = new Map<string, string>();
+    const store = {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => void storage.set(k, v),
+    };
+    const repo = new MemoryRepo({ storage: store });
+    await repo.saveRecurring({
+      category_id: await repo.saveCategory({
+        name: 'Gato',
+        grp: 'fijo',
+        budget: 0,
+        pool: null,
+        external: false,
+        sort: 0,
+        active: true,
+      }),
+      concept: 'Hucha',
+      amount: 4.5,
+      installments: 12,
+      start_ym: 202601,
+      initial_status: 'previsto',
+      jar_group: null,
+      deferred: false,
+      initial_balance: 10,
+      active: true,
+      sort: 0,
+    });
+    const [key, raw] = [...storage][0]!;
+    const old = JSON.parse(raw) as { recurring: Record<string, unknown>[] };
+    for (const r of old.recurring) delete r.initial_balance;
+    storage.set(key, JSON.stringify(old));
+    const [r] = await new MemoryRepo({ storage: store }).listRecurring();
+    expect(r?.initial_balance).toBe(0);
   });
 });
