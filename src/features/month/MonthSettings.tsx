@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { useRepo } from '../../data/RepoContext';
@@ -18,7 +19,10 @@ interface Props {
 
 type DeleteStep = 0 | 1 | 2;
 
-/** Ajustes del mes (⚙): base, ahorro y arrastre, recalcular arrastre, cerrar y borrar. */
+/**
+ * Ajustes del mes (⚙): base, ahorro y arrastre, recalcular arrastre, cerrar y borrar. Con el mes
+ * cerrado, "PDF" abre la hoja imprimible.
+ */
 export function MonthSettings({
   month,
   movementCount,
@@ -144,14 +148,19 @@ export function MonthSettings({
 
         <div className="month-settings__danger">
           {readOnly ? (
-            <button
-              className="button"
-              type="button"
-              disabled={busy}
-              onClick={() => void setClosed(false)}
-            >
-              🔓 Reabrir mes
-            </button>
+            <>
+              <Link className="button month-settings__pdf" to={`/mes/${month.ym}/pdf`}>
+                PDF
+              </Link>
+              <button
+                className="button"
+                type="button"
+                disabled={busy}
+                onClick={() => void setClosed(false)}
+              >
+                🔓 Reabrir mes
+              </button>
+            </>
           ) : (
             <button
               className="button"
