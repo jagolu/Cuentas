@@ -1,6 +1,6 @@
 # 03 · Pantallas
 
-Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
+Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/mes/:ym/pdf` (hoja imprimible de un mes cerrado, sin la barra de pestañas), `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
@@ -50,7 +50,63 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** (solo con el mes abierto) pa
 - Si el movimiento es de un abono y se cobra por menos de lo planificado (aquí o en Banco), se abre el diálogo Replanificar de la spec 07 §6.
 - **"Lo pagué por otra persona"** (spec 07 §8): casilla en los gastos que no son cuota de hucha ni abono, con "Quién" (deudas "me deben"; las saldadas se reabren; "+ Nueva persona…" la crea en Atrasos con total 0) y "Su parte" (por defecto, el gasto entero). Crea una compensación interna de −parte en la misma categoría, en un grupo azul con el gasto ("Cena · Carlos"), y suma la parte a la deuda. La compensación sale con 🔗 y al tocarla se abre el gasto. Desmarcar la casilla avisa de que al guardar se quita el enlace; borrar el gasto avisa de que también se quita la parte de lo que te debe.
 
-**Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación).
+**Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación). Con el mes cerrado hay además un botón **"PDF"** que abre la hoja imprimible del mes (ver la sección siguiente).
+
+## PDF del mes cerrado (`/mes/202611/pdf`)
+Una **sola hoja A4 apaisada**, imprimible, con todo el mes cerrado y **sin perder ningún dato**: todos los pagos, cada uno con su importe, su día y su estado, y ningún texto recortado con «…». Se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias nuevas). Nunca ocupa más de una hoja: si el mes no cabe, se compacta por pasos (§ Encaje) y, como último recurso, baja la letra.
+
+**Pantalla.** Ruta `/mes/:ym/pdf`, fuera del marco de pestañas (sin barra inferior). Muestra la hoja tal cual se imprimirá, a lo ancho de la pantalla, y encima dos botones de 44 px que no salen al imprimir: **"Imprimir / Guardar PDF"** (`window.print()`) y **"Volver"** (al mes). Si el mes no existe o no está cerrado, en vez de la hoja sale "Solo se puede exportar un mes cerrado" con "Volver". Mientras está abierta, `document.title` es `Cuentas 2026-11` (los navegadores lo proponen como nombre del fichero) y al salir se restaura. Usa los datos que ya carga el Mes: no hay tablas, migraciones ni consultas nuevas.
+
+**Impresión.** `@page { size: A4 landscape; margin: 10mm }` (área útil de 277 × 190 mm), `print-color-adjust: exact` para que salgan los fondos de color, y siempre en **modo claro**, aunque el móvil esté en modo oscuro. Letra `system-ui`, como la app.
+
+**Contenido de la hoja**, de arriba abajo:
+1. **Cabecera:** "Cuentas · noviembre 2026" a la izquierda y "Mes cerrado" a la derecha.
+2. **Resumen** (siempre al mismo tamaño, nunca se compacta): Resto en grande (verde o rojo), Fijos, Opcionales y Ahorro con real, "esperado" y %, "Base · arrastre", y una línea con "A tu cuenta principal", "Previsto sin cobrar" y "Presupuesto sin gastar". Mismos cálculos y colores que la tarjeta resumen del Mes.
+3. **Leyenda:** ● cobrado, ○ previsto, ■ interno, "1.º", 🔗 enlazado a Atrasos, borde lila = hucha, borde azul = grupo de pagos. Cada estado se distingue por **color y forma**, para que se entienda impreso en blanco y negro.
+4. **Zona de pagos**, en columnas que se llenan de arriba abajo y de izquierda a derecha: "Fijos" con su total real, sus categorías, y después "Opcionales" igual. Las categorías van en el orden del Mes (`sort`), y las del mes (`categories.month_id`) dentro de su grupo, con el chip "solo este mes".
+   - **Cabecera de categoría:** nombre, chips (bolsa, "solo este mes", "otra cuenta") y total a la derecha; debajo, el texto pequeño del Mes ("gastado X · quedaron Y sin gastar", **"EXTRA +Z"** en rojo, "se pasa X (lo cubre la bolsa)" o "N pagos") y la barra, si la categoría tiene presupuesto (`original > 0` o `prevision > 0`).
+   - **Pago:** punto de estado, concepto, día ("02/11") e importe (los negativos en verde con "+"). Se conservan "1.º" y 🔗. **No** salen la 🚩 del banco ni el validado. Las huchas llevan el borde y el fondo lila.
+   - **Superhuchas y grupos de pagos**, siempre desplegados: la línea lila o azul con el nombre, "N huchas" o "N pagos", la suma y el punto (mismo criterio que en el Mes), y debajo sus pagos sangrados. Un bloque así no se parte entre dos columnas.
+   - Si una categoría continúa en la columna siguiente, esa columna empieza con "Comida (sigue)".
+5. **Pie:** a la izquierda "Exportado el 9 dic 2026 · todos los pagos"; a la derecha, si se ha compactado, "Compactado: …" con los pasos usados, y siempre "letra de los pagos a 6,4 pt". **Sin número de página** (siempre es una).
+
+### Encaje en una hoja
+La zona de pagos se maqueta a un ancho `W / k` y se escala con `transform: scale(k)`. Con `k = 1` la letra de los pagos mide 11 px (8,3 pt impresos). La escala baja de 1 a **`k_min = 0,73` (unos 6 pt, el mínimo para leer en papel)** en pasos de 0,01. Con cada `k`, el número de columnas es `max(4, ⌊(W/k + 22) / (250 + 22)⌋)` (columnas de al menos 250 px sin escalar y separadas 22 px). El resumen no se escala.
+
+Se prueba cada paso solo si el anterior no cabe con ninguna `k` entre 1 y `k_min`. Cada paso parte otra vez de `k = 1`.
+
+| Paso | Qué cambia | Texto del pie |
+|---|---|---|
+| 1 | Todo desplegado, un pago por línea. | — |
+| 2 | Nombres cortos en dos subcolumnas y nombres largos repetidos en una línea (ver abajo). | "nombres cortos en dos subcolumnas, nombres largos repetidos en una línea" |
+| 3 | Además, superhuchas y grupos en formato de lista: la línea lila o azul y, debajo, "Hucha vacuna Quasi (11/12) 4,50 · Hucha vacuna Termi (2/12) 4,50 · …" (concepto e importe de cada uno). | "…, superhuchas y grupos en una línea" |
+| Último recurso | El paso 3 con `k` por debajo de `k_min`, hasta 0,30. Encima de "Imprimir" sale el aviso "Este mes sale a 5,3 pt, por debajo de lo cómodo para imprimir". | el del paso 3 |
+
+**Paso 2, en detalle** (dentro de cada categoría):
+- **Nombre corto:** un pago suelto cuya celda (punto, concepto, día "02" e importe sin "€") cabe **en una línea** en media columna. Se decide midiendo, no contando letras. Si una categoría tiene **4 o más** pagos cortos, van de dos en dos por fila, **por filas** (izquierda y luego derecha), en el orden de la categoría. Las filas ocupan el sitio del primero de ellos, y los demás pagos de la categoría conservan su orden. Con 3 o menos, cada uno sigue en su línea.
+- **Nombres largos repetidos:** los pagos sueltos que **no** son cortos y comparten nombre en la misma categoría (sin distinguir mayúsculas, tildes ni espacios sobrantes) van en una línea con el nombre una vez, "×N" y la suma; debajo, sus importes por orden de fecha con el día en gris delante: "Hamburguesa Glovo ×3 · 27,45 €" / "04 9,40 · 06 9,75 · 22 8,30". Un previsto lleva "○" y va en naranja, un interno lleva "■" y va en azul, un negativo va en verde con "+", y el "1.º" va pegado a su importe. El punto de la línea sigue el criterio de la superhucha. La línea ocupa el sitio del primero de esos pagos.
+- Nunca entran en subcolumnas ni en listas las huchas, los pagos enlazados (abono de deuda o compensación de "Lo pagué por otra persona") ni los pagos de una superhucha o de un grupo de pagos.
+
+**Reparto en columnas** (`fitColumns`): los bloques se colocan seguidos. Un bloque va a la columna siguiente si no cabe en lo que queda. Una cabecera de categoría (o de "Fijos" / "Opcionales") va pegada a su primer bloque: si no caben juntos, pasan los dos a la columna siguiente. Un bloque que no cabe en una columna vacía hace que no quepa. Al continuar una categoría en otra columna, se añade antes su línea "(sigue)". Cuando cabe, se busca (búsqueda binaria) la menor altura de columna con la que sigue cabiendo, para que las columnas acaben a la misma altura.
+
+**Dónde va cada cosa.** La lógica es pura y va en `src/domain/printSheet.ts`, con tests: los bloques de cada paso (subcolumnas, listas, "(sigue)"), `fitColumns` y la elección de paso y escala. Para eso recibe una función `measure(bloque, ancho)` que la vista implementa midiendo en el DOM (un contenedor oculto con los estilos de impresión) y que los tests sustituyen por medidas fijas. La pantalla solo mide y pinta.
+
+### Casos de prueba
+Con la medida falsa de los tests: cada línea de pago mide 10, una cabecera de categoría 30 y una línea "(sigue)" 10. La medida falsa también decide qué nombres caben en media columna (los "cortos" de cada caso).
+
+| Caso | Entrada | Resultado |
+|---|---|---|
+| PDF-1 | `fitColumns`, 2 columnas de 60: [cabecera A, 10, 10, cabecera B, 10, 10, 10] | Cabe. Columna 1: A, 10, 10 (50). La cabecera B no va sola al hueco de 10: columna 2: B, 10, 10, 10 (60). |
+| PDF-2 | El mismo de PDF-1 con columnas de 55 | No cabe. |
+| PDF-3 | `fitColumns`, 2 columnas de 50: [cabecera Comida, 6 pagos] | Cabe. Columna 1: cabecera y 2 pagos (50). Columna 2: "Comida (sigue)" y 4 pagos (50). |
+| PDF-4 | Paso 2, categoría con 5 pagos cortos 1‥5 | Filas (1, 2), (3, 4), (5, vacío). |
+| PDF-5 | Paso 2, categoría con 3 pagos cortos | Sin subcolumnas: tres líneas. |
+| PDF-6 | Paso 2: "Hamburguesa Glovo" el 22 (8,30 €), el 4 (9,40 €) y el 6 (9,75 €), nombre largo | Una línea "Hamburguesa Glovo ×3 · 27,45 €" con "04 9,40 · 06 9,75 · 22 8,30". |
+| PDF-7 | Paso 2: "amazon" 13,00 €, "Amazon " 10,50 € y "Amazon devolución" −9,99 €, todos largos | "Amazon ×2 · 23,50 €" (13,00 y 10,50); "Amazon devolución" sigue en su línea, en verde, con "+9,99". |
+| PDF-8 | Paso 2: dos pagos "Cena con Carlos", uno enlazado a una deuda | No se juntan: cada uno en su línea. |
+| PDF-9 | Mes que cabe con el paso 1 y `k = 1` | Paso 1, 8,3 pt, el pie sin "Compactado". |
+| PDF-10 | Mes que no cabe con ningún paso a `k_min` | Último recurso: paso 3 con `k < 0,73` y el aviso con el tamaño en pt (una cifra decimal, coma decimal). |
+| PDF-11 | Cualquier paso | La suma de los importes que aparecen en la hoja de cada categoría es igual a su `spent`, y aparecen todos los movimientos del mes. |
 
 ## Banco (`/banco`)
 Ver spec 04.
