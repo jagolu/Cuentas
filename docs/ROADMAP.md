@@ -81,6 +81,8 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 - [x] Mes: botón ✓ «Validar pagos» en la cabecera con los pagos del mes sin validar, del más antiguo al más reciente (importe, concepto y categoría, con sus colores); el ✓ los marca como validados y salen de la lista ("Deshacer" el último). No se editan ni se borran desde ahí. Migración `0011_validar_movimientos.sql`: `movements.validated`.
 
 - [x] «Validar» sin guardar: se puede usar en cualquier momento (también con el mes cerrado) y cada vez empieza de cero con todos los pagos; lo validado solo sale de la lista de esa ronda. Migración `0016_validar_sin_guardar.sql` (quita `movements.validated`).
+- [x] «Validar»: los previstos salen al final de la lista y el aviso del último validado lleva también su importe.
+- [x] Al pasar un previsto a cobrado (formulario, Banco, superhucha o Atrasos), la fecha pasa a hoy si hoy cae en su mes (`chargedDate`).
 
 ## Fase 13 · Atrasos enlazados (diciembre 2026)
 Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).

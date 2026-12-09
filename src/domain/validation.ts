@@ -3,7 +3,7 @@
 // se empieza de cero, con todos los pagos del mes. No cambia ningún cálculo.
 import type { Category, Movement } from './types';
 
-type Validatable = Pick<Movement, 'id' | 'category_id' | 'date' | 'created_at'>;
+type Validatable = Pick<Movement, 'id' | 'category_id' | 'date' | 'created_at' | 'status'>;
 
 export interface ValidationItem<M extends Validatable = Movement> {
   movement: M;
@@ -14,7 +14,8 @@ export interface ValidationItem<M extends Validatable = Movement> {
 /**
  * Pagos del mes que faltan por validar en esta ronda (`validatedIds`: los ya validados desde que se
  * abrió «Validar»), del más antiguo al más reciente: por fecha y, el mismo día, por orden de alta
- * (`created_at`). Cada uno con el nombre de su categoría.
+ * (`created_at`). Los previstos van al final (aún no están en el banco), con el mismo orden entre
+ * ellos. Cada uno con el nombre de su categoría.
  */
 export function validationList<M extends Validatable>(
   movements: readonly M[],
@@ -26,6 +27,7 @@ export function validationList<M extends Validatable>(
     .filter((m) => !validatedIds.has(m.id))
     .sort(
       (a, b) =>
+        Number(a.status === 'previsto') - Number(b.status === 'previsto') ||
         a.date.localeCompare(b.date) ||
         a.created_at.localeCompare(b.created_at) ||
         a.id.localeCompare(b.id),

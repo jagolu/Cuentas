@@ -47,6 +47,26 @@ describe('validationList', () => {
     ]);
   });
 
+  it('los previstos van al final, también por fecha entre ellos', () => {
+    const list = validationList(
+      [
+        mov('lisboa', '2026-12-02', 150, { status: 'previsto' }),
+        mov('súper', '2026-12-20', 62.35),
+        mov('electricista', '2026-12-01', 300, { status: 'previsto' }),
+        mov('ajuste', '2026-12-10', 5, { status: 'interno' }),
+        mov('nómina', '2026-12-05', -1800, { category_id: 'casa' }),
+      ],
+      categories,
+    );
+    expect(list.map((i) => [i.movement.id, i.movement.amount])).toEqual([
+      ['nómina', -1800],
+      ['ajuste', 5],
+      ['súper', 62.35],
+      ['electricista', 300],
+      ['lisboa', 150],
+    ]);
+  });
+
   it('el mismo día, por orden de alta', () => {
     const list = validationList(
       [

@@ -24,6 +24,7 @@ import type {
 import {
   amountForKindChange,
   amountText,
+  dateForStatusChange,
   NEW_COVER_DEBT,
   canCover,
   canLinkPayment,
@@ -278,8 +279,17 @@ export function MovementForm({
     });
   }
 
+  /** Al pasar de previsto a cobrado, la fecha pasa a hoy (si hoy cae en el mes). */
+  function changeStatus(status: MovementStatus) {
+    setValues((prev) => ({
+      ...prev,
+      status,
+      date: dateForStatusChange(prev.status, status, prev.date),
+    }));
+  }
+
   function markCharged() {
-    set('status', 'cobrado');
+    changeStatus('cobrado');
     amountRef.current?.focus();
     amountRef.current?.select();
   }
@@ -400,7 +410,7 @@ export function MovementForm({
               label="Estado"
               options={STATUSES}
               value={values.status}
-              onChange={(v) => set('status', v)}
+              onChange={changeStatus}
             />
             {values.status === 'interno' && (
               <span className="month-settings__hint">
