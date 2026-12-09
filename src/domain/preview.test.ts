@@ -73,6 +73,7 @@ describe('previewPlan · vista previa de "Abrir mes"', () => {
             direction: 'me_deben',
             total: 600,
             category_id: 'ajustes',
+            recurring_id: null,
             note: '',
             closed: false,
             sort: 0,

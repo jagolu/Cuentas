@@ -17,6 +17,11 @@ export interface Debt {
   total: number;
   /** Categoría en la que entran sus abonos en el Mes. Sin categoría, no entran. */
   category_id: string | null;
+  /**
+   * Hucha que la va pagando (spec 07 §9, migración 0012): solo en deudas `debo`. Cada cuota de la
+   * hucha es un abono. Mientras está enlazada no tiene `category_id`.
+   */
+  recurring_id: string | null;
   note: string;
   closed: boolean;
   sort: number;

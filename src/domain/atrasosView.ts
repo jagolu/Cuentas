@@ -162,7 +162,29 @@ export function parsePlanForm(
 
 // ---------- Nueva deuda / editar ----------
 
-export interface DebtFormValues extends PlanFormValues {
+// ---------- Pagar con una hucha (spec 07 §9.1) ----------
+
+export interface JarLinkFormValues {
+  /** '' = sin elegir. */
+  recurring_id: string;
+  /** "Primera cuota que cuenta", `<input type="month">`. */
+  first_ym: string;
+}
+
+export interface JarChoice {
+  recurringId: string;
+  firstYm: number;
+}
+
+export function parseJarLinkForm(v: JarLinkFormValues): Result<JarChoice, keyof JarLinkFormValues> {
+  const errors: Errors<keyof JarLinkFormValues> = {};
+  if (!v.recurring_id) errors.recurring_id = 'Elige una hucha activa con cuotas.';
+  const firstYm = monthInputToYm(v.first_ym);
+  if (firstYm === null) errors.first_ym = 'Elige el mes.';
+  return done({ recurringId: v.recurring_id, firstYm: firstYm ?? 0 }, errors);
+}
+
+export interface DebtFormValues extends PlanFormValues, JarLinkFormValues {
   name: string;
   direction: DebtDirection;
   total: string;
@@ -171,6 +193,8 @@ export interface DebtFormValues extends PlanFormValues {
   note: string;
   /** "Planificar cuotas" en el mismo formulario (solo al crear). */
   plan: boolean;
+  /** "Pagar con una hucha" en vez de planificar (solo al crear y con "Debo"). */
+  jar: boolean;
 }
 
 export type DebtFields = Pick<Debt, 'name' | 'direction' | 'total' | 'category_id' | 'note'>;
@@ -184,6 +208,9 @@ export const emptyDebtForm = (ym: number): DebtFormValues => ({
   plan: false,
   installment: '',
   start_ym: ymToMonthInput(ym),
+  jar: false,
+  recurring_id: '',
+  first_ym: ymToMonthInput(ym),
 });
 
 export const debtToForm = (d: Debt, ym: number): DebtFormValues => ({
@@ -200,7 +227,10 @@ export function parseDebtForm(
   v: DebtFormValues,
   debts: readonly Pick<Debt, 'id' | 'name'>[],
   selfId?: string,
-): Result<{ debt: DebtFields; plan: PlannedPayment[] }, keyof DebtFormValues> {
+): Result<
+  { debt: DebtFields; plan: PlannedPayment[]; jar: JarChoice | null },
+  keyof DebtFormValues
+> {
   const errors: Errors<keyof DebtFormValues> = {};
   const name = v.name.trim();
   const key = name.toLocaleLowerCase('es');
@@ -217,8 +247,17 @@ export function parseDebtForm(
     errors.total = 'El total no puede ser negativo.';
   }
 
+  // Pagar con una hucha sustituye a planificar y deja la deuda sin categoría (spec 07 §9.1).
+  let jar: JarChoice | null = null;
+  const withJar = v.jar && !selfId && v.direction === 'debo';
+  if (withJar) {
+    const r = parseJarLinkForm(v);
+    if (r.ok) jar = r.value;
+    else Object.assign(errors, r.errors);
+  }
+
   let plan: PlannedPayment[] = [];
-  if (v.plan && !selfId && !errors.total) {
+  if (v.plan && !withJar && !selfId && !errors.total) {
     const r = parsePlanForm(v, total);
     if (r.ok) plan = r.value;
     else Object.assign(errors, r.errors);
@@ -229,10 +268,11 @@ export function parseDebtForm(
         name,
         direction: v.direction,
         total,
-        category_id: v.category_id || null,
+        category_id: withJar ? null : v.category_id || null,
         note: v.note.trim(),
       },
       plan,
+      jar,
     },
     errors,
   );

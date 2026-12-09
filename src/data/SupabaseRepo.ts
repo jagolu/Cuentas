@@ -10,7 +10,9 @@ import {
   coverError,
   coverShare,
   debtSyncFor,
+  jarLinkError,
   nextMovementSort,
+  planJarLink,
   planNewMonth,
   r2,
   replan,
@@ -46,6 +48,7 @@ import type {
 } from './Repo';
 import {
   coverArgs,
+  jarLinkArgs,
   num,
   openMonthArgs,
   replanArgs,
@@ -581,13 +584,27 @@ export class SupabaseRepo implements Repo {
   }
 
   async saveDebt(input: DebtInput): Promise<string> {
-    const { id, ...rest } = input;
-    return this.insertOrUpdate('debts', id, {
-      ...rest,
-      name: rest.name.trim(),
-      total: r2(rest.total),
-      note: rest.note.trim(),
-    });
+    // `recurring_id` no se envía (aunque venga en un `Debt` completo): solo lo cambian
+    // linkDebtJar y unlinkDebtJar. El check de la 0012 impide hucha y categoría a la vez.
+    const { id, name, direction, total, category_id, note, closed, sort } = input;
+    try {
+      return await this.insertOrUpdate('debts', id, {
+        name: name.trim(),
+        direction,
+        total: r2(total),
+        category_id,
+        note: note.trim(),
+        closed,
+        sort,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.message.includes('debts_jar_or_category')) {
+        throw new Error('Una deuda que se paga con una hucha no tiene categoría en el Mes.', {
+          cause: e,
+        });
+      }
+      throw e;
+    }
   }
 
   async deleteDebt(id: string): Promise<void> {
@@ -630,6 +647,55 @@ export class SupabaseRepo implements Repo {
     const { error } = await this.client.rpc('apply_debt_replan', replanArgs(result));
     if (error?.code === 'PGRST202') {
       throw new Error('Falta la función apply_debt_replan: ejecuta la migración 0007 en Supabase.');
+    }
+    if (error) throw new Error(error.message);
+  }
+
+  async listRecurringMovements(recurringId: string): Promise<Movement[]> {
+    const rows = await this.selectAll('movements', { recurring_id: recurringId });
+    return rows.map(toMovement);
+  }
+
+  async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
+    const [debts, recurring, payments, months, movements] = await Promise.all([
+      this.listDebts(),
+      this.listRecurring(),
+      this.listDebtPayments(),
+      this.listMonths(),
+      this.listRecurringMovements(recurringId),
+    ]);
+    const debt = debts.find((d) => d.id === debtId);
+    if (!debt) throw new Error(`No existe la deuda ${debtId}.`);
+    const jar = recurring.find((r) => r.id === recurringId);
+    const error = jarLinkError(debt, jar, debts);
+    if (error !== null || !jar) throw new Error(error ?? 'Elige una hucha activa con cuotas.');
+    // Los previstos "(abono)" de los pendientes que se sustituyen no son de la hucha: se buscan aparte.
+    const debtMovements = await this.listDebtMovements();
+    const plan = planJarLink({
+      debt,
+      payments,
+      jar,
+      movements: [...movements, ...debtMovements.filter((m) => m.recurring_id !== jar.id)],
+      months,
+      firstYm,
+      newId: () => crypto.randomUUID(),
+    });
+    // RPC de la migración 0012: todo en una sola transacción.
+    const { error: rpcError } = await this.client.rpc(
+      'link_debt_jar',
+      jarLinkArgs(debt, jar, plan),
+    );
+    if (rpcError?.code === 'PGRST202') {
+      throw new Error('Falta la función link_debt_jar: ejecuta la migración 0012 en Supabase.');
+    }
+    if (rpcError) throw new Error(rpcError.message);
+  }
+
+  async unlinkDebtJar(debtId: string): Promise<void> {
+    // RPC de la migración 0012: las cuotas previstas pierden el enlace y la deuda la hucha.
+    const { error } = await this.client.rpc('unlink_debt_jar', { p_debt: debtId });
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función unlink_debt_jar: ejecuta la migración 0012 en Supabase.');
     }
     if (error) throw new Error(error.message);
   }

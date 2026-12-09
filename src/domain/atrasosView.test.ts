@@ -9,6 +9,7 @@ import {
   groupDebts,
   paidAction,
   parseDebtForm,
+  parseJarLinkForm,
   parsePaidAmount,
   parsePaymentForm,
   parsePlanForm,
@@ -24,6 +25,7 @@ const debt = (over: Partial<Debt> & Pick<Debt, 'id'>): Debt => ({
   direction: 'me_deben',
   total: 100,
   category_id: 'ajustes',
+  recurring_id: null,
   note: '',
   closed: false,
   sort: 0,
@@ -210,6 +212,9 @@ describe('parseDebtForm: nueva deuda y editar', () => {
       plan: false,
       installment: '',
       start_ym: '2026-12',
+      jar: false,
+      recurring_id: '',
+      first_ym: '2026-12',
     });
   });
 
@@ -220,6 +225,7 @@ describe('parseDebtForm: nueva deuda y editar', () => {
       value: {
         debt: { name: 'Ana', direction: 'me_deben', total: 56, category_id: null, note: '' },
         plan: [],
+        jar: null,
       },
     });
   });
@@ -239,6 +245,65 @@ describe('parseDebtForm: nueva deuda y editar', () => {
     );
     expect(r.ok && r.value.plan.length).toBe(14);
     expect(r.ok && r.value.debt.category_id).toBe('ajustes');
+  });
+
+  it('"Debo" pagado con una hucha (spec 07 §9.1): sin categoría y sin planificar', () => {
+    const r = parseDebtForm(
+      {
+        ...emptyDebtForm(YM),
+        name: 'César',
+        direction: 'debo',
+        total: '250',
+        category_id: 'ajustes',
+        plan: true,
+        installment: '10',
+        jar: true,
+        recurring_id: 'jar',
+        first_ym: '2027-01',
+      },
+      [],
+    );
+    expect(r).toEqual({
+      ok: true,
+      value: {
+        debt: { name: 'César', direction: 'debo', total: 250, category_id: null, note: '' },
+        plan: [],
+        jar: { recurringId: 'jar', firstYm: 202701 },
+      },
+    });
+    const missing = parseDebtForm(
+      {
+        ...emptyDebtForm(YM),
+        name: 'César',
+        direction: 'debo',
+        total: '250',
+        jar: true,
+        first_ym: '',
+      },
+      [],
+    );
+    expect(missing.ok ? null : missing.errors).toEqual({
+      recurring_id: 'Elige una hucha activa con cuotas.',
+      first_ym: 'Elige el mes.',
+    });
+    // Con "Me deben" la hucha no cuenta.
+    const owed = parseDebtForm(
+      { ...emptyDebtForm(YM), name: 'Ana', total: '56', jar: true, recurring_id: 'jar' },
+      [],
+    );
+    expect(owed.ok && owed.value.jar).toBeNull();
+  });
+
+  it('parseJarLinkForm: hucha y primera cuota', () => {
+    expect(parseJarLinkForm({ recurring_id: 'jar', first_ym: '2026-11' })).toEqual({
+      ok: true,
+      value: { recurringId: 'jar', firstYm: 202611 },
+    });
+    const r = parseJarLinkForm({ recurring_id: '', first_ym: '' });
+    expect(r.ok ? null : r.errors).toEqual({
+      recurring_id: 'Elige una hucha activa con cuotas.',
+      first_ym: 'Elige el mes.',
+    });
   });
 
   it('errores: sin nombre, total ≤ 0, nombre repetido (no cuenta la propia)', () => {

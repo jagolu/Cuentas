@@ -4,7 +4,7 @@ import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Segmented } from '../../components/Segmented';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, MovementStatus, Recurring, RecurringFormValues } from '../../domain';
+import type { Category, Debt, MovementStatus, Recurring, RecurringFormValues } from '../../domain';
 import {
   emptyRecurringForm,
   jarGroupSuggestions,
@@ -19,6 +19,8 @@ interface Props {
   recurring: Recurring[];
   /** Si viene, se edita; si no, se crea. */
   item?: Recurring;
+  /** Deuda que paga esta hucha (spec 07 §9), si la hay. */
+  debt?: Debt;
   onDone(): void;
   onClose(): void;
 }
@@ -30,7 +32,7 @@ const STATUSES = [
 ] as const;
 
 /** Crear o editar un recurrente (spec 03), con la opción de hucha o anualidad. */
-export function RecurringForm({ categories, recurring, item, onDone, onClose }: Props) {
+export function RecurringForm({ categories, recurring, item, debt, onDone, onClose }: Props) {
   const repo = useRepo();
   const ids = useId();
   const [values, setValues] = useState<RecurringFormValues>(() => {
@@ -197,10 +199,20 @@ export function RecurringForm({ categories, recurring, item, onDone, onClose }: 
               </div>
               <Checkbox
                 label="Pago aplazado (ya lo pagué)"
-                hint="Ya lo pagaste entero y te lo devuelves en cuotas. Lo que falta sale en Atrasos."
+                hint={
+                  debt
+                    ? 'No mientras pague una deuda: quítala antes en Atrasos.'
+                    : 'Ya lo pagaste entero y te lo devuelves en cuotas. Lo que falta sale en Atrasos.'
+                }
                 checked={values.deferred}
+                disabled={Boolean(debt)}
                 onChange={(v) => set('deferred', v)}
               />
+              {debt && (
+                <p className="month-settings__hint" role="status">
+                  Paga la deuda «{debt.name}».
+                </p>
+              )}
             </div>
           )}
 
@@ -243,6 +255,7 @@ export function RecurringForm({ categories, recurring, item, onDone, onClose }: 
               <div className="mov-form__confirm" role="alert">
                 <span>
                   ¿Borrar «{item.concept}»? Los movimientos ya apuntados se quedan como están.
+                  {debt && ` La deuda «${debt.name}» deja de pagarse con esta hucha.`}
                 </span>
                 <button
                   className="button button--danger"

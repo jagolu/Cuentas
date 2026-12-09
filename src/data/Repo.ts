@@ -49,7 +49,11 @@ export type MovementInput = Omit<
   id?: string;
   debt_payment_id?: string | null;
 };
-export type DebtInput = Omit<Debt, 'id'> & { id?: string };
+/**
+ * `recurring_id` no se indica: al crear vale `null` y al editar se conserva (se cambia con
+ * `linkDebtJar` y `unlinkDebtJar`).
+ */
+export type DebtInput = Omit<Debt, 'id' | 'recurring_id'> & { id?: string };
 export type DebtPaymentInput = Omit<DebtPayment, 'id'> & { id?: string };
 
 /** Lo que se puede corregir en la vista previa antes de abrir un mes. */
@@ -116,6 +120,7 @@ export interface Repo {
   /** Ordenados por `sort`. */
   listRecurring(): Promise<Recurring[]>;
   saveRecurring(r: RecurringInput): Promise<string>;
+  /** Si pagaba una deuda (spec 07 §9), la deuda se queda sin hucha. */
   deleteRecurring(id: string): Promise<void>;
   /** No hay categorías: toca la pantalla "primera vez". */
   isEmpty(): Promise<boolean>;
@@ -187,7 +192,7 @@ export interface Repo {
   // atrasos (spec 07)
   /** Ordenadas por `sort` y nombre. */
   listDebts(): Promise<Debt[]>;
-  /** Falla si la categoría no existe. */
+  /** Falla si la categoría no existe, o si se le pone categoría mientras se paga con una hucha. */
   saveDebt(d: DebtInput): Promise<string>;
   /**
    * Borra en cascada sus abonos; sus movimientos se quedan sin enlace, salvo las compensaciones
@@ -211,6 +216,20 @@ export interface Repo {
    * (importe nuevo, o borrados si el abono desaparece).
    */
   replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void>;
+  /** Movimientos de un recurrente en todos los meses (p. ej. las cuotas de una hucha). */
+  listRecurringMovements(recurringId: string): Promise<Movement[]>;
+  /**
+   * Pagar una deuda `debo` con una hucha (spec 07 §9.1), de forma atómica: aplica
+   * `domain/planJarLink` (pendientes sustituidos, abonos nuevos y cuotas de meses que ya existen
+   * enlazadas), pone la hucha en la deuda y le quita la categoría. Falla con los errores de
+   * `domain/jarLinkError`.
+   */
+  linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void>;
+  /**
+   * Dejar de pagar con la hucha (§9.4): la deuda se queda sin hucha y sus cuotas previstas
+   * pierden el enlace con los abonos. Los abonos y las cuotas cobradas o internas no cambian.
+   */
+  unlinkDebtJar(debtId: string): Promise<void>;
 
   // histórico y copia
   /** Del más reciente al más antiguo, en una sola carga. */

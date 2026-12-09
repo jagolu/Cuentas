@@ -10,6 +10,7 @@ import type {
   DebtPaymentStatus,
   ReplanResult,
   Group,
+  JarLinkPlan,
   Month,
   MonthBudget,
   MonthPlan,
@@ -80,6 +81,23 @@ export function coverArgs(
   };
 }
 
+/** Parámetros de la RPC `link_debt_jar` (migración 0012) a partir de `domain/planJarLink`. */
+export function jarLinkArgs(debt: Pick<Debt, 'id'>, jar: Pick<Recurring, 'id'>, plan: JarLinkPlan) {
+  return {
+    p_debt: debt.id,
+    p_recurring: jar.id,
+    p_deleted: plan.deletedPaymentIds,
+    p_created: plan.created.map(({ id, ym, amount, status, concept }) => ({
+      id,
+      ym,
+      amount,
+      status,
+      concept,
+    })),
+    p_links: plan.links,
+  };
+}
+
 /** numeric de Postgres (string o number) → number redondeado. Lo que no es número cuenta como 0. */
 export function num(value: unknown): number {
   const n = Number(value);
@@ -146,6 +164,8 @@ export const toDebt = (r: Row): Debt => ({
   direction: str(r.direction) as DebtDirection,
   total: num(r.total),
   category_id: strOrNull(r.category_id),
+  // Antes de la migración 0012 no existe: sin hucha.
+  recurring_id: strOrNull(r.recurring_id),
   note: str(r.note),
   closed: Boolean(r.closed),
   sort: Number(r.sort) || 0,

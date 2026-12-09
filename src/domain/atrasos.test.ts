@@ -44,6 +44,7 @@ const debt = (id: string, direction: Debt['direction'], total: number): Debt => 
   direction,
   total,
   category_id: null,
+  recurring_id: null,
   note: '',
   closed: false,
   sort: 0,

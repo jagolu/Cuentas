@@ -13,6 +13,7 @@ import {
   toDebt,
   toDebtPayment,
   coverArgs,
+  jarLinkArgs,
 } from './supabaseRows';
 
 describe('num', () => {
@@ -248,10 +249,12 @@ describe('filas de Supabase → tipos del dominio', () => {
       direction: 'debo',
       total: 250,
       category_id: null,
+      recurring_id: null,
       note: '',
       closed: false,
       sort: 2,
     });
+    expect(toDebt({ id: 'd1', direction: 'debo', recurring_id: 'jar' }).recurring_id).toBe('jar');
   });
 
   it('abono: importe negativo', () => {
@@ -338,5 +341,31 @@ describe('coverArgs (parámetros de la RPC set_movement_cover)', () => {
     });
     const otro = mov('o', { pay_group: 'Cena · Carlos' });
     expect(coverArgs(g, [g, k, otro], null, 'k').p_group).toBe('Cena · Carlos');
+  });
+});
+
+describe('jarLinkArgs (parámetros de la RPC link_debt_jar)', () => {
+  it('pasa los abonos que se borran, los nuevos con su id (sin debt_id) y los enlaces', () => {
+    expect(
+      jarLinkArgs(
+        { id: 'cesar' },
+        { id: 'jar' },
+        {
+          deletedPaymentIds: ['old'],
+          deletedMovementIds: ['abono'],
+          created: [
+            { id: 'n1', debt_id: 'cesar', ym: 202701, amount: 25, status: 'pagado', concept: '' },
+          ],
+          links: [{ movement_id: 'q1', payment_id: 'n1' }],
+          unplanned: 0,
+        },
+      ),
+    ).toEqual({
+      p_debt: 'cesar',
+      p_recurring: 'jar',
+      p_deleted: ['old'],
+      p_created: [{ id: 'n1', ym: 202701, amount: 25, status: 'pagado', concept: '' }],
+      p_links: [{ movement_id: 'q1', payment_id: 'n1' }],
+    });
   });
 });

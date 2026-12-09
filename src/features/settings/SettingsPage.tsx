@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRepo } from '../../data/RepoContext';
-import type { Category, Recurring, Settings } from '../../domain';
+import type { Category, Debt, Recurring, Settings } from '../../domain';
 import { permanentCategories } from '../../domain';
 import { CategorySettings } from './CategorySettings';
 import { DataSettings } from './DataSettings';
@@ -12,6 +12,8 @@ interface Loaded {
   settings: Settings;
   categories: Category[];
   recurring: Recurring[];
+  /** Para ver qué deuda paga cada hucha (spec 07 §9.4). */
+  debts: Debt[];
 }
 
 /** Ajustes (spec 03): general, categorías, recurrentes y datos. */
@@ -25,11 +27,11 @@ export function SettingsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([repo.getSettings(), repo.listCategories(), repo.listRecurring()])
-      .then(([settings, categories, recurring]) => {
+    Promise.all([repo.getSettings(), repo.listCategories(), repo.listRecurring(), repo.listDebts()])
+      .then(([settings, categories, recurring, debts]) => {
         if (cancelled) return;
         // Las categorías de un solo mes se gestionan desde la pantalla Mes.
-        setLoaded({ settings, categories: permanentCategories(categories), recurring });
+        setLoaded({ settings, categories: permanentCategories(categories), recurring, debts });
         setError(false);
       })
       .catch(() => {
@@ -69,6 +71,7 @@ export function SettingsPage() {
           <RecurringSettings
             categories={loaded.categories}
             recurring={loaded.recurring}
+            debts={loaded.debts}
             onChanged={reload}
             openId={searchParams.get('recurrente')}
             onOpenClosed={() => setSearchParams({}, { replace: true })}

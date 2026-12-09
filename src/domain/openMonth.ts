@@ -90,6 +90,16 @@ export function planNewMonth({
   const budgets = active.map((c) => ({ category_id: c.id, ...categoryMonthBudget(c, recs) }));
 
   const date = ymFirstDay(ym);
+  // Huchas que pagan una deuda abierta (spec 07 §9.2): su cuota se enlaza al primer abono
+  // pendiente del mes (en el orden de `debtPayments`: mes y creación).
+  const jarPayment = new Map<string, string>();
+  for (const d of debts) {
+    if (d.closed || !d.recurring_id || jarPayment.has(d.recurring_id)) continue;
+    const p = debtPayments.find(
+      (x) => x.debt_id === d.id && x.ym === ym && x.status === 'pendiente',
+    );
+    if (p) jarPayment.set(d.recurring_id, p.id);
+  }
   const movements: NewMovement[] = recs
     .slice()
     .sort((a, b) => (a.sort || 0) - (b.sort || 0))
@@ -101,14 +111,18 @@ export function planNewMonth({
       // Lo normal es que nazca previsto; las huchas internas pueden nacer cobradas o internas.
       status: r.initial_status ?? 'previsto',
       recurring_id: r.id,
-      debt_payment_id: null,
+      debt_payment_id: jarPayment.get(r.id) ?? null,
     }));
 
-  // Abonos pendientes del mes, de deudas abiertas con una categoría que exista.
+  // Abonos pendientes del mes, de deudas abiertas con una categoría que exista. Las que se pagan
+  // con una hucha no tienen categoría: sus abonos entran como cuotas de la hucha.
   const categoryIds = new Set(categories.map((c) => c.id));
   const debtById = new Map(
     debts
-      .filter((d) => !d.closed && d.category_id !== null && categoryIds.has(d.category_id))
+      .filter(
+        (d) =>
+          !d.closed && !d.recurring_id && d.category_id !== null && categoryIds.has(d.category_id),
+      )
       .map((d) => [d.id, d]),
   );
   for (const p of debtPayments) {

@@ -148,7 +148,7 @@ En **Ajustes › Recurrentes**, el bloque "Es hucha o anualidad" gana la casilla
 
 # Ampliación (fase 13): atrasos enlazados
 
-Las dos secciones siguientes unen las deudas con lo que pasa en el Mes y en las huchas, para no tener que apuntar lo mismo dos veces. Todo lo de §1–§7 sigue igual salvo donde se dice lo contrario. Los cambios de esquema van en la migración **`0010_atrasos_enlazados.sql`**.
+Las dos secciones siguientes unen las deudas con lo que pasa en el Mes y en las huchas, para no tener que apuntar lo mismo dos veces. Todo lo de §1–§7 sigue igual salvo donde se dice lo contrario. Los cambios de esquema de §8 van en la migración **`0010_atrasos_enlazados.sql`**, y los de §9 en **`0012_deuda_con_hucha.sql`** (la 0010 ya estaba aplicada cuando se hizo §9).
 
 ## 8. Pago por otra persona
 
@@ -242,7 +242,7 @@ Una deuda `debo` (p. ej. el préstamo de César, 250 €) se va pagando con una 
 
 En `planNewMonth`, para cada hucha enlazada a una deuda **no cerrada** con algún abono `pendiente` en ese `ym` (si hay varios, el más antiguo por `created_at`):
 - El movimiento de la cuota se crea como siempre (concepto "Préstamo César (3/10)", categoría e importe de la hucha, estado "Nace como") y además lleva `debt_payment_id` de ese abono.
-- El abono toma el **importe de la cuota**. Si la cuota nace `cobrado` o `interno`, el abono pasa a **`pagado`** en la misma transacción (la nueva versión de `open_month` en la 0010, con la misma firma). Al abrir no sale el diálogo de replanificar: si hay diferencias, se ven en el aviso de §3.
+- El abono toma el **importe de la cuota**. Si la cuota nace `cobrado` o `interno`, el abono pasa a **`pagado`** en la misma transacción (la nueva versión de `open_month` en la 0012, con la misma firma). Al abrir no sale el diálogo de replanificar: si hay diferencias, se ven en el aviso de §3.
 - Para las deudas con hucha **no** se crea el movimiento aparte "<nombre> (abono)" de §5.
 - En la vista previa de "Abrir mes", esa cuota lleva un 🔗 con el nombre de la deuda.
 
@@ -262,7 +262,7 @@ Las cuotas enlazadas siguen las reglas de sincronización de §5 sin cambios: "C
 
 - `debts.recurring_id uuid` → FK `recurring(id)` **`on delete set null`**, con un índice único parcial `(user_id, recurring_id) where recurring_id is not null`.
 - `open_month`: `create or replace` con la misma firma; inserta igual que ahora y además pasa a `pagado` (con `|amount|`) los abonos enlazados a movimientos que nacen `cobrado` o `interno`, y pone el importe de la cuota en los que nacen `previsto`.
-- Enlazar se calcula en el dominio (`planJarLink(debt, pagos, hucha, movimientos de la hucha por mes, primeraYm)` → abonos que se borran, abonos nuevos con su id y enlaces de movimientos) y se aplica de forma atómica (en Supabase, una función RPC de la 0010; los ids de los abonos nuevos se generan en el cliente).
+- Enlazar se calcula en el dominio (`planJarLink(debt, pagos, hucha, movimientos de la hucha por mes, primeraYm)` → abonos que se borran, abonos nuevos con su id y enlaces de movimientos) y se aplica de forma atómica (en Supabase, la función RPC `link_debt_jar` de la 0012; los ids de los abonos nuevos se generan en el cliente). Un mes "abierto" aquí es cualquier mes que exista, cerrado o no. Si la cuota de un mes ya paga un abono que se queda (por ejemplo, tras quitar y volver a poner la hucha), ese mes se salta. Solo se borran los previstos "(abono)" de los pendientes sustituidos, nunca una cuota de la hucha. Al editar en Atrasos un abono enlazado a una cuota, la cuota conserva su concepto y, si el abono cambia de mes, solo pierde el enlace.
 - Validación en el dominio con estos errores: *"Solo se puede pagar con una hucha lo que debes."*, *"Esa hucha ya paga la deuda «X»."*, *"Elige una hucha activa con cuotas."*.
 
 ### 9.6 Casos de prueba (`ym = 202612`; César `debo` 250 sin abonos salvo que se diga)

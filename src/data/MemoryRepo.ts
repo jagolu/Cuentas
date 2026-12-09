@@ -15,8 +15,12 @@ import {
   debtMovementAmount,
   debtSyncFor,
   groupAfterUncover,
+  jarLinkError,
+  jarUnlinkMovementIds,
   nextMovementSort,
+  openMonthPaymentUpdates,
   payGroupOf,
+  planJarLink,
   planNewMonth,
   r2,
   replan,
@@ -291,6 +295,11 @@ export class MemoryRepo implements Repo {
     this.state.months.push(month);
     this.state.month_budgets.push(...budgets);
     this.state.movements.push(...movements);
+    // Cuotas de huchas que pagan una deuda (spec 07 §9.2), como open_month de la 0012.
+    for (const u of openMonthPaymentUpdates(plan.movements)) {
+      const p = this.state.debt_payments.find((x) => x.id === u.id && x.status === 'pendiente');
+      if (p) Object.assign(p, { amount: u.amount, status: u.status });
+    }
     this.persist();
     return clone(month);
   }
@@ -540,12 +549,18 @@ export class MemoryRepo implements Repo {
 
   async saveDebt(input: DebtInput): Promise<string> {
     if (input.category_id !== null) this.categoryOrThrow(input.category_id);
+    const existing = input.id ? this.state.debts.find((d) => d.id === input.id) : undefined;
+    const recurring_id = existing?.recurring_id ?? null;
+    if (recurring_id && input.category_id !== null) {
+      throw new Error('Una deuda que se paga con una hucha no tiene categoría en el Mes.');
+    }
     const row: Debt = {
       id: input.id ?? this.newId(),
       name: input.name.trim(),
       direction: input.direction,
       total: r2(input.total),
       category_id: input.category_id,
+      recurring_id,
       note: input.note.trim(),
       closed: input.closed,
       sort: input.sort,
@@ -614,6 +629,52 @@ export class MemoryRepo implements Repo {
     this.persist();
   }
 
+  async listRecurringMovements(recurringId: string): Promise<Movement[]> {
+    return clone(this.state.movements.filter((m) => m.recurring_id === recurringId));
+  }
+
+  async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
+    const debt = this.state.debts.find((d) => d.id === debtId);
+    if (!debt) throw new Error(`No existe la deuda ${debtId}.`);
+    const jar = this.state.recurring.find((r) => r.id === recurringId);
+    const error = jarLinkError(debt, jar, this.state.debts);
+    if (error !== null || !jar) throw new Error(error ?? 'Elige una hucha activa con cuotas.');
+    // Todo se calcula antes de tocar el estado, así que la operación es atómica.
+    const plan = planJarLink({
+      debt,
+      payments: this.state.debt_payments,
+      jar,
+      movements: this.state.movements,
+      months: this.state.months,
+      firstYm,
+      newId: this.newId,
+    });
+    const deletedMovements = new Set(plan.deletedMovementIds);
+    this.removeMovements((m) => deletedMovements.has(m.id));
+    const deletedPayments = new Set(plan.deletedPaymentIds);
+    this.removeDebtPayments((p) => deletedPayments.has(p.id));
+    this.state.debt_payments.push(...plan.created);
+    const links = new Map(plan.links.map((l) => [l.movement_id, l.payment_id]));
+    for (const m of this.state.movements) {
+      const paymentId = links.get(m.id);
+      if (paymentId) m.debt_payment_id = paymentId;
+    }
+    debt.recurring_id = jar.id;
+    debt.category_id = null;
+    this.persist();
+  }
+
+  async unlinkDebtJar(debtId: string): Promise<void> {
+    const debt = this.state.debts.find((d) => d.id === debtId);
+    if (!debt) throw new Error(`No existe la deuda ${debtId}.`);
+    const unlink = new Set(
+      jarUnlinkMovementIds(debt, this.state.debt_payments, this.state.movements),
+    );
+    for (const m of this.state.movements) if (unlink.has(m.id)) m.debt_payment_id = null;
+    debt.recurring_id = null;
+    this.persist();
+  }
+
   // ---------- histórico y copia ----------
 
   async history(): Promise<HistoryEntry[]> {
@@ -663,12 +724,16 @@ export class MemoryRepo implements Repo {
     }
   }
 
-  /** Borra recurrentes y deja sus movimientos sin `recurring_id` (on delete set null). */
+  /** Borra recurrentes y deja sus movimientos y deudas sin `recurring_id` (on delete set null). */
   private removeRecurring(ids: ReadonlySet<string>): void {
     if (ids.size === 0) return;
     this.state.recurring = this.state.recurring.filter((r) => !ids.has(r.id));
     for (const m of this.state.movements) {
       if (m.recurring_id && ids.has(m.recurring_id)) m.recurring_id = null;
+    }
+    // La deuda que pagaba se queda sin hucha (on delete set null, 0012).
+    for (const d of this.state.debts) {
+      if (d.recurring_id && ids.has(d.recurring_id)) d.recurring_id = null;
     }
   }
 
@@ -752,6 +817,8 @@ export class MemoryRepo implements Repo {
         // Y antes de la 0011.
         validated: m.validated ?? false,
       }));
+      // Y antes de la 0012.
+      state.debts = state.debts.map((d) => ({ ...d, recurring_id: d.recurring_id ?? null }));
       state.recurring = state.recurring.map((r) => ({
         ...r,
         initial_status: r.initial_status ?? 'previsto',

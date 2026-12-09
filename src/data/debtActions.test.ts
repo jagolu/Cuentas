@@ -43,6 +43,47 @@ async function setup() {
 }
 
 describe('createDebt', () => {
+  it('"Debo" con hucha: la enlaza al crearla (G1)', async () => {
+    const repo = new MemoryRepo();
+    const cat = await repo.saveCategory({
+      name: 'Huchas',
+      grp: 'fijo',
+      budget: 0,
+      pool: null,
+      external: false,
+      sort: 0,
+      active: true,
+    });
+    const jar = await repo.saveRecurring({
+      category_id: cat,
+      concept: 'Préstamo César',
+      amount: 25,
+      installments: 10,
+      start_ym: 202701,
+      initial_status: 'previsto',
+      jar_group: null,
+      deferred: false,
+      active: true,
+      sort: 0,
+    });
+    const fields = {
+      name: 'César',
+      direction: 'debo' as const,
+      total: 250,
+      category_id: null,
+      note: '',
+    };
+    const { id } = await createDebt(repo, fields, [], { recurringId: jar, firstYm: 202701 });
+    expect((await repo.listDebts())[0]).toMatchObject({ id, recurring_id: jar });
+    expect(await repo.listDebtPayments()).toHaveLength(10);
+
+    // Si el enlace falla (la hucha ya paga a César), la deuda nueva no se queda.
+    await expect(
+      createDebt(repo, { ...fields, name: 'Otra' }, [], { recurringId: jar, firstYm: 202701 }),
+    ).rejects.toThrow('Esa hucha ya paga la deuda «César».');
+    expect((await repo.listDebts()).map((d) => d.name)).toEqual(['César']);
+  });
+
   it('guarda la deuda al final (sort) y sus abonos planificados', async () => {
     const repo = new MemoryRepo();
     await createDebt(
@@ -164,6 +205,54 @@ describe('updatePayment: "Editar"', () => {
     await updatePayment(repo, debt, p1, { ym: 202703, amount: 50, concept: '' }, await linked());
     expect(await payment(p1.id)).toMatchObject({ ym: 202703 });
     expect((await repo.monthData(month)).movements).toEqual([]);
+  });
+  it('con una cuota de hucha (spec 07 §9): conserva su concepto y, si cambia de mes, solo pierde el enlace', async () => {
+    const repo = new MemoryRepo();
+    const cat = await repo.saveCategory({
+      name: 'Huchas',
+      grp: 'fijo',
+      budget: 0,
+      pool: null,
+      external: false,
+      sort: 0,
+      active: true,
+    });
+    const jar = await repo.saveRecurring({
+      category_id: cat,
+      concept: 'Préstamo César',
+      amount: 25,
+      installments: 10,
+      start_ym: 202701,
+      initial_status: 'previsto',
+      jar_group: null,
+      deferred: false,
+      active: true,
+      sort: 0,
+    });
+    const { id } = await createDebt(
+      repo,
+      { name: 'César', direction: 'debo', total: 250, category_id: null, note: '' },
+      [],
+      { recurringId: jar, firstYm: 202701 },
+    );
+    await repo.openMonth(202701);
+    const debt = (await repo.listDebts()).find((d) => d.id === id)!;
+    const first = (await repo.listDebtPayments())[0]!;
+    const quota = async () => (await repo.listRecurringMovements(jar))[0]!;
+
+    await updatePayment(repo, debt, first, { ym: 202701, amount: 20, concept: '' }, await quota());
+    expect(await quota()).toMatchObject({
+      amount: 20,
+      concept: 'Préstamo César (1/10)',
+      debt_payment_id: first.id,
+    });
+
+    const edited = (await repo.listDebtPayments())[0]!;
+    await updatePayment(repo, debt, edited, { ym: 202703, amount: 20, concept: '' }, await quota());
+    expect(await quota()).toMatchObject({
+      concept: 'Préstamo César (1/10)',
+      debt_payment_id: null,
+    });
   });
 });
 
