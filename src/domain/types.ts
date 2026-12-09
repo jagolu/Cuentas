@@ -98,11 +98,6 @@ export interface Movement {
    */
   covers_movement_id: string | null;
   /**
-   * Validado contra el extracto del banco desde «Validar» en el Mes (migración 0011). Solo es una
-   * marca de revisión: no cambia importes ni estados. false al crearlo.
-   */
-  validated: boolean;
-  /**
    * Aportación extra a una hucha (spec 07 §11, migración 0014): id del recurrente con cuotas al
    * que se enlaza un gasto ya cobrado. Solo es un enlace: no cambia la cuota ni los cálculos.
    */
@@ -188,14 +183,7 @@ export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
 /** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
 export type NewMovement = Omit<
   Movement,
-  | 'id'
-  | 'month_id'
-  | 'created_at'
-  | 'sort'
-  | 'pay_group'
-  | 'covers_movement_id'
-  | 'validated'
-  | 'extra_jar_id'
+  'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id' | 'extra_jar_id'
 >;
 
 export interface MonthPlan {

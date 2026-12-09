@@ -20,7 +20,6 @@ const mov = (
   sort: 0,
   pay_group: null,
   covers_movement_id: null,
-  validated: false,
   extra_jar_id: null,
   created_at: '2026-12-01T00:00:00Z',
   ...extra,
@@ -59,14 +58,15 @@ describe('validationList', () => {
     expect(list.map((i) => i.movement.id)).toEqual(['a', 'b']);
   });
 
-  it('quita los validados y no agrupa (grupos de pagos ni superhuchas)', () => {
+  it('quita los validados en esta ronda y no agrupa (grupos de pagos ni superhuchas)', () => {
     const list = validationList(
       [
         mov('pedido1', '2026-12-02', 12.5, { pay_group: 'Amazon' }),
-        mov('pedido2', '2026-12-04', 7.99, { pay_group: 'Amazon', validated: true }),
+        mov('pedido2', '2026-12-04', 7.99, { pay_group: 'Amazon' }),
         mov('pedido3', '2026-12-06', 30, { pay_group: 'Amazon' }),
       ],
       categories,
+      new Set(['pedido2']),
     );
     expect(list.map((i) => [i.movement.id, i.movement.amount])).toEqual([
       ['pedido1', 12.5],
@@ -81,9 +81,23 @@ describe('validationList', () => {
   });
 
   it('todo validado: lista vacía', () => {
-    expect(validationList([mov('x', '2026-12-01', 5, { validated: true })], categories)).toEqual(
-      [],
-    );
+    expect(validationList([mov('x', '2026-12-01', 5)], categories, new Set(['x']))).toEqual([]);
+  });
+
+  it('cada ronda empieza de cero: sin validados salen los 3 pagos, aunque antes se validaran', () => {
+    const movements = [
+      mov('súper', '2026-12-03', 62.35),
+      mov('luz', '2026-12-15', 40),
+      mov('nómina', '2026-12-01', -1800),
+    ];
+    const ronda1 = validationList(movements, categories, new Set(['nómina', 'súper']));
+    expect(ronda1.map((i) => [i.movement.id, i.movement.amount])).toEqual([['luz', 40]]);
+    const ronda2 = validationList(movements, categories);
+    expect(ronda2.map((i) => [i.movement.id, i.movement.amount])).toEqual([
+      ['nómina', -1800],
+      ['súper', 62.35],
+      ['luz', 40],
+    ]);
   });
 });
 

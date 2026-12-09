@@ -1,6 +1,6 @@
 # 02 · Modelo de datos
 
-SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0015). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
+SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (0002 a 0016). Todas las tablas llevan `user_id uuid default auth.uid()` y una política RLS `own_rows` (`user_id = auth.uid()`). Además, el rol `authenticated` necesita permisos explícitos de tabla (`select, insert, update, delete`), porque los proyectos nuevos de Supabase no los conceden por defecto: están en `supabase/migrations/0003_grant_authenticated.sql`. **Toda tabla nueva** debe incluir su `grant … to authenticated` en su migración. `anon` no tiene permisos.
 
 | Tabla | Clave | Campos principales | Notas |
 |---|---|---|---|
@@ -9,7 +9,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 | `recurring` | `id` | `category_id`, `concept`, `amount`, `installments`, `start_ym`, `initial_status` (estado al nacer, por defecto `previsto`), `jar_group` (superhucha), `deferred` (pago aplazado, migración 0006; `check` que exige `installments`), `initial_balance` (saldo inicial de la hucha, spec 01 §7, migración 0013; `numeric(12,2) not null default 0`, `check (initial_balance >= 0)`), `active`, `sort` | Los cambios de importe y estado solo afectan a los meses que se abran después. La superhucha se ve también en los meses ya abiertos. |
 | `months` | `id` | `ym` (único por usuario), `base_income`, `savings`, `carry_over`, `closed`, `first_movement_id` (primer gasto, FK `on delete set null`) | |
 | `month_budgets` | (`month_id`, `category_id`) | `original`, `prevision` | Si falta la fila de una categoría (creada a mitad de mes), se trata como 0/0 y se crea al editarla. |
-| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `pay_group` (grupo de pagos del Mes, migración 0009; null = suelto, nunca en blanco), `covers_movement_id` (compensación de un pago por otra persona: id del gasto, FK `on delete cascade`, migración 0010), `validated` (comprobado contra el banco desde «Validar» del Mes, migración 0011; por defecto `false`), `extra_jar_id` (aportación extra a una hucha, FK `recurring` `on delete set null`, migración 0014), `created_at` | Positivo = gasto. Negativo = ingreso. |
+| `movements` | `id` | `month_id`, `category_id`, `date`, `amount`, `concept`, `status` (`previsto`/`cobrado`/`interno`), `recurring_id`, `debt_payment_id` (abono enlazado, FK `on delete set null`, migración 0006), `sort` (orden dentro de su categoría en el mes, migración 0008; por defecto 0), `pay_group` (grupo de pagos del Mes, migración 0009; null = suelto, nunca en blanco), `covers_movement_id` (compensación de un pago por otra persona: id del gasto, FK `on delete cascade`, migración 0010), `extra_jar_id` (aportación extra a una hucha, FK `recurring` `on delete set null`, migración 0014), `created_at` | Positivo = gasto. Negativo = ingreso. |
 | `debts` | `id` | `name`, `direction` (`me_deben`/`debo`), `total`, `category_id` (categoría en la que entran sus abonos en el Mes; nullable, FK `on delete set null`), `recurring_id` (hucha que la paga, spec 07 §9; FK `on delete set null`, migración 0012; única por usuario y nunca a la vez que `category_id`), `note`, `closed`, `sort`, `created_at` | Migración 0006 (spec 07 §4). Sin categoría, sus abonos no entran en el Mes; con hucha, entran como sus cuotas. |
 | `debt_payments` | `id` | `debt_id` (FK `on delete cascade`), `ym`, `amount`, `status` (`pendiente`/`pagado`/`perdonado`), `concept`, `created_at` | Abonos de una deuda. Un importe negativo aumenta la deuda. |
 
@@ -25,7 +25,7 @@ SQL completo: `supabase/migrations/0001_init.sql` y las migraciones siguientes (
 - En el Mes, los movimientos de una categoría con el mismo `pay_group` (recortado, sin distinguir mayúsculas) se ven juntos en una línea azul (`domain/groupMonthMovements`). Es solo visual. Un movimiento nuevo, los que crea `open_month` y uno que cambia de categoría quedan con `pay_group` null; editarlo sin cambiar de categoría lo conserva.
 - **Pago ya hecho enlazado** (spec 07 §11): un movimiento cobrado o interno puede pagar un abono pendiente (con `debt_payment_id`, sin cambios de esquema) o ser una aportación extra a una hucha (`extra_jar_id`, migración 0014). La aportación es solo un enlace: no cambia la cuota ni los cálculos.
 - **Saldo de las huchas** (spec 01 §7, migración `0013_saldo_huchas.sql`): `recurring.initial_balance` se guarda con `saveRecurring`, sale en la copia JSON y el seed lo deja en 0. Al marcar una hucha como aplazada o al quitarle las cuotas se guarda 0. El saldo no se guarda: se calcula con `domain/jarBalance`.
-- `movements.validated` es solo una marca de revisión: no cambia importes, estados, cálculos ni la pantalla Banco. Nace en `false` (también los que crean `open_month` y `set_movement_cover`) y editar el movimiento la conserva.
+- «Validar» del Mes no se guarda: la columna `movements.validated` de la 0011 se quitó en la 0016. Lo validado solo vive mientras está abierta la lista.
 - Importes en `numeric(12,2)`. Supabase los devuelve como `number` o `string`, así que hay que normalizarlos siempre con `Number()`.
 
 ## Interfaz del repositorio (`src/data/Repo.ts`)
@@ -51,7 +51,6 @@ interface Repo {
   saveMovement(m): Promise<string>; deleteMovement(id): Promise<void>;
   reorderMovements(ids): Promise<void>;        // orden del Mes: cada id toma su posición (sort 0, 1, 2…)
   setPayGroup(ids, name | null): Promise<void>; // grupo de pagos del Mes: agrupar, renombrar o soltar
-  setValidated(ids, validated): Promise<void>; // «Validar» del Mes: marcar o desmarcar como comprobados
   setMovementCover(id, { debt_id, amount } | null): Promise<void>; // pago por otra persona (spec 07 §8)
   getMovement(id): Promise<Movement | null>;
   listPending(): Promise<Movement[]>; setCheckpoint(id | null): Promise<void>;

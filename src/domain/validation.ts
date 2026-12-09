@@ -1,8 +1,9 @@
-// «Validar» de la pantalla Mes (migración 0011): repasar los pagos del mes contra el extracto del
-// banco. Cada pago validado deja de salir en la lista. Solo es una marca: no cambia ningún cálculo.
+// «Validar» de la pantalla Mes: repasar los pagos del mes contra el extracto del banco. Cada pago
+// validado deja de salir en la lista. No se guarda en ningún sitio: cada vez que se abre «Validar»
+// se empieza de cero, con todos los pagos del mes. No cambia ningún cálculo.
 import type { Category, Movement } from './types';
 
-type Validatable = Pick<Movement, 'id' | 'category_id' | 'date' | 'validated' | 'created_at'>;
+type Validatable = Pick<Movement, 'id' | 'category_id' | 'date' | 'created_at'>;
 
 export interface ValidationItem<M extends Validatable = Movement> {
   movement: M;
@@ -11,17 +12,18 @@ export interface ValidationItem<M extends Validatable = Movement> {
 }
 
 /**
- * Pagos del mes aún sin validar, del más antiguo al más reciente: por fecha y, el mismo día, por
- * orden de alta (`created_at`). Cada uno con el nombre de su categoría.
+ * Pagos del mes que faltan por validar en esta ronda (`validatedIds`: los ya validados desde que se
+ * abrió «Validar»), del más antiguo al más reciente: por fecha y, el mismo día, por orden de alta
+ * (`created_at`). Cada uno con el nombre de su categoría.
  */
 export function validationList<M extends Validatable>(
   movements: readonly M[],
   categories: readonly Pick<Category, 'id' | 'name'>[],
+  validatedIds: ReadonlySet<string> = new Set(),
 ): ValidationItem<M>[] {
   const names = new Map(categories.map((c) => [c.id, c.name]));
   return movements
-    .filter((m) => !m.validated)
-    .slice()
+    .filter((m) => !validatedIds.has(m.id))
     .sort(
       (a, b) =>
         a.date.localeCompare(b.date) ||

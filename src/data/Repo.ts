@@ -35,7 +35,6 @@ export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
  * `pay_group` también: `null` al crear o al cambiar de categoría; si no, se conserva (y un gasto
  * pagado por otra persona lo conserva aunque cambie de categoría, spec 07 §8).
  * `covers_movement_id` no se indica nunca: las compensaciones las crea `setMovementCover`.
- * `validated` tampoco: `false` al crear y, al editar, se conserva (se cambia con `setValidated`).
  * `extra_jar_id` (aportación extra a una hucha, spec 07 §11) como `debt_payment_id`: sin indicar,
  * `null` al crear y al editar se conserva.
  */
@@ -47,7 +46,6 @@ export type MovementInput = Omit<
   | 'sort'
   | 'pay_group'
   | 'covers_movement_id'
-  | 'validated'
   | 'extra_jar_id'
 > & {
   id?: string;
@@ -176,11 +174,6 @@ export interface Repo {
    * ninguno con `null`. Agrupar, renombrar, quitar pagos y desagrupar son llamadas a esto.
    */
   setPayGroup(ids: string[], name: string | null): Promise<void>;
-  /**
-   * «Validar» del Mes (migración 0011): marca los `ids` como comprobados en el banco (`true`) o
-   * los devuelve a la lista (`false`). Solo es una marca: importes y estados no cambian.
-   */
-  setValidated(ids: string[], validated: boolean): Promise<void>;
   /** `null` si no existe (p. ej. para pintar el marcador del banco). */
   getMovement(id: string): Promise<Movement | null>;
   /** Previstos de todos los meses, por mes y fecha. */

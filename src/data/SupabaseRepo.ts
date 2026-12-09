@@ -498,16 +498,6 @@ export class SupabaseRepo implements Repo {
     );
   }
 
-  async setValidated(ids: string[], validated: boolean): Promise<void> {
-    if (ids.length === 0) return;
-    // Columna de la migración 0011: un solo update para todos los ids.
-    const { error } = await this.client.from('movements').update({ validated }).in('id', ids);
-    if (error?.code === '42703' || error?.code === 'PGRST204') {
-      throw new Error('Falta la columna validated: ejecuta la migración 0011 en Supabase.');
-    }
-    if (error) throw new Error(error.message);
-  }
-
   /** `domain/nextMovementSort` con el mayor `sort` de esa categoría en el mes. */
   private async nextMovementSort(monthId: string, categoryId: string): Promise<number> {
     const rows = list(
