@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   amountForKindChange,
+  chargedDate,
+  dateForStatusChange,
   defaultMovementDate,
   emptyMovementForm,
   kindForAmountChange,
@@ -19,6 +21,31 @@ describe('defaultMovementDate', () => {
   it('el día 1 si hoy es de otro mes (antes o después)', () => {
     expect(defaultMovementDate(202701, new Date(2026, 11, 3))).toBe('2027-01-01');
     expect(defaultMovementDate(202611, new Date(2026, 11, 3))).toBe('2026-11-01');
+  });
+});
+
+describe('chargedDate · un previsto que pasa a cobrado', () => {
+  it('toma la fecha de hoy si hoy cae en su mes', () => {
+    expect(chargedDate('2026-12-02', new Date(2026, 11, 9))).toBe('2026-12-09');
+  });
+
+  it('si hoy es de otro mes, se queda la fecha que tenía', () => {
+    expect(chargedDate('2026-11-28', new Date(2026, 11, 9))).toBe('2026-11-28');
+    expect(chargedDate('2027-01-05', new Date(2026, 11, 9))).toBe('2027-01-05');
+  });
+});
+
+describe('dateForStatusChange', () => {
+  const today = new Date(2026, 11, 9);
+
+  it('de previsto a cobrado: hoy', () => {
+    expect(dateForStatusChange('previsto', 'cobrado', '2026-12-02', today)).toBe('2026-12-09');
+  });
+
+  it('cualquier otro cambio no toca la fecha', () => {
+    expect(dateForStatusChange('previsto', 'interno', '2026-12-02', today)).toBe('2026-12-02');
+    expect(dateForStatusChange('cobrado', 'previsto', '2026-12-02', today)).toBe('2026-12-02');
+    expect(dateForStatusChange('interno', 'cobrado', '2026-12-02', today)).toBe('2026-12-02');
   });
 });
 

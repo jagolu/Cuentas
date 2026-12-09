@@ -10,6 +10,7 @@ import type {
 } from '../domain';
 import {
   canDeleteDebt,
+  chargedDate,
   debtMovementAmount,
   debtPaymentConcept,
   debtPaymentMovement,
@@ -67,9 +68,9 @@ export async function deleteSettledDebt(
 }
 
 /**
- * "Pagado" con el importe real. Con un previsto enlazado, ese movimiento pasa a cobrado y el Repo
- * sincroniza el abono. Devuelve `'replan'` si pagó de menos: el abono sigue pendiente y toca
- * abrir Replanificar.
+ * "Pagado" con el importe real. Con un previsto enlazado, ese movimiento pasa a cobrado (con la
+ * fecha de hoy si cae en su mes, `chargedDate`) y el Repo sincroniza el abono. Devuelve `'replan'`
+ * si pagó de menos: el abono sigue pendiente y toca abrir Replanificar.
  */
 export async function markPaymentPaid(
   repo: Repo,
@@ -77,6 +78,7 @@ export async function markPaymentPaid(
   payment: DebtPayment,
   paid: number,
   linked: Movement | undefined,
+  today: Date = new Date(),
 ): Promise<'done' | 'replan'> {
   const action = paidAction(payment.amount, paid);
   if (linked) {
@@ -85,7 +87,7 @@ export async function markPaymentPaid(
       id,
       month_id,
       category_id,
-      date,
+      date: chargedDate(date, today),
       concept,
       recurring_id,
       amount: debtMovementAmount(debt.direction, paid),

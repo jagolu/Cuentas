@@ -32,6 +32,25 @@ export function defaultMovementDate(ym: number, today: Date = new Date()): strin
   return ymFromDate(today) === ym ? iso(today) : ymFirstDay(ym);
 }
 
+/**
+ * Fecha de un previsto que pasa a cobrado: hoy, si hoy cae en el mismo mes que su fecha (un
+ * movimiento siempre tiene la fecha dentro de su mes); si no, se queda la que tenía.
+ */
+export function chargedDate(date: string, today: Date = new Date()): string {
+  const now = iso(today);
+  return date.slice(0, 7) === now.slice(0, 7) ? now : date;
+}
+
+/** Fecha tras cambiar el estado en el formulario: solo cambia al pasar de previsto a cobrado. */
+export function dateForStatusChange(
+  from: MovementStatus,
+  to: MovementStatus,
+  date: string,
+  today: Date = new Date(),
+): string {
+  return from === 'previsto' && to === 'cobrado' ? chargedDate(date, today) : date;
+}
+
 /** Primer y último día del mes en ISO, para el campo de fecha. */
 export function monthDateRange(ym: number): { min: string; max: string } {
   const last = new Date(Math.floor(ym / 100), ym % 100, 0); // día 0 del mes siguiente

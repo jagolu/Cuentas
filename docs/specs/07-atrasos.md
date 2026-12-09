@@ -90,7 +90,7 @@ replanDebtPayment(id, paidAmount, mode): Promise<void>; // aplica domain/replan 
   - Si se cambia el importe de un previsto ("Importe" en Banco), se actualiza el importe del abono `pendiente`.
   - Si se borra el movimiento, el abono sigue `pendiente` y vuelve a ofrecer "Añadir al mes".
   - Al replanificar, los abonos pendientes que ya tienen movimiento `previsto` actualizan también su importe, o lo borran si el abono desaparece.
-- Marcar un abono como `pagado` a mano en Atrasos, con un movimiento `previsto` enlazado, pasa ese movimiento a `cobrado` con el mismo importe.
+- Marcar un abono como `pagado` a mano en Atrasos, con un movimiento `previsto` enlazado, pasa ese movimiento a `cobrado` con el mismo importe y, si hoy cae en su mes, con la fecha de hoy.
 
 ## 6. Pantalla Atrasos (`/atrasos`)
 
