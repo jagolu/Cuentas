@@ -92,6 +92,11 @@ export interface Movement {
    * parte de otra persona anula este ingreso interno. null en el resto de movimientos.
    */
   covers_movement_id: string | null;
+  /**
+   * Validado contra el extracto del banco desde «Validar» en el Mes (migración 0011). Solo es una
+   * marca de revisión: no cambia importes ni estados. false al crearlo.
+   */
+  validated: boolean;
   created_at: string;
 }
 
@@ -173,7 +178,7 @@ export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
 /** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
 export type NewMovement = Omit<
   Movement,
-  'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id'
+  'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id' | 'validated'
 >;
 
 export interface MonthPlan {

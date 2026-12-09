@@ -8,6 +8,7 @@ import { CategoryList } from './CategoryList';
 import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
 import { SummaryCard } from './SummaryCard';
+import { ValidateModal } from './ValidateModal';
 
 interface Props {
   month: Month;
@@ -16,6 +17,9 @@ interface Props {
   /** Ajustes del mes (⚙) abiertos desde la cabecera. */
   settingsOpen: boolean;
   onCloseSettings(): void;
+  /** «Validar» (✓) abierto desde la cabecera. */
+  validateOpen: boolean;
+  onCloseValidate(): void;
   onDeleted(): void;
 }
 
@@ -43,6 +47,8 @@ export function OpenMonthView({
   onMonthChange,
   settingsOpen,
   onCloseSettings,
+  validateOpen,
+  onCloseValidate,
   onDeleted,
 }: Props) {
   const repo = useRepo();
@@ -190,6 +196,19 @@ export function OpenMonthView({
           onChange={onMonthChange}
           onDeleted={onDeleted}
           onClose={onCloseSettings}
+        />
+      )}
+
+      {validateOpen && (
+        <ValidateModal
+          movements={loaded.data.movements}
+          categories={loaded.data.categories}
+          marks={marks}
+          readOnly={month.closed}
+          onClose={(changed) => {
+            onCloseValidate();
+            if (changed) reload();
+          }}
         />
       )}
 

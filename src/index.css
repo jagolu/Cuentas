@@ -1064,6 +1064,17 @@ h1 {
   cursor: pointer;
 }
 
+/* Columna derecha: ⚙ y, debajo, ✓ (Validar). */
+.month-nav__side {
+  display: flex;
+  flex-direction: column;
+}
+
+.month-nav__validate {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
 .month-nav__gear:focus-visible,
 .month-nav__arrow:focus-visible {
   outline: 2px solid var(--color-primary);
@@ -1531,4 +1542,92 @@ h1 {
 .tab:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: -4px;
+}
+
+/* ---------- Validar pagos (Mes) ---------- */
+.validate__hint,
+.validate__count {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.validate__count {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.validate__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+/* Punto de estado · concepto y «fecha · categoría» · importe · ✓ */
+.validate__row {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min);
+  padding: 4px 0;
+  font-size: 0.9375rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.validate__row:last-child {
+  border-bottom: 0;
+}
+
+.validate__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.validate__meta {
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.validate__check {
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--cobrado-text);
+  background: var(--color-surface);
+  border: 1px solid var(--cobrado);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.validate__check:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.validate__check:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.validate__undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  /* Siempre a mano al final del diálogo, aunque la lista sea larga. */
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  padding: 12px 0 var(--space);
+  margin-bottom: calc(-1 * var(--space));
+  font-size: 0.875rem;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
 }

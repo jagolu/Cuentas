@@ -77,6 +77,9 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 ## Fase 12 · Grupos de pagos (diciembre 2026)
 - [x] Mes: botón "Agrupar" en el detalle de la categoría para juntar dos o más pagos en una línea azul con la suma, que se despliega para verlos; "Editar" para renombrar, añadir o quitar pagos y "Desagrupar". Solo visual (Banco no cambia). Migración `0009_grupos_de_pagos.sql`: `movements.pay_group`.
 
+## Fase 12b · Validar pagos (diciembre 2026)
+- [x] Mes: botón ✓ «Validar pagos» en la cabecera con los pagos del mes sin validar, del más antiguo al más reciente (importe, concepto y categoría, con sus colores); el ✓ los marca como validados y salen de la lista ("Deshacer" el último). No se editan ni se borran desde ahí. Migración `0011_validar_movimientos.sql`: `movements.validated`.
+
 ## Fase 13 · Atrasos enlazados (diciembre 2026)
 Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).
 - [x] Spec 07: secciones nuevas "Pago por otra persona" y "Deuda pagada con una hucha", con sus casos de prueba.
