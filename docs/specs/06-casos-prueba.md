@@ -57,6 +57,7 @@ Datos comunes. Meses abiertos en la app: 202611, 202612 y 202701.
 | F5 | Superhucha Gaticos en 202612 | Quasi 54,00 + Termi 9,00 + Pipeta 6,00 + Pienso 0,00 = **69,00** |
 | F6 | En 202612, "Pagar" de Gaticos como Interno (Pipeta 6 y Pienso 36 pasan a `interno`) | **111,00** |
 | F7 | Superhucha Gaticos en 202611 (solo tiene cuota Quasi, Termi y Pipeta) | Quasi 49,50 + Termi 4,50 + Pipeta 6,00 = **60,00** |
+| F7b | Línea de la cuota de Quasi en el Mes de 202612 · de 202701 (aún `previsto`) | *"Llevas 54,00 €"* · *"Llevas 54,00 €"* (su propia cuota prevista todavía no cuenta) |
 | F8 | "Furbo", pago aplazado 3,20 × 12, con cuotas `cobrado` | `null`: no tiene saldo |
 | F9 | Hucha "Préstamo César" 25 × 10 enlazada a una deuda `debo` | `null`. Tras "Dejar de pagar con la hucha", con 202701 `cobrado` enlazado (conserva `debt_payment_id`) y 202702 `cobrado` sin enlace: **25,00** |
 | F10 | Superhucha cuya única hucha es aplazada o paga una deuda | `null`: la línea no muestra saldo. Si además tiene una hucha normal, solo suma esa |
