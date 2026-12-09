@@ -92,7 +92,8 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 
 ## Fase 15 · Histórico: gráficos y exportar (diciembre 2026)
 - [ ] Gráficos en Histórico, en SVG hecho a mano (sin dependencias nuevas) con los colores y el modo oscuro de la app: resto por mes y gasto por categoría.
-- [ ] Exportar meses anteriores a PDF: vista imprimible del mes que se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias).
+- [ ] PDF del mes cerrado, dominio (spec 03 § "PDF del mes cerrado"): `src/domain/printSheet.ts` con los bloques de cada paso (subcolumnas para nombres cortos, listas para nombres largos repetidos, superhuchas y grupos en lista, "(sigue)"), `fitColumns` y la elección de paso y escala con una `measure` inyectada. Casos PDF-1 a PDF-11.
+- [ ] PDF del mes cerrado, pantalla: botón "PDF" en el ⚙ de un mes cerrado, ruta `/mes/:ym/pdf` con una sola hoja A4 apaisada (resumen, leyenda, categorías en columnas y pie), medición en el DOM, aviso si baja de 6 pt, "Imprimir / Guardar PDF" y `document.title` "Cuentas AAAA-MM". CSS `@media print`, sin dependencias.
 
 ## Fase 16 · Vista PC (diciembre 2026)
 - [ ] Mes en pantallas anchas (≥ 1024 px): el resumen arriba, como ahora; debajo, cada categoría en una tarjeta y las tarjetas colocadas en horizontal (de izquierda a derecha, varias por fila), con los gastos fijos en la primera fila y los opcionales después. En el móvil no cambia nada.
