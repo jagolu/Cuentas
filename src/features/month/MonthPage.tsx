@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
 import { parseYm, ymAdd, ymFromDate, ymLabel } from '../../domain';
+import { ExpandAllButton, ExpandAllProvider } from './expandAll';
 import { MonthPreviewCard } from './MonthPreviewCard';
 import { OpenMonthView } from './OpenMonthView';
 
@@ -14,10 +15,15 @@ export function MonthPage() {
   return <MonthBody key={ym} ym={ym} />;
 }
 
-/** `‹ diciembre 2026 › ⚙`. El ⚙ solo aparece con el mes abierto. */
+/** `+ ‹ diciembre 2026 › ⚙`. El +/− y el ⚙ solo aparecen con el mes abierto. */
 function MonthHeader({ ym, onSettings }: { ym: number; onSettings?: () => void }) {
   return (
     <header className="month-nav">
+      {onSettings ? (
+        <ExpandAllButton className="month-nav__gear" />
+      ) : (
+        <span className="month-nav__gear" aria-hidden="true" />
+      )}
       <Link className="month-nav__arrow" to={`/mes/${ymAdd(ym, -1)}`} aria-label="Mes anterior">
         ‹
       </Link>
@@ -66,18 +72,20 @@ function MonthBody({ ym }: { ym: number }) {
   }, [repo, ym, attempt]);
 
   return (
-    <section>
-      <MonthHeader
-        ym={ym}
-        onSettings={state.kind === 'open' ? () => setSettingsOpen(true) : undefined}
-      />
-      {state.kind === 'open' && state.month.closed && (
-        <p className="month-closed" role="status">
-          🔒 Mes cerrado: solo lectura. Puedes reabrirlo desde ⚙.
-        </p>
-      )}
-      {renderBody()}
-    </section>
+    <ExpandAllProvider>
+      <section>
+        <MonthHeader
+          ym={ym}
+          onSettings={state.kind === 'open' ? () => setSettingsOpen(true) : undefined}
+        />
+        {state.kind === 'open' && state.month.closed && (
+          <p className="month-closed" role="status">
+            🔒 Mes cerrado: solo lectura. Puedes reabrirlo desde ⚙.
+          </p>
+        )}
+        {renderBody()}
+      </section>
+    </ExpandAllProvider>
   );
 
   function renderBody() {

@@ -47,6 +47,7 @@ Trabaja **una fase cada vez**. Al acabar una fase: tests en verde, la app arranc
 - [x] Banco: cambiar el importe de un previsto sin cobrarlo.
 - [x] Mes: el original es de solo lectura; se cambia desde Ajustes y se aplica al mes actual y a los siguientes abiertos (no a los anteriores ni a los cerrados), junto con el previsto.
 - [x] Formulario de movimiento: el signo del importe activa Gasto/Ingreso automáticamente.
+- [x] Mes: botón «+» / «−» en la cabecera para desplegar u ocultar de una vez todas las categorías, superhuchas y grupos de pagos (si hay algo desplegado, lo oculta todo).
 
 ## Fase 8 · Marcas y superhuchas (diciembre 2026)
 - [x] Marca amarilla "1.º" para el primer gasto imputado del mes (`months.first_movement_id`, una por mes).
