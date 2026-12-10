@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { useWideScreen } from '../../components/useMediaQuery';
 import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
 import { parseYm, ymAdd, ymFromDate, ymLabel } from '../../domain';
@@ -26,9 +27,11 @@ interface HeaderProps {
  * mes abierto.
  */
 function MonthHeader({ ym, onSettings, onValidate }: HeaderProps) {
+  // En pantallas anchas todo se ve sin desplegar: no hace falta el «+» / «−».
+  const wide = useWideScreen();
   return (
     <header className="month-nav">
-      {onSettings ? (
+      {onSettings && !wide ? (
         <ExpandAllButton className="month-nav__gear" />
       ) : (
         <span className="month-nav__gear" aria-hidden="true" />

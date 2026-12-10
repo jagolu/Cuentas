@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 import type { Movement, MovementStatus, RecurringById } from '../../domain';
 import { useExpandable } from './expandAll';
 import {
@@ -7,6 +8,8 @@ import {
   groupMonthMovements,
   isJarMovement,
   jarBalanceText,
+  printAmount,
+  printDay,
   movementAmountText,
   movementItemKey,
   savedLinkOf,
@@ -52,6 +55,28 @@ interface EntryProps {
   movement: Movement;
   marks: MovementMarksInfo;
   onEdit(m: Movement): void;
+  /** Vista de hoja (PC): importe en una celda de color a la izquierda, sin "€". */
+  sheet?: boolean;
+}
+
+/** Celda del importe en la vista de hoja: fondo según el estado y borde amarillo si es el 1.º. */
+function AmountCell({
+  amount,
+  status,
+  first,
+}: {
+  amount: number;
+  status: MovementStatus;
+  first?: boolean;
+}) {
+  return (
+    <span
+      className={`mov__cell mov__cell--${status}${first ? ' mov__cell--first' : ''}${amount < 0 ? ' mov__cell--in' : ''}`}
+      title={STATUS_LABEL[status]}
+    >
+      {printAmount(amount)}
+    </span>
+  );
 }
 
 /** Marcas delante del concepto: primer gasto (amarillo), marcador del banco y parte de otro. */
@@ -94,8 +119,25 @@ export function MovementMarkIcons({
   );
 }
 
-function MovementButton({ movement: m, marks, onEdit }: EntryProps) {
+function MovementButton({ movement: m, marks, onEdit, sheet }: EntryProps) {
   const jar = isJarMovement(m, marks.recurring);
+  if (sheet) {
+    return (
+      <button
+        className={`mov mov--sheet${jar ? ' mov--hucha' : ''}`}
+        type="button"
+        onClick={() => onEdit(m)}
+      >
+        <AmountCell amount={m.amount} status={m.status} first={m.id === marks.firstId} />
+        <span className="mov__concept">
+          <MovementMarkIcons movement={m} marks={marks} />
+          {m.concept}
+          {jar && m.recurring_id && <JarBalance balance={marks.jarBalances?.get(m.recurring_id)} />}
+        </span>
+        <span className="mov__date">{printDay(m.date)}</span>
+      </button>
+    );
+  }
   return (
     <button className={`mov${jar ? ' mov--hucha' : ''}`} type="button" onClick={() => onEdit(m)}>
       <StatusDot status={m.status} />
@@ -119,14 +161,37 @@ interface JarProps {
   onEdit(m: Movement): void;
   /** Pagar todas sus previstas desde la raíz; sin él (mes cerrado) no hay botón. */
   onPay?(name: string, movements: Movement[]): void;
+  /** Vista de hoja (PC): siempre abierta y con el importe en una celda. */
+  sheet?: boolean;
+}
+
+/** Cabecera de una superhucha o de un grupo en la vista de hoja: no se pliega. */
+function SheetHead({
+  className,
+  total,
+  status,
+  children,
+}: {
+  className: string;
+  total: number;
+  status: MovementStatus;
+  children: ReactNode;
+}) {
+  return (
+    <div className={`mov mov--sheet ${className}`}>
+      <AmountCell amount={total} status={status} />
+      {children}
+    </div>
+  );
 }
 
 /**
  * Superhucha: una línea con la suma; al tocarla se ven sus huchas (un nivel más). Si le quedan
  * huchas previstas, el botón «Pagar» las paga todas de una vez.
  */
-function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }: JarProps) {
-  const [open, setOpen] = useExpandable();
+function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay, sheet }: JarProps) {
+  const [expanded, setOpen] = useExpandable();
+  const open = sheet || expanded;
   const listId = useId();
   const canPay = onPay !== undefined && status === 'previsto';
   const balance = marks.jarBalances
@@ -138,26 +203,40 @@ function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }:
   return (
     <>
       <div className="jar-head">
-        <button
-          className="mov mov--hucha"
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <StatusDot status={status} />
-          <span className="mov__jar-name">
-            <span className="mov__jar">
-              {open ? '▾' : '▸'} {name}
-              <span className="mov__count">
-                {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+        {sheet ? (
+          <SheetHead className="mov--hucha" total={total} status={status}>
+            <span className="mov__jar-name">
+              <span className="mov__jar">
+                {name}
+                <span className="mov__count">
+                  {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+                </span>
               </span>
+              <JarBalance balance={balance} />
             </span>
-            <JarBalance balance={balance} />
-          </span>
-          <span />
-          <AmountText amount={total} />
-        </button>
+          </SheetHead>
+        ) : (
+          <button
+            className="mov mov--hucha"
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <StatusDot status={status} />
+            <span className="mov__jar-name">
+              <span className="mov__jar">
+                {open ? '▾' : '▸'} {name}
+                <span className="mov__count">
+                  {movements.length} {movements.length === 1 ? 'hucha' : 'huchas'}
+                </span>
+              </span>
+              <JarBalance balance={balance} />
+            </span>
+            <span />
+            <AmountText amount={total} />
+          </button>
+        )}
         {canPay && (
           <button
             className="button jar-head__pay"
@@ -173,7 +252,7 @@ function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay }:
         <ul className="mov-list mov-list--jar" id={listId}>
           {movements.map((m) => (
             <li key={m.id}>
-              <MovementButton movement={m} marks={marks} onEdit={onEdit} />
+              <MovementButton movement={m} marks={marks} onEdit={onEdit} sheet={sheet} />
             </li>
           ))}
         </ul>
@@ -191,6 +270,8 @@ interface PayGroupProps {
   onEdit(m: Movement): void;
   /** Editar el grupo (nombre, pagos, desagrupar); sin él (mes cerrado) no hay botón. */
   onEditGroup?(name: string, movements: Movement[]): void;
+  /** Vista de hoja (PC): siempre abierto y con el importe en una celda. */
+  sheet?: boolean;
 }
 
 /**
@@ -205,27 +286,38 @@ function PayGroupEntry({
   marks,
   onEdit,
   onEditGroup,
+  sheet,
 }: PayGroupProps) {
-  const [open, setOpen] = useExpandable();
+  const [expanded, setOpen] = useExpandable();
+  const open = sheet || expanded;
   const listId = useId();
   return (
     <>
       <div className="jar-head jar-head--grupo">
-        <button
-          className="mov mov--grupo"
-          type="button"
-          aria-expanded={open}
-          aria-controls={listId}
-          onClick={() => setOpen((o) => !o)}
-        >
-          <StatusDot status={status} />
-          <span className="mov__group">
-            {open ? '▾' : '▸'} {name}
-            <span className="mov__count">{movements.length} pagos</span>
-          </span>
-          <span />
-          <AmountText amount={total} />
-        </button>
+        {sheet ? (
+          <SheetHead className="mov--grupo" total={total} status={status}>
+            <span className="mov__group">
+              {name}
+              <span className="mov__count">{movements.length} pagos</span>
+            </span>
+          </SheetHead>
+        ) : (
+          <button
+            className="mov mov--grupo"
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <StatusDot status={status} />
+            <span className="mov__group">
+              {open ? '▾' : '▸'} {name}
+              <span className="mov__count">{movements.length} pagos</span>
+            </span>
+            <span />
+            <AmountText amount={total} />
+          </button>
+        )}
         {onEditGroup && (
           <button
             className="button jar-head__pay"
@@ -241,7 +333,7 @@ function PayGroupEntry({
         <ul className="mov-list mov-list--grupo" id={listId}>
           {movements.map((m) => (
             <li key={m.id}>
-              <MovementButton movement={m} marks={marks} onEdit={onEdit} />
+              <MovementButton movement={m} marks={marks} onEdit={onEdit} sheet={sheet} />
             </li>
           ))}
         </ul>
@@ -256,20 +348,25 @@ interface Props {
   onEdit(m: Movement): void;
   onPayJar?(name: string, movements: Movement[]): void;
   onEditGroup?(name: string, movements: Movement[]): void;
+  /**
+   * Vista de hoja (PC, spec 03 § Mes en pantallas anchas): importe en una celda de color a la
+   * izquierda, y superhuchas y grupos siempre abiertos.
+   */
+  sheet?: boolean;
 }
 
 /**
  * Movimientos de una categoría, con las huchas de una misma superhucha agrupadas (lila) y los
  * grupos de pagos en una línea azul.
  */
-export function MovementEntries({ movements, marks, onEdit, onPayJar, onEditGroup }: Props) {
+export function MovementEntries({ movements, marks, onEdit, onPayJar, onEditGroup, sheet }: Props) {
   const items = groupMonthMovements(movements, marks.recurring);
   return (
     <ul className="mov-list">
       {items.map((item) =>
         item.kind === 'movement' ? (
           <li key={item.movement.id}>
-            <MovementButton movement={item.movement} marks={marks} onEdit={onEdit} />
+            <MovementButton movement={item.movement} marks={marks} onEdit={onEdit} sheet={sheet} />
           </li>
         ) : item.kind === 'jar' ? (
           <li key={movementItemKey(item)}>
@@ -281,6 +378,7 @@ export function MovementEntries({ movements, marks, onEdit, onPayJar, onEditGrou
               marks={marks}
               onEdit={onEdit}
               onPay={onPayJar}
+              sheet={sheet}
             />
           </li>
         ) : (
@@ -293,6 +391,7 @@ export function MovementEntries({ movements, marks, onEdit, onPayJar, onEditGrou
               marks={marks}
               onEdit={onEdit}
               onEditGroup={onEditGroup}
+              sheet={sheet}
             />
           </li>
         ),

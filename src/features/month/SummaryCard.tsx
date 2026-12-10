@@ -11,6 +11,26 @@ interface Props {
   busy: boolean;
 }
 
+type CarryWarningProps = Pick<Props, 'carryOver' | 'previousResto' | 'onUpdateCarry' | 'busy'>;
+
+/** Aviso "Actualizar arrastre" si el mes anterior ya no termina en el arrastre guardado. */
+export function CarryWarning({ carryOver, previousResto, onUpdateCarry, busy }: CarryWarningProps) {
+  if (previousResto === null || !carryMismatch(carryOver, previousResto)) return null;
+  return (
+    <div className="summary__warn" role="status">
+      <span>El mes anterior ahora termina en {eurSigned(previousResto)}.</span>
+      <button
+        className="button"
+        type="button"
+        onClick={() => onUpdateCarry(previousResto)}
+        disabled={busy}
+      >
+        Actualizar arrastre
+      </button>
+    </div>
+  );
+}
+
 /** Tarjeta resumen del mes (spec 03): resto, tabla Real/Esperado/% y pie. */
 export function SummaryCard({
   summary: s,
@@ -55,19 +75,12 @@ export function SummaryCard({
         </span>
       </div>
 
-      {previousResto !== null && carryMismatch(carryOver, previousResto) && (
-        <div className="summary__warn" role="status">
-          <span>El mes anterior ahora termina en {eurSigned(previousResto)}.</span>
-          <button
-            className="button"
-            type="button"
-            onClick={() => onUpdateCarry(previousResto)}
-            disabled={busy}
-          >
-            Actualizar arrastre
-          </button>
-        </div>
-      )}
+      <CarryWarning
+        carryOver={carryOver}
+        previousResto={previousResto}
+        onUpdateCarry={onUpdateCarry}
+        busy={busy}
+      />
 
       <table className="summary__table">
         <thead>

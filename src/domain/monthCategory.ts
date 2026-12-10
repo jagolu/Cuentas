@@ -18,9 +18,9 @@ export type MonthCategoryFormResult =
   | { ok: true; value: MonthCategoryFields }
   | { ok: false; errors: Partial<Record<keyof MonthCategoryFormValues, string>> };
 
-export const emptyMonthCategoryForm = (): MonthCategoryFormValues => ({
+export const emptyMonthCategoryForm = (grp: Group = 'opcional'): MonthCategoryFormValues => ({
   name: '',
-  grp: 'opcional',
+  grp,
   budget: '',
 });
 

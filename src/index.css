@@ -32,6 +32,20 @@
   --hucha-text: #7e22ce;
   --grupo-text: #1d4ed8;
   --primero-text: #713f12;
+  /* Vista PC (spec 03 § Mes en pantallas anchas): celdas de importe y bloques de la cabecera. */
+  --cell-cobrado: #c9f0d3;
+  --cell-previsto: #fde4b8;
+  --cell-interno: #d6e4ff;
+  --xl-base: #e3ecfb;
+  --xl-base-line: #5b8def;
+  --xl-fijos: #e2f2e2;
+  --xl-fijos-line: #5fa85f;
+  --xl-ahorro: #f6e4ee;
+  --xl-ahorro-line: #b5739a;
+  --xl-opcionales: #f8eed2;
+  --xl-opcionales-line: #c19a2e;
+  --xl-resumen: #dcecee;
+  --xl-resumen-line: #1f5d66;
   --space: 16px;
   --tab-bar-height: 60px;
   --touch-min: 44px;
@@ -74,6 +88,19 @@
     --extra-text: #f87171;
     --hucha-text: #d8b4fe;
     --grupo-text: #93c5fd;
+    --cell-cobrado: #17402a;
+    --cell-previsto: #4a3311;
+    --cell-interno: #1c2f52;
+    --xl-base: #18243a;
+    --xl-base-line: #7aa5f5;
+    --xl-fijos: #17301c;
+    --xl-fijos-line: #7cc47c;
+    --xl-ahorro: #351d2b;
+    --xl-ahorro-line: #d79bbe;
+    --xl-opcionales: #352a10;
+    --xl-opcionales-line: #e0b84c;
+    --xl-resumen: #14302f;
+    --xl-resumen-line: #5fb3bd;
   }
 }
 
@@ -1078,6 +1105,30 @@ h1 {
   flex-direction: column;
 }
 
+/* PC: flechas pegadas al título, ⚙ y ✓ en fila a la derecha. */
+@media (min-width: 1024px) {
+  .month-nav {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto 1fr;
+  }
+
+  .month-nav > :first-child {
+    justify-self: start;
+  }
+
+  .month-nav > :last-child {
+    justify-self: end;
+  }
+
+  .month-nav__title {
+    min-width: 200px;
+  }
+
+  .month-nav__side {
+    flex-direction: row;
+  }
+}
+
 .month-nav__validate {
   font-size: 1.375rem;
   font-weight: 700;
@@ -1664,4 +1715,395 @@ h1 {
 
 .mov__jar-name {
   min-width: 0;
+}
+
+/* ---------- Mes en pantallas anchas (spec 03 § Mes en pantallas anchas) ---------- */
+/* Cabecera tipo Excel: Base, Fijos, Ahorro, Opcionales y Resumen. */
+.xl-head {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 0.9fr 1.25fr 1.6fr;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-block {
+  min-width: 0;
+  padding: 10px 14px;
+  border-top: 4px solid;
+  border-radius: 12px;
+}
+
+.xl-block--base {
+  background: var(--xl-base);
+  border-color: var(--xl-base-line);
+}
+
+.xl-block--fijos {
+  background: var(--xl-fijos);
+  border-color: var(--xl-fijos-line);
+}
+
+.xl-block--ahorro {
+  background: var(--xl-ahorro);
+  border-color: var(--xl-ahorro-line);
+}
+
+.xl-block--opcionales {
+  background: var(--xl-opcionales);
+  border-color: var(--xl-opcionales-line);
+}
+
+.xl-block--resumen {
+  background: var(--xl-resumen);
+  border-color: var(--xl-resumen-line);
+}
+
+.xl-block__title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 0.9375rem;
+}
+
+.xl-block__big {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.xl-block__sub {
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.xl-block__rows {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.xl-block__rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--color-text) 15%, transparent);
+}
+
+.xl-block__rows > div:last-child {
+  border-bottom: 0;
+}
+
+.xl-block__rows dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.xl-resumen {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.xl-resumen th,
+.xl-resumen td {
+  padding: 2px 6px;
+  text-align: right;
+}
+
+.xl-resumen thead th {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.xl-resumen th[scope='row'] {
+  text-align: left;
+  font-weight: 600;
+}
+
+.xl-pill {
+  padding: 0 6px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.xl-pill--ok {
+  color: var(--cobrado-text);
+  background: var(--cell-cobrado);
+}
+
+.xl-pill--bad {
+  color: var(--extra-text);
+  background: color-mix(in srgb, var(--extra) 20%, transparent);
+}
+
+.xl-resumen__resto {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 8px 6px 0;
+  font-weight: 600;
+}
+
+.xl-resumen__resto strong {
+  font-size: 1.375rem;
+}
+
+.xl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.xl-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xl-legend__swatch {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.xl-legend__swatch--hucha {
+  background: var(--hucha-bg);
+  box-shadow: inset 3px 0 0 var(--hucha);
+}
+
+/* Celda del importe: el color del Excel según el estado; borde amarillo si es el 1.º del mes. */
+.mov__cell {
+  min-width: 52px;
+  padding: 1px 4px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+  border-radius: 3px;
+}
+
+.mov__cell--cobrado {
+  background: var(--cell-cobrado);
+}
+
+.mov__cell--previsto {
+  background: var(--cell-previsto);
+}
+
+.mov__cell--interno {
+  background: var(--cell-interno);
+}
+
+.mov__cell--first {
+  box-shadow: inset 0 0 0 2px var(--primero);
+}
+
+.mov__cell--in {
+  color: var(--cobrado-text);
+}
+
+/* Rejilla de tarjetas: una fila con las fijas y otra con las opcionales, en las mismas columnas. */
+.sheet {
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+/* Título de la fila y «+ Categoría solo para este mes»: se quedan a la vista al desplazar. */
+.sheet__head {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: max-content;
+  margin: 8px 0;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.sheet__new {
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+}
+
+.sheet__title-sub {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.sheet__row {
+  display: grid;
+  grid-template-columns: repeat(var(--sheet-cols), minmax(160px, 1fr));
+  gap: 10px;
+  /* Si no caben a 160 px, la zona se desplaza en horizontal en vez de estrecharlas. */
+  min-width: calc(var(--sheet-cols) * 160px + (var(--sheet-cols) - 1) * 10px);
+  margin-bottom: 16px;
+}
+
+.card.sheet-card {
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+}
+
+.sheet-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sheet-card__name {
+  flex: 1;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.sheet-card__name:hover {
+  text-decoration: underline;
+}
+
+.sheet-card__add {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sheet-card__add:hover {
+  background: var(--color-chip-bg);
+}
+
+.sheet-card__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+
+.sheet-card__chips .chip {
+  font-size: 0.6875rem;
+}
+
+.sheet-card__empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-style: italic;
+  color: var(--color-muted);
+}
+
+/* Pagos en la tarjeta: importe a la izquierda, concepto y día. */
+.mov.mov--sheet {
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px 0;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+
+.mov--sheet .mov__date {
+  font-size: 0.75rem;
+}
+
+.mov--sheet.mov--hucha,
+.mov--sheet.mov--grupo {
+  padding-left: 6px;
+}
+
+div.mov--sheet {
+  cursor: default;
+}
+
+.sheet-card .jar-head {
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.sheet-card .jar-head__pay {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+}
+
+.sheet-card .mov-list--jar,
+.sheet-card .mov-list--grupo {
+  margin-left: 6px;
+  padding-left: 4px;
+}
+
+.sheet-card .mov__first {
+  padding: 0 4px;
+  font-size: 0.625rem;
+}
+
+.sheet-card__foot {
+  margin: auto 0 0;
+  padding-top: 6px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+.sheet-card__foot > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sheet-card__foot dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.sheet-card__remaining {
+  color: var(--previsto-text);
+}
+
+.sheet-card__extra {
+  font-weight: 700;
+  color: var(--extra-text);
+}
+
+.sheet-card__foot .sheet-card__total {
+  margin-top: 4px;
+  padding-top: 3px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-text);
+  border-top: 2px solid var(--color-text);
+}
+
+.sheet-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }

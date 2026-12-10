@@ -13,6 +13,8 @@ interface Props {
   categories: Category[];
   /** Si viene, se edita; si no, se crea. */
   category?: Category;
+  /** Grupo con el que nace una categoría nueva (por defecto, Opcionales). */
+  defaultGroup?: Group;
   /** Cuántos movimientos tiene en el mes: con alguno no se puede borrar. */
   movementCount: number;
   onDone(): void;
@@ -29,6 +31,7 @@ export function MonthCategoryForm({
   monthId,
   categories,
   category,
+  defaultGroup,
   movementCount,
   onDone,
   onClose,
@@ -36,7 +39,7 @@ export function MonthCategoryForm({
   const repo = useRepo();
   const ids = useId();
   const [values, setValues] = useState<MonthCategoryFormValues>(() =>
-    category ? monthCategoryToForm(category) : emptyMonthCategoryForm(),
+    category ? monthCategoryToForm(category) : emptyMonthCategoryForm(defaultGroup),
   );
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
