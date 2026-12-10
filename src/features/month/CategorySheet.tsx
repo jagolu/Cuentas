@@ -51,7 +51,8 @@ function CardFoot({ row }: { row: CategoryRow<Category> }) {
         </div>
       )}
       {note.kind === 'covered' && (
-        <div>
+        // En rojo aunque lo cubra la bolsa, como en el móvil.
+        <div className="sheet-card__extra">
           <dt>Se pasa (lo cubre la bolsa)</dt>
           <dd>{eur(note.covered)}</dd>
         </div>
