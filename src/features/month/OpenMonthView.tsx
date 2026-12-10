@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useWideScreen } from '../../components/useMediaQuery';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Debt, DebtPayment, Month, Movement, Recurring } from '../../domain';
@@ -6,10 +7,12 @@ import { jarBalances } from '../../domain';
 import type { MovementMarksInfo } from './MovementEntries';
 import { JarPayForm } from '../bank/JarPayForm';
 import { CategoryList } from './CategoryList';
+import { CategorySheet } from './CategorySheet';
 import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
 import { SummaryCard } from './SummaryCard';
 import { ValidateModal } from './ValidateModal';
+import { WideSummary } from './WideSummary';
 
 interface Props {
   month: Month;
@@ -57,6 +60,7 @@ export function OpenMonthView({
   onDeleted,
 }: Props) {
   const repo = useRepo();
+  const wide = useWideScreen();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -160,32 +164,43 @@ export function OpenMonthView({
     jarBalances: loaded.jarBalances,
   };
 
+  const summaryProps = {
+    summary: loaded.data.summary,
+    carryOver: month.carry_over,
+    savingsDefault: loaded.savingsDefault,
+    previousResto: loaded.previousResto,
+    onUpdateCarry: updateCarry,
+    busy: busy || month.closed,
+  };
+  const categoryProps = {
+    data: loaded.data,
+    marks,
+    monthId: month.id,
+    readOnly: month.closed,
+    onChanged: reload,
+    onAdd: (categoryId: string) => setForm({ categoryId }),
+    onEditMovement: (movement: Movement) =>
+      // Una compensación no se edita sola: se abre el gasto que compensa (spec 07 §8.3).
+      setForm({
+        movement:
+          loaded.data.movements.find((m) => m.id === movement.covers_movement_id) ?? movement,
+      }),
+    onPayJar: (name: string, movements: Movement[]) => setJarPay({ name, movements }),
+  };
+
   return (
     <>
-      <SummaryCard
-        summary={loaded.data.summary}
-        carryOver={month.carry_over}
-        savingsDefault={loaded.savingsDefault}
-        previousResto={loaded.previousResto}
-        onUpdateCarry={updateCarry}
-        busy={busy || month.closed}
-      />
-      <CategoryList
-        data={loaded.data}
-        marks={marks}
-        monthId={month.id}
-        readOnly={month.closed}
-        onChanged={reload}
-        onAdd={(categoryId) => setForm({ categoryId })}
-        onEditMovement={(movement) =>
-          // Una compensación no se edita sola: se abre el gasto que compensa (spec 07 §8.3).
-          setForm({
-            movement:
-              loaded.data.movements.find((m) => m.id === movement.covers_movement_id) ?? movement,
-          })
-        }
-        onPayJar={(name, movements) => setJarPay({ name, movements })}
-      />
+      {wide ? (
+        <>
+          <WideSummary {...summaryProps} />
+          <CategorySheet {...categoryProps} />
+        </>
+      ) : (
+        <>
+          <SummaryCard {...summaryProps} />
+          <CategoryList {...categoryProps} />
+        </>
+      )}
 
       {jarPay && (
         <JarPayForm

@@ -17,10 +17,21 @@ interface Props {
   onPayJar(name: string, movements: Movement[]): void;
 }
 
-const SECTIONS: { grp: Group; title: string }[] = [
+export const SECTIONS: { grp: Group; title: string }[] = [
   { grp: 'fijo', title: 'Fijos' },
   { grp: 'opcional', title: 'Opcionales' },
 ];
+
+/** Movimientos del mes por categoría, en su orden. */
+export function movementsByCategory(movements: Movement[]): Map<string, Movement[]> {
+  const byCategory = new Map<string, Movement[]>();
+  for (const m of movements) {
+    const list = byCategory.get(m.category_id);
+    if (list) list.push(m);
+    else byCategory.set(m.category_id, [m]);
+  }
+  return byCategory;
+}
 
 /** Secciones Fijos y Opcionales con una fila por categoría (spec 03). */
 export function CategoryList({
@@ -35,12 +46,7 @@ export function CategoryList({
 }: Props) {
   /** Formulario de categoría del mes: `{}` para crear, `{ category }` para editar. */
   const [form, setForm] = useState<{ category?: Category } | null>(null);
-  const byCategory = new Map<string, Movement[]>();
-  for (const m of data.movements) {
-    const list = byCategory.get(m.category_id);
-    if (list) list.push(m);
-    else byCategory.set(m.category_id, [m]);
-  }
+  const byCategory = movementsByCategory(data.movements);
 
   return (
     <>

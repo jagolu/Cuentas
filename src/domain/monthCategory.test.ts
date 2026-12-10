@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { monthCategoryBudget, parseMonthCategoryForm } from './monthCategory';
+import {
+  emptyMonthCategoryForm,
+  monthCategoryBudget,
+  parseMonthCategoryForm,
+} from './monthCategory';
 
 const cats = [
   { id: 'c1', name: 'Cafés' },
   { id: 'v', name: 'Viaje' },
 ];
+
+describe('emptyMonthCategoryForm', () => {
+  it('nace en Opcionales salvo que se diga el grupo (fila de la vista PC)', () => {
+    expect(emptyMonthCategoryForm()).toEqual({ name: '', grp: 'opcional', budget: '' });
+    expect(emptyMonthCategoryForm('fijo')).toEqual({ name: '', grp: 'fijo', budget: '' });
+  });
+});
 
 describe('parseMonthCategoryForm', () => {
   it('lee nombre, grupo y presupuesto con formato es-ES', () => {

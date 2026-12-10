@@ -55,6 +55,32 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** para repasar el mes con el e
 
 **Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación). Con el mes cerrado hay además un botón **"PDF"** que abre la hoja imprimible del mes (ver la sección siguiente).
 
+### Mes en pantallas anchas (≥ 1024 px)
+Imita la hoja del Excel: una cabecera con el resumen en bloques y, debajo, una tarjeta por categoría con todos sus pagos a la vista. **No hay que desplegar nada.** Por debajo de 1024 px el Mes se queda exactamente como arriba. Solo cambia la maqueta: los cálculos son los mismos y salen de `domain/`.
+
+**Cabecera tipo Excel.** Cinco bloques en una fila, cada uno con su color de fondo suave y una franja arriba (en claro y en oscuro):
+1. **Base** (azul): la base en grande, "Arrastre +134,38" y **Caixa** (lo que va a la cuenta principal) en grande.
+2. **Fijos** (verde): título con el % sobre la base y, debajo, cada categoría fija con su total, en el orden del Mes (las del mes también). El nombre completo, que puede ocupar dos líneas.
+3. **Ahorro** (rosa): título con el %, el ahorro real en grande, "Previsto sin cobrar" (en naranja) y "Sin gastar aún".
+4. **Opcionales** (dorado): igual que Fijos, con las opcionales.
+5. **Resumen** (turquesa): tabla Esperado / Real de Fijos, Opcionales y Ahorro, con el real resaltado en verde o en rojo (spec 01 §3), y **Resto** en grande (verde o rojo).
+
+El aviso "Actualizar arrastre" sale debajo de la cabecera, a todo el ancho. Debajo, una **leyenda** de los colores: Cobrado, Previsto e Interno (fondo de la celda), Hucha (línea lila) y 1.º del mes (borde amarillo de la celda).
+
+**Rejilla de categorías.** Título "Fijos" con "real de esperado" y el botón **"+ Categoría solo para este mes"** (no en meses cerrados), que la crea en ese grupo; debajo, una fila con **todas** las categorías fijas. Debajo, "Opcionales" y una fila con todas las opcionales. Cada fila es una sola línea de tarjetas, en el orden del Mes (`sort`, con las del mes dentro de su grupo). Las dos filas tienen el mismo número de columnas (el de la fila más larga) y el mismo ancho, así que cada tarjeta queda debajo de la de arriba. Una tarjeta mide al menos **160 px** de ancho. Si no caben, la zona de las categorías **se desplaza en horizontal** (las dos filas a la vez); la cabecera no se mueve. Dentro de una fila, todas las tarjetas miden lo que la más alta, y sus pies quedan alineados abajo.
+
+**Tarjeta de una categoría:**
+- Arriba, el nombre (puede ocupar dos líneas) y un botón **«+»** que abre el formulario de movimiento con esa categoría. Debajo, los chips (bolsa, "solo este mes") y la barra, igual que en el móvil.
+- **Todos los pagos**, cada uno en una línea: el **importe en una celda de color** a la izquierda, sin "€" (verde = cobrado, naranja = previsto, azul = interno; los negativos con "+" y en verde, como en el móvil; borde amarillo = 1.º del mes), el concepto y el día. Las huchas van en una línea lila, como en el móvil. El concepto nunca se recorta con «…»: si no cabe, pasa a la línea siguiente. 🚩 y 🔗 salen como en el móvil. Debajo del concepto de una hucha va su saldo ("Llevas 54,00 €"), igual que en el móvil.
+- Las **superhuchas** y los **grupos de pagos** salen siempre abiertos: la línea lila o azul con el nombre, "N huchas" o "N pagos" y la suma, y debajo sus pagos sangrados. En la línea de la superhucha están el saldo y el botón **"Pagar"**, y en la del grupo, **"Editar"**, con las mismas condiciones que en el móvil.
+- Si la categoría no tiene pagos: "Sin pagos todavía".
+- **Pie:** "Previsto X", el estado ("Quedan Y" en naranja, **"EXTRA +Z"** en rojo o **"Se pasa (lo cubre la bolsa) X"** también en rojo) y la línea **TOTAL** (el total de la categoría, como en el móvil: gastado + lo que queda previsto) en negrita, con una raya encima.
+- Al tocar un pago se abre su formulario. Al tocar el nombre de la categoría se abre en un modal su **detalle**, el mismo que se despliega en el móvil: previsto editable, original de solo lectura, "Reordenar", "Agrupar" y, en las del mes, "Editar categoría".
+
+**Otros cambios en pantallas anchas:**
+- Sin el botón «+» / «−» de la cabecera, porque no hay nada que desplegar.
+- Con el mes cerrado no salen «+», "Pagar", "Editar" ni "+ Categoría solo para este mes".
+
 ## PDF del mes cerrado (`/mes/202611/pdf`)
 Una **sola hoja A4 apaisada**, imprimible, con todo el mes cerrado y **sin perder ningún dato**: todos los pagos, cada uno con su importe, su día y su estado, y ningún texto recortado con «…». Se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias nuevas). Nunca ocupa más de una hoja: si el mes no cabe, se compacta por pasos (§ Encaje) y, como último recurso, baja la letra.
 

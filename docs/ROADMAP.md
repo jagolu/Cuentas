@@ -108,7 +108,7 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 - [x] PDF del mes cerrado, pantalla: botón "PDF" en el ⚙ de un mes cerrado, ruta `/mes/:ym/pdf` con una sola hoja A4 apaisada (resumen, leyenda, categorías en columnas y pie), medición en el DOM, aviso si baja de 6 pt, "Imprimir / Guardar PDF" y `document.title` "Cuentas AAAA-MM". CSS `@media print`, sin dependencias.
 
 ## Fase 16 · Vista PC (diciembre 2026)
-- [ ] Mes en pantallas anchas (≥ 1024 px): el resumen arriba, como ahora; debajo, cada categoría en una tarjeta y las tarjetas colocadas en horizontal (de izquierda a derecha, varias por fila), con los gastos fijos en la primera fila y los opcionales después. En el móvil no cambia nada.
+- [x] Mes en pantallas anchas (≥ 1024 px), spec 03 § "Mes en pantallas anchas": cabecera tipo Excel (Base, Fijos, Ahorro, Opcionales y Resumen) y, debajo, una fila con todas las tarjetas fijas y otra con todas las opcionales, con todos los pagos a la vista (sin desplegar nada) y el importe en una celda de color. Si no caben, las tarjetas se desplazan en horizontal. En el móvil no cambia nada.
 
 ## Fase 17 · Cron semanal (diciembre 2026)
 - [ ] GitHub Actions con un cron semanal que hace ping a Supabase (para que el plan gratuito no lo pause) y guarda una copia JSON (la misma que `exportAll`) en un bucket **privado** de Supabase Storage. El repo es público: la copia nunca va al repo ni a los artifacts de Actions, y las credenciales van en los secretos de GitHub. Migración con el bucket y su política, y actualizar la spec 05.
