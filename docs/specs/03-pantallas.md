@@ -27,8 +27,8 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** para repasar el mes con el e
    - Si el arrastre no coincide con el resto actual del mes anterior: aviso con un botón "Actualizar arrastre".
 2. **Secciones Fijos y Opcionales**, con una fila por categoría:
    - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
-   - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si hay exceso, la barra en rojo;
-   - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "se pasa X (lo cubre la bolsa)".
+   - barra: parte gastada sólida, parte "remaining" rayada en naranja y, si se pasa de la previsión (haya EXTRA o lo cubra la bolsa), la barra en rojo;
+   - texto pequeño: "gastado X · quedan Y previstos", **"EXTRA +Z"** en rojo, o "**se pasa X** (lo cubre la bolsa)" con "se pasa X" en rojo.
    - Al tocar la fila se despliega: el campo presupuesto previsto (`prevision`, editable), el original (**solo lectura**: se cambia en Ajustes › Categorías), la lista de movimientos y los botones "+ Añadir aquí", "Reordenar" (si hay dos pagos o más) y "Agrupar" (si hay dos pagos sueltos o más). "Reordenar" muestra flechas ↑ ↓ de 44 px en cada pago (una superhucha o un grupo de pagos se mueve entero) y "Guardar orden" / "Cancelar". El orden vale solo para ese mes; los pagos nuevos salen al final de su categoría.
    - Al final de la lista, **"+ Categoría solo para este mes"** (no en meses cerrados): nombre, presupuesto y grupo (Opcionales por defecto). Su fila lleva el chip "solo este mes" y, al desplegarla, un botón **"Editar categoría"** (nombre, presupuesto y grupo; si cambia el presupuesto, el original y el previsto pasan a ese importe) con "Borrar" si no tiene movimientos.
 3. **Movimiento en lista:** punto de color (naranja = previsto, verde = cobrado, azul = interno), concepto, fecha e importe (los negativos en verde con "+"). Una 🚩 marca el que es el marcador del banco y una etiqueta amarilla "1.º" el primer gasto imputado del mes.

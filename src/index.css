@@ -470,10 +470,8 @@ h1 {
   );
 }
 
-.bar--covered .bar__spent {
-  background: var(--previsto);
-}
-
+/* Pasarse de la previsión va en rojo aunque lo cubra la bolsa. */
+.bar--covered .bar__spent,
 .bar--extra .bar__spent {
   background: var(--extra);
 }
