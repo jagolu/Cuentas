@@ -42,6 +42,21 @@ export function jarGroupStatus(movements: readonly Pick<Movement, 'status'>[]): 
   return 'cobrado';
 }
 
+const ALL_STATUSES: readonly MovementStatus[] = ['cobrado', 'previsto', 'interno'];
+
+/**
+ * Estados que se pueden elegir en el formulario de un movimiento. Una hucha de una superhucha
+ * solo se paga desde la raíz («Pagar» en Mes, «Cobrado» en Banco): si está prevista no cambia de
+ * estado; si ya está pagada solo puede volver a prevista (para deshacer). Las demás, los tres.
+ */
+export function selectableStatuses(
+  m: Pick<Movement, 'recurring_id' | 'status'> | undefined,
+  recurring: RecurringById,
+): MovementStatus[] {
+  if (!m || jarGroupOf(m, recurring) === null) return [...ALL_STATUSES];
+  return ALL_STATUSES.filter((s) => s === 'previsto' || s === m.status);
+}
+
 /** Estados a los que se puede pasar una superhucha al pagarla desde la raíz. */
 export type JarPayStatus = Exclude<MovementStatus, 'previsto'>;
 
