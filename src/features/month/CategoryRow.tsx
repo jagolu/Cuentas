@@ -44,7 +44,9 @@ export function CategoryRowView(props: CategoryDetailProps) {
           )}
           {note.kind === 'covered' && (
             <>
-              gastado {eur(note.spent)} · se pasa {eur(note.covered)} (lo cubre la bolsa)
+              gastado {eur(note.spent)} ·{' '}
+              <strong className="cat__extra">se pasa {eur(note.covered)}</strong> (lo cubre la
+              bolsa)
             </>
           )}
           {note.kind === 'normal' && (

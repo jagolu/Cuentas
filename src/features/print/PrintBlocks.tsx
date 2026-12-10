@@ -108,7 +108,12 @@ function noteContent(c: PrintCategoryHead) {
         </>
       );
     case 'covered':
-      return `gastado ${eur(n.spent)} · se pasa ${eur(n.covered)} (lo cubre la bolsa)`;
+      return (
+        <>
+          gastado {eur(n.spent)} ·{' '}
+          <strong className="pextra">se pasa {eur(n.covered)}</strong> (lo cubre la bolsa)
+        </>
+      );
     case 'normal':
       return n.remaining > 0
         ? `gastado ${eur(n.spent)} · quedaron ${eur(n.remaining)} sin gastar`
