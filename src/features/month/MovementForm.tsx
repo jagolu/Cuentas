@@ -37,6 +37,7 @@ import {
   defaultMovementDate,
   emptyMovementForm,
   hasLinkOptions,
+  jarGroupOf,
   kindForAmountChange,
   linkOptions,
   linkPreview,
@@ -47,6 +48,7 @@ import {
   parseLinkValue,
   parseMovementForm,
   savedLinkOf,
+  selectableStatuses,
   ymFromDate,
 } from '../../domain';
 import { useOfferReplan } from '../atrasos/ReplanProvider';
@@ -294,6 +296,11 @@ export function MovementForm({
     amountRef.current?.select();
   }
 
+  // Una hucha de una superhucha solo se paga desde la raíz («Pagar» en Mes, «Cobrado» en Banco).
+  const jarGroup = movement ? jarGroupOf(movement, recurring) : null;
+  const allowed = selectableStatuses(movement, recurring);
+  const statusOptions = STATUSES.filter((o) => allowed.includes(o.value));
+
   const isCheckpoint = movement !== undefined && movement.id === checkpointId;
   const isFirst = movement !== undefined && movement.id === month.first_movement_id;
 
@@ -408,10 +415,17 @@ export function MovementForm({
             <span className="field__label">Estado</span>
             <Segmented<MovementStatus>
               label="Estado"
-              options={STATUSES}
+              options={statusOptions}
               value={values.status}
               onChange={changeStatus}
             />
+            {jarGroup && (
+              <span className="month-settings__hint">
+                Es de la superhucha «{jarGroup}»: se paga entera desde su línea («Pagar» en el Mes o
+                «Cobrado» en Banco).
+                {movement?.status !== 'previsto' && ' Desde aquí solo puede volver a Previsto.'}
+              </span>
+            )}
             {values.status === 'interno' && (
               <span className="month-settings__hint">
                 No pasa por el banco (ajustes, huchas internas). Cuenta como gastado.
@@ -581,11 +595,14 @@ export function MovementForm({
 
         {!readOnly && (
           <div className="mov-form__actions">
-            {editing && movement?.status === 'previsto' && values.status === 'previsto' && (
-              <button className="button" type="button" onClick={markCharged} disabled={busy}>
-                Ya se ha cobrado
-              </button>
-            )}
+            {editing &&
+              !jarGroup &&
+              movement?.status === 'previsto' &&
+              values.status === 'previsto' && (
+                <button className="button" type="button" onClick={markCharged} disabled={busy}>
+                  Ya se ha cobrado
+                </button>
+              )}
             <button className="button button--primary" type="submit" disabled={busy}>
               {busy ? 'Guardando…' : 'Guardar'}
             </button>

@@ -83,6 +83,7 @@ Spec 07. Sustituye la pestaña "Atrasos" del Excel (casilla F24) y sus hojas Men
 - [x] «Validar» sin guardar: se puede usar en cualquier momento (también con el mes cerrado) y cada vez empieza de cero con todos los pagos; lo validado solo sale de la lista de esa ronda. Migración `0016_validar_sin_guardar.sql` (quita `movements.validated`).
 - [x] «Validar»: los previstos salen al final de la lista y el aviso del último validado lleva también su importe.
 - [x] Al pasar un previsto a cobrado (formulario, Banco, superhucha o Atrasos), la fecha pasa a hoy si hoy cae en su mes (`chargedDate`).
+- [x] Superhucha como un único pago también en «Validar» (alias, "N huchas" y la suma, p. ej. «Gaticos · 51,00 €») y pagada solo desde la raíz: en el formulario de una de sus huchas el estado no pasa a cobrado ni a interno (solo vuelve a previsto) y en Banco sus huchas ya no tienen «Cobrado» propio.
 
 ## Fase 13 · Atrasos enlazados (diciembre 2026)
 Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por concretar (estados, migración y casos de prueba con números).

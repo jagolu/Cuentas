@@ -111,8 +111,11 @@ export function BankPage() {
   const pending = groupPendingByMonth(loaded.pending, loaded.months);
   const chargingMonth = charging ? lookups.month.get(charging.month_id) : undefined;
 
-  /** «Importe» y «Cobrado» de un previsto; nada si su mes está cerrado. */
-  const actionsFor = (m: Movement, month: Month) =>
+  /**
+   * «Importe» y «Cobrado» de un previsto; nada si su mes está cerrado. Una hucha de una
+   * superhucha solo lleva «Importe»: se cobra entera desde la raíz.
+   */
+  const actionsFor = (m: Movement, month: Month, inJar = false) =>
     month.closed ? undefined : (
       <span className="bank__actions">
         <button
@@ -123,9 +126,11 @@ export function BankPage() {
         >
           Importe
         </button>
-        <button className="button bank__charge" type="button" onClick={() => setCharging(m)}>
-          Cobrado
-        </button>
+        {!inJar && (
+          <button className="button bank__charge" type="button" onClick={() => setCharging(m)}>
+            Cobrado
+          </button>
+        )}
       </span>
     );
 
@@ -191,7 +196,7 @@ export function BankPage() {
                                 ym: g.month.ym,
                               })
                       }
-                      actionFor={(m) => actionsFor(m, g.month)}
+                      actionFor={(m) => actionsFor(m, g.month, true)}
                     />
                   </li>
                 ),

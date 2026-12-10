@@ -14,7 +14,7 @@ interface Props {
   detail: string;
   /** Botón «Cobrado» de la raíz; sin él (mes cerrado) no hay acción. */
   onCharge?(): void;
-  /** Acciones de cada hucha al desplegar (cobrar o cambiar una sola). */
+  /** Acciones de cada hucha al desplegar (cambiar el importe de una sola; se cobra entera). */
   actionFor(m: Movement): ReactNode;
 }
 

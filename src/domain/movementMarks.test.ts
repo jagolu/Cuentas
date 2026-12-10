@@ -8,6 +8,7 @@ import {
   jarPayDate,
   jarPayDateError,
   payJarGroup,
+  selectableStatuses,
   type RecurringById,
 } from './movementMarks';
 import type { Movement, MovementStatus } from './types';
@@ -172,5 +173,30 @@ describe('pagar una superhucha desde la raíz', () => {
     expect(jarPayDateError('2026-12-31', 202612)).toBeNull();
     expect(jarPayDateError('2027-01-01', 202612)).toBe('La fecha debe ser de diciembre 2026.');
     expect(jarPayDateError('', 202612)).toBe('La fecha debe ser de diciembre 2026.');
+  });
+});
+
+describe('estado de una hucha de una superhucha: solo se paga desde la raíz', () => {
+  it('prevista: no se puede cambiar de estado desde su formulario', () => {
+    expect(selectableStatuses(mov('q', 4.5, 'previsto', 'quasi'), recurring)).toEqual(['previsto']);
+  });
+
+  it('ya pagada (cobrada o interna): solo puede volver a prevista', () => {
+    expect(selectableStatuses(mov('q', 4.5, 'cobrado', 'quasi'), recurring)).toEqual([
+      'cobrado',
+      'previsto',
+    ]);
+    expect(selectableStatuses(mov('t', 4.5, 'interno', 'termi'), recurring)).toEqual([
+      'previsto',
+      'interno',
+    ]);
+  });
+
+  it('hucha suelta, recurrente sin cuotas, pago normal o nuevo: los tres estados', () => {
+    const all = ['cobrado', 'previsto', 'interno'];
+    expect(selectableStatuses(mov('p', 6, 'previsto', 'pipetaT'), recurring)).toEqual(all);
+    expect(selectableStatuses(mov('c', 33.74, 'previsto', 'churus'), recurring)).toEqual(all);
+    expect(selectableStatuses(mov('x', 10, 'previsto'), recurring)).toEqual(all);
+    expect(selectableStatuses(undefined, recurring)).toEqual(all);
   });
 });
