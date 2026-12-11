@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { chargeFormFor, groupPendingByMonth, parseChargeForm, parsePlannedAmount } from './bank';
+import {
+  backfillClearedAt,
+  chargeFormFor,
+  clearedAt,
+  clearedKey,
+  groupPendingByMonth,
+  parseChargeForm,
+  parsePlannedAmount,
+} from './bank';
 import type { Month, Movement } from './types';
 
 const month = (id: string, ym: number, closed = false): Month => ({
@@ -32,6 +40,7 @@ const mov = (
   covers_movement_id: null,
   extra_jar_id: null,
   created_at: '2026-12-01T10:00:00.000Z',
+  cleared_at: null,
   ...extra,
 });
 
@@ -142,5 +151,43 @@ describe('parsePlannedAmount · cambiar el importe de un previsto desde Banco', 
       ok: false,
       error: 'El importe no puede ser 0.',
     });
+  });
+});
+
+describe('momento de cobro (migración 0017)', () => {
+  const now = () => '2026-12-10T12:00:00.000Z';
+
+  it('clearedAt: null si no está cobrado; al pasar a cobrado, ahora; si ya lo estaba, el suyo', () => {
+    expect(clearedAt('previsto', undefined, now)).toBeNull();
+    expect(clearedAt('interno', { status: 'cobrado', cleared_at: 'x' }, now)).toBeNull();
+    expect(clearedAt('cobrado', undefined, now)).toBe('2026-12-10T12:00:00.000Z');
+    expect(clearedAt('cobrado', { status: 'previsto', cleared_at: null }, now)).toBe(
+      '2026-12-10T12:00:00.000Z',
+    );
+    expect(
+      clearedAt('cobrado', { status: 'cobrado', cleared_at: '2026-12-03T08:00:00.000Z' }, now),
+    ).toBe('2026-12-03T08:00:00.000Z');
+  });
+
+  it('clearedKey: cleared_at o, sin él, created_at', () => {
+    expect(
+      clearedKey({ cleared_at: '2026-12-10T12:00:00Z', created_at: '2026-12-01T00:00:00Z' }),
+    ).toBe('2026-12-10T12:00:00Z');
+    expect(clearedKey({ cleared_at: null, created_at: '2026-12-01T00:00:00Z' })).toBe(
+      '2026-12-01T00:00:00Z',
+    );
+  });
+
+  it('backfillClearedAt: previsto del día 1 cobrado el 10 → día 10; apuntado ya cobrado → su created_at', () => {
+    expect(backfillClearedAt('2026-12-01T06:00:00.000Z', '2026-12-10')).toBe(
+      '2026-12-10T00:00:00.000Z',
+    );
+    expect(backfillClearedAt('2026-12-10T18:30:00.000Z', '2026-12-10')).toBe(
+      '2026-12-10T18:30:00.000Z',
+    );
+    // Con fecha anterior (apuntado días después): su created_at.
+    expect(backfillClearedAt('2026-12-12T09:00:00.000Z', '2026-12-08')).toBe(
+      '2026-12-12T09:00:00.000Z',
+    );
   });
 });

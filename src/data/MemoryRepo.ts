@@ -5,7 +5,10 @@ import {
   SEED_CATEGORIES,
   SEED_RECURRING,
   SEED_SETTINGS,
+  backfillClearedAt,
   bySortThenName,
+  clearedAt,
+  clearedKey,
   coverAmountError,
   coverConcept,
   coverError,
@@ -284,16 +287,20 @@ export class MemoryRepo implements Repo {
     const month: Month = { ...applyOverrides(plan.month, overrides), id: this.newId() };
     // Todo se prepara antes de tocar el estado, así que la operación es atómica.
     const budgets = plan.budgets.map((b) => ({ ...b, month_id: month.id }));
-    const movements = plan.movements.map((m) => ({
-      ...m,
-      id: this.newId(),
-      month_id: month.id,
-      sort: 0,
-      pay_group: null,
-      covers_movement_id: null,
-      extra_jar_id: null,
-      created_at: this.timestamp(),
-    }));
+    const movements = plan.movements.map((m): Movement => {
+      const created_at = this.timestamp();
+      return {
+        ...m,
+        id: this.newId(),
+        month_id: month.id,
+        sort: 0,
+        pay_group: null,
+        covers_movement_id: null,
+        extra_jar_id: null,
+        created_at,
+        cleared_at: m.status === 'cobrado' ? created_at : null,
+      };
+    });
     this.state.months.push(month);
     this.state.month_budgets.push(...budgets);
     this.state.movements.push(...movements);
@@ -382,6 +389,7 @@ export class MemoryRepo implements Repo {
       const error = coverAmountError(input.amount, coverShare(cover));
       if (error) throw new Error(error);
     }
+    const created_at = existing?.created_at ?? this.timestamp();
     const row: Movement = {
       id: input.id ?? this.newId(),
       month_id: input.month_id,
@@ -400,7 +408,10 @@ export class MemoryRepo implements Repo {
       pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
       covers_movement_id: existing?.covers_movement_id ?? null,
       extra_jar_id,
-      created_at: existing?.created_at ?? this.timestamp(),
+      created_at,
+      cleared_at: clearedAt(input.status, existing, () =>
+        existing ? this.timestamp() : created_at,
+      ),
     };
     upsert(this.state.movements, row);
     if (cover) {
@@ -481,6 +492,7 @@ export class MemoryRepo implements Repo {
         covers_movement_id: expense.id,
         extra_jar_id: null,
         created_at: this.timestamp(),
+        cleared_at: null,
       });
       expense.pay_group = group;
     }
@@ -527,8 +539,8 @@ export class MemoryRepo implements Repo {
   async listCleared(opts: ListClearedOptions = {}): Promise<Movement[]> {
     const { after, limit } = opts;
     const rows = this.state.movements
-      .filter((m) => m.status === 'cobrado' && (after === undefined || m.created_at > after))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      .filter((m) => m.status === 'cobrado' && (after === undefined || clearedKey(m) > after))
+      .sort((a, b) => clearedKey(b).localeCompare(clearedKey(a)));
     return clone(limit === undefined ? rows : rows.slice(0, limit));
   }
 
@@ -837,6 +849,13 @@ export class MemoryRepo implements Repo {
           covers_movement_id: old.covers_movement_id ?? null,
           // Y antes de la 0014.
           extra_jar_id: old.extra_jar_id ?? null,
+          // Y antes de la 0017: como el relleno de la migración.
+          cleared_at:
+            old.cleared_at !== undefined
+              ? old.cleared_at
+              : old.status === 'cobrado'
+                ? backfillClearedAt(old.created_at, old.date)
+                : null,
         };
         // La marca de «Validar» (0011) ya no se guarda: las validaciones no son persistentes.
         delete m.validated;

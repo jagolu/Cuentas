@@ -200,4 +200,11 @@ export const toMovement = (r: Row): Movement => ({
   // Antes de la migración 0014 no existe: sin aportación extra.
   extra_jar_id: strOrNull(r.extra_jar_id),
   created_at: str(r.created_at),
+  // Antes de la migración 0017 no existe: el cobrado, desde que se creó.
+  cleared_at:
+    r.cleared_at !== undefined
+      ? strOrNull(r.cleared_at)
+      : status(r.status) === 'cobrado'
+        ? str(r.created_at)
+        : null,
 });

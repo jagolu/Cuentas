@@ -1,6 +1,6 @@
 // Escenarios de MemoryRepo con números reales (spec 06, caso A: diciembre 2026 con la plantilla → resto 16,89).
 import { describe, expect, it } from 'vitest';
-import { r2 } from '../domain';
+import { clearedKey, r2 } from '../domain';
 import { MemoryRepo } from './MemoryRepo';
 import type { MovementInput } from './Repo';
 
@@ -334,17 +334,55 @@ describe('marcador del banco', () => {
     const c = await repo.saveMovement(
       movement(ene.id, catId('Cafés'), 3, { concept: 'c', date: '2027-01-02' }),
     );
-    // Pasar un previsto a cobrado no cambia su created_at (es anterior a todos).
+    // Pasar un previsto a cobrado no cambia su created_at (es anterior a todos), pero cuenta
+    // como cobrado ahora: es el último.
     const netflix = (await repo.listPending()).find((m) => m.concept === 'Netflix')!;
     await repo.saveMovement({ ...netflix, status: 'cobrado' });
 
     const all = await repo.listCleared();
-    expect(all.map((m) => m.id)).toEqual([c, b, a, netflix.id]);
-    expect((await repo.listCleared({ limit: 2 })).map((m) => m.id)).toEqual([c, b]);
+    expect(all.map((m) => m.id)).toEqual([netflix.id, c, b, a]);
+    expect((await repo.listCleared({ limit: 2 })).map((m) => m.id)).toEqual([netflix.id, c]);
 
     const marcador = (await repo.getMovement(a))!;
-    const despues = await repo.listCleared({ after: marcador.created_at });
-    expect(despues.map((m) => m.id)).toEqual([c, b]);
+    const despues = await repo.listCleared({ after: clearedKey(marcador) });
+    expect(despues.map((m) => m.id)).toEqual([netflix.id, c, b]);
+  });
+
+  it('marcador en un previsto cobrado tarde: solo sale lo cobrado después de él', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612); // los previstos se crean el día 1
+    const antes1 = await repo.saveMovement(movement(dic.id, catId('Cafés'), 1.89));
+    const antes2 = await repo.saveMovement(movement(dic.id, catId('Cafés'), 0.6));
+    // El día 10 se cobra un previsto del día 1 y se marca como último revisado.
+    const netflix = (await repo.listPending()).find((m) => m.concept === 'Netflix')!;
+    await repo.saveMovement({ ...netflix, status: 'cobrado', date: '2026-12-10' });
+    const marcador = (await repo.getMovement(netflix.id))!;
+    expect(marcador.created_at < (await repo.getMovement(antes1))!.created_at).toBe(true);
+    expect(marcador.cleared_at! > (await repo.getMovement(antes2))!.cleared_at!).toBe(true);
+    // Después: uno apuntado ya cobrado y otro previsto que se cobra.
+    const nuevo = await repo.saveMovement(movement(dic.id, catId('Cafés'), 1.2));
+    const spotify = (await repo.listPending()).find((m) => m.concept !== 'Netflix')!;
+    await repo.saveMovement({ ...spotify, status: 'cobrado' });
+
+    const despues = await repo.listCleared({ after: clearedKey(marcador) });
+    expect(despues.map((m) => m.id)).toEqual([spotify.id, nuevo]);
+    expect(despues.map((m) => m.id)).not.toContain(antes1);
+    expect(despues.map((m) => m.id)).not.toContain(antes2);
+  });
+
+  it('cleared_at: se conserva al editar un cobrado y se pierde si vuelve a previsto', async () => {
+    const { repo, catId } = await seeded();
+    const dic = await repo.openMonth(202612);
+    expect((await repo.listPending()).every((m) => m.cleared_at === null)).toBe(true);
+    const id = await repo.saveMovement(movement(dic.id, catId('Cafés'), 2));
+    const creado = (await repo.getMovement(id))!;
+    expect(creado.cleared_at).toBe(creado.created_at);
+    await repo.saveMovement({ ...creado, amount: 3 });
+    expect((await repo.getMovement(id))!.cleared_at).toBe(creado.created_at);
+    await repo.saveMovement({ ...creado, status: 'previsto' });
+    expect((await repo.getMovement(id))!.cleared_at).toBeNull();
+    await repo.saveMovement({ ...creado, status: 'cobrado' });
+    expect((await repo.getMovement(id))!.cleared_at! > creado.created_at).toBe(true);
   });
 
   it('no se puede marcar un movimiento que no existe', async () => {

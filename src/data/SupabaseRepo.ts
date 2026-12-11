@@ -364,7 +364,9 @@ export class SupabaseRepo implements Repo {
   // ---------- movimientos y banco ----------
 
   async saveMovement(input: MovementInput): Promise<string> {
-    const { id, ...rest } = input;
+    // `cleared_at` lo pone el trigger de la 0017; si alguien pasa un Movement entero, no se envía.
+    const { id, ...rest } = input as MovementInput & { cleared_at?: unknown };
+    delete rest.cleared_at;
     // Nuevo o cambia de categoría: al final de la suya y sin grupo de pagos. Si no, `sort` y
     // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
@@ -540,15 +542,20 @@ export class SupabaseRepo implements Repo {
 
   async listCleared(opts: ListClearedOptions = {}): Promise<Movement[]> {
     const { after, limit } = opts;
-    let query = this.client
-      .from('movements')
-      .select('*')
-      .eq('status', 'cobrado')
-      .order('created_at', { ascending: false });
-    if (after !== undefined) query = query.gt('created_at', after);
-    // Sin límite, PostgREST corta en 1000 filas: de sobra para lo apuntado tras el marcador.
-    query = query.limit(limit ?? PAGE);
-    return list(await query.returns<Row[]>()).map(toMovement);
+    const run = (column: 'cleared_at' | 'created_at') => {
+      let query = this.client
+        .from('movements')
+        .select('*')
+        .eq('status', 'cobrado')
+        .order(column, { ascending: false });
+      if (after !== undefined) query = query.gt(column, after);
+      // Sin límite, PostgREST corta en 1000 filas: de sobra para lo apuntado tras el marcador.
+      return query.limit(limit ?? PAGE).returns<Row[]>();
+    };
+    const result = await run('cleared_at');
+    // Antes de la migración 0017 no hay momento de cobro: se usa `created_at`.
+    if (result.error?.code === '42703') return list(await run('created_at')).map(toMovement);
+    return list(result).map(toMovement);
   }
 
   async setCheckpoint(id: string | null): Promise<void> {

@@ -2,7 +2,7 @@
 import { amountText, parseAmount, r2, sumBy } from './money';
 import { ymFromDate, ymLabel } from './month';
 import { defaultMovementDate, monthDateRange } from './movementForm';
-import type { Month, Movement } from './types';
+import type { Month, Movement, MovementStatus } from './types';
 
 export interface PendingGroup {
   month: Month;
@@ -98,4 +98,34 @@ export function parseChargeForm(v: ChargeFormValues, ym: number): ChargeFormResu
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { amount: r2(n), date: v.date } };
+}
+
+/**
+ * `cleared_at` de un movimiento al guardarlo (como el trigger de la migración 0017): si no está
+ * cobrado, null; si ya lo estaba, conserva el suyo; si pasa a cobrado ahora, `now()` (al crearlo
+ * ya cobrado, su `created_at`).
+ */
+export function clearedAt(
+  status: MovementStatus,
+  existing: Pick<Movement, 'status' | 'cleared_at'> | undefined,
+  now: () => string,
+): string | null {
+  if (status !== 'cobrado') return null;
+  if (existing?.status === 'cobrado' && existing.cleared_at) return existing.cleared_at;
+  return now();
+}
+
+/** Momento de cobro con el que se ordena y se compara con el marcador; sin él, `created_at`. */
+export function clearedKey(m: Pick<Movement, 'cleared_at' | 'created_at'>): string {
+  return m.cleared_at ?? m.created_at;
+}
+
+/**
+ * Relleno de la migración 0017 para los cobrados que ya existían, cuyo momento de cobro no se
+ * guardó: el más tardío entre `created_at` y el inicio del día de su fecha (UTC). Un previsto creado
+ * el día 1 y cobrado el 10 queda el día 10.
+ */
+export function backfillClearedAt(createdAt: string, date: string): string {
+  const startOfDay = `${date}T00:00:00.000Z`;
+  return Date.parse(startOfDay) > Date.parse(createdAt) ? startOfDay : createdAt;
 }

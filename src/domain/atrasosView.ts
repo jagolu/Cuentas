@@ -73,7 +73,7 @@ export function debtPaymentMovement(
   month: Pick<Month, 'id' | 'ym'>,
 ): Omit<
   Movement,
-  'id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id' | 'extra_jar_id'
+  'id' | 'created_at' | 'cleared_at' | 'sort' | 'pay_group' | 'covers_movement_id' | 'extra_jar_id'
 > {
   if (!debt.category_id) throw new Error(`«${debt.name}» no tiene categoría para el Mes.`);
   return {

@@ -62,6 +62,7 @@ const mov = (concept: string, amount: number, extra: Partial<Movement> = {}): Mo
     covers_movement_id: null,
     extra_jar_id: null,
     created_at: `2026-11-01T00:00:${String(seq).padStart(2, '0')}Z`,
+    cleared_at: null,
     ...extra,
   };
 };
