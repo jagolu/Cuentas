@@ -42,6 +42,7 @@ export type MovementInput = Omit<
   Movement,
   | 'id'
   | 'created_at'
+  | 'cleared_at'
   | 'debt_payment_id'
   | 'sort'
   | 'pay_group'
@@ -66,7 +67,7 @@ export type MonthPatch = Partial<
 >;
 
 export interface ListClearedOptions {
-  /** `created_at` exclusivo. */
+  /** Momento de cobro (`cleared_at`, `domain/clearedKey`) exclusivo. */
   after?: string;
   limit?: number;
 }
@@ -179,8 +180,8 @@ export interface Repo {
   /** Previstos de todos los meses, por mes y fecha. */
   listPending(): Promise<Movement[]>;
   /**
-   * Cobrados de todos los meses, el `created_at` más reciente primero.
-   * `after`: solo los creados después de ese `created_at` (apuntados tras el marcador).
+   * Cobrados de todos los meses, el cobrado más recientemente primero (`cleared_at`).
+   * `after`: solo los cobrados después de ese momento (apuntados tras el marcador, spec 04).
    */
   listCleared(opts?: ListClearedOptions): Promise<Movement[]>;
   setCheckpoint(id: string | null): Promise<void>;

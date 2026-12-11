@@ -30,6 +30,7 @@ const mov = (id: string, amount: number, extra: Partial<Movement> = {}): Movemen
   covers_movement_id: null,
   extra_jar_id: null,
   created_at: '2026-12-01T00:00:00Z',
+  cleared_at: null,
   ...extra,
 });
 

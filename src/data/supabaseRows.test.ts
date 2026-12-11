@@ -224,12 +224,24 @@ describe('filas de Supabase → tipos del dominio', () => {
       // Ni la de la 0014: sin aportación extra.
       extra_jar_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
+      // Ni la de la 0017: el cobrado, desde que se creó.
+      cleared_at: '2026-12-10T09:00:00.123456+00:00',
     });
     expect(toMovement({ id: 'x2', debt_payment_id: 'p1' }).debt_payment_id).toBe('p1');
     expect(toMovement({ id: 'x3', sort: 3 }).sort).toBe(3);
     expect(toMovement({ id: 'x4', pay_group: 'Amazon' }).pay_group).toBe('Amazon');
     expect(toMovement({ id: 'x5', covers_movement_id: 'g' }).covers_movement_id).toBe('g');
     expect(toMovement({ id: 'x7', extra_jar_id: 'j' }).extra_jar_id).toBe('j');
+    // Con la 0017: el momento de cobro tal cual, y null si no está cobrado.
+    const cobradoEl10 = toMovement({
+      id: 'x8',
+      status: 'cobrado',
+      created_at: '2026-12-01T08:00:00+00:00',
+      cleared_at: '2026-12-10T12:00:00+00:00',
+    });
+    expect(cobradoEl10.cleared_at).toBe('2026-12-10T12:00:00+00:00');
+    expect(toMovement({ id: 'x9', status: 'previsto', cleared_at: null }).cleared_at).toBeNull();
+    expect(toMovement({ id: 'x10', status: 'previsto', created_at: 'x' }).cleared_at).toBeNull();
   });
 
   it('deuda: total numeric, nota y categoría vacías', () => {

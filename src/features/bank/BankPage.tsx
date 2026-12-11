@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Month, Movement, Recurring } from '../../domain';
-import { eur, groupMovements, groupPendingByMonth, ymLabel } from '../../domain';
+import { clearedKey, eur, groupMovements, groupPendingByMonth, ymLabel } from '../../domain';
 import { BankJarEntry } from './BankJarEntry';
 import { ChargeForm } from './ChargeForm';
 import { JarPayForm } from './JarPayForm';
@@ -49,7 +49,7 @@ export function BankPage() {
       ]);
       const id = settings.bank_checkpoint_id;
       const checkpoint = id ? await repo.getMovement(id) : null;
-      const after = checkpoint ? await repo.listCleared({ after: checkpoint.created_at }) : [];
+      const after = checkpoint ? await repo.listCleared({ after: clearedKey(checkpoint) }) : [];
       return {
         months,
         categories,

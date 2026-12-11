@@ -10,7 +10,11 @@
 1. **Marcador:** `settings.bank_checkpoint_id` apunta al último movimiento revisado. Hay uno solo, global (no uno por mes). Se pone desde el formulario de un movimiento ("Marcar como último revisado") o desde la pantalla Banco.
 2. **Previstos pendientes:** todos los movimientos `previsto` de **todos** los meses abiertos, agrupados por mes. Cada uno tiene un botón **"Cobrado"**, que abre un mini formulario con el importe real (por defecto, el previsto) y la fecha, y lo pasa a `cobrado`. Al lado, un botón **"Importe"** permite cambiar el importe del previsto sin cobrarlo (sigue en `previsto`).
    - Las huchas de una misma **superhucha** salen como **un único pago** (p. ej. "▸ Gaticos · 4 huchas · 51,00 €"), porque es una sola transferencia. Su **"Cobrado"** pide solo la fecha y pasa todas a `cobrado` sin cambiar importes. Al tocar la línea se despliega el desglose; cada hucha solo conserva **"Importe"** (para corregir una sola sin cobrarla): una superhucha se cobra **solo** desde la raíz.
-3. **Apuntados desde la última revisión:** los movimientos `cobrado` con `created_at` posterior al del marcador. Sirve para comprobar qué se metió después.
+3. **Apuntados desde la última revisión:** los movimientos `cobrado` cuyo **momento de cobro** (`cleared_at`, migración 0017) es posterior al del marcador. Sirve para comprobar qué se metió después. Entran:
+   - los apuntados ya cobrados después de cobrar el marcador;
+   - los previstos que pasaron a "Cobrado" después de cobrar el marcador.
+
+   No entran los apuntados antes aunque el marcador se creara antes que ellos: un previsto creado el día 1 al abrir el mes y cobrado el día 10 cuenta desde el día 10. "Cambiar marcador" ordena también por momento de cobro.
 
 ## Pantalla `/banco`
 ```

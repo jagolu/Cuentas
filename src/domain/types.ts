@@ -103,6 +103,12 @@ export interface Movement {
    */
   extra_jar_id: string | null;
   created_at: string;
+  /**
+   * Momento en que pasó a `cobrado` (migración 0017): al crearlo ya cobrado, su `created_at`; al
+   * cobrar un previsto, ese instante. null si no está cobrado. Lo pone la base de datos (trigger),
+   * no la app. Es lo que compara «Apuntados después del marcador» (spec 04).
+   */
+  cleared_at: string | null;
 }
 
 // ---------- Entradas mínimas de los cálculos ----------
@@ -183,7 +189,14 @@ export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
 /** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
 export type NewMovement = Omit<
   Movement,
-  'id' | 'month_id' | 'created_at' | 'sort' | 'pay_group' | 'covers_movement_id' | 'extra_jar_id'
+  | 'id'
+  | 'month_id'
+  | 'created_at'
+  | 'cleared_at'
+  | 'sort'
+  | 'pay_group'
+  | 'covers_movement_id'
+  | 'extra_jar_id'
 >;
 
 export interface MonthPlan {
