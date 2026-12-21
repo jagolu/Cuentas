@@ -99,6 +99,9 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 ## Fase 13c · Borrar una deuda sin tocar los meses (diciembre 2026)
 - [x] "Borrar" la deuda solo si el resto es 0 y no queda ningún abono pendiente (`canDeleteDebt`); la quita de Atrasos con sus abonos y en los meses no se borra nada: las compensaciones se quedan como movimientos normales. Migración `0015_borrar_deuda_sin_tocar_meses.sql`.
 
+## Fase 13d · Pago por varias personas (diciembre 2026)
+- [x] Spec 07 §8.6–§8.7: un gasto pagado por varias personas (una compensación y un abono por persona), con sus casos F14–F20. Dominio, repos (`setMovementCovers`), migración `0018_varias_personas.sql` (RPC `set_movement_covers`) y filas "+ Añadir otra persona" en el formulario de movimiento.
+
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
 - [x] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
 - [x] Migración `0013_saldo_huchas.sql` (`recurring.initial_balance`), Repo (`listJarMovements`), dominio `src/domain/jarBalance.ts` con los casos F de la spec 06 y pantalla: saldo en Ajustes › Recurrentes (con el campo "Saldo inicial") y en Mes, en la línea de cada hucha y en la de la superhucha.

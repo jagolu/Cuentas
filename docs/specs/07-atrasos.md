@@ -200,7 +200,7 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 
 - `movements.covers_movement_id uuid` → FK `movements(id)` **`on delete cascade`**, con `check (covers_movement_id <> id)`. Solo lo tienen las compensaciones, y siempre junto a un `debt_payment_id`.
 - El borrado del abono A al borrar G o K, y el de K al borrar un abono suelto, lo hacen triggers de la 0010 (`movements_cover_delete_payment` y `debt_payments_delete_cover`); otro trigger (`movements_cover_follow`) lleva K detrás de G al cambiar fecha o categoría. Al borrar la deuda, el trigger `debts_keep_covers` de la 0015 quita antes `covers_movement_id` a sus K, para que no se borren. `MemoryRepo` imita lo mismo.
-- Crear, cambiar y quitar el enlace son una sola operación atómica: `Repo.setMovementCover(gastoId, { debt_id, amount } | null)`, que en Supabase llama a la RPC `set_movement_cover` de la 0010. El formulario usa `data/saveMovementWithCover`, que guarda el gasto y el enlace en el orden que hace válido cada paso.
+- Crear, cambiar y quitar el enlace son una sola operación atómica: `Repo.setMovementCovers(gastoId, [{ debt_id, amount }, …])` (antes `setMovementCover`, ver §8.6), que en Supabase llama a la RPC `set_movement_covers` de la 0018 (antes `set_movement_cover` de la 0010). El formulario usa `data/saveMovementWithCover`, que guarda el gasto y el enlace en el orden que hace válido cada paso.
 - La sincronización de §5 no se aplica a las compensaciones: su abono ya nace `pagado`.
 - Dominio puro (`src/domain/atrasos.ts` o un fichero nuevo, con tests): validación de la parte, nombre del grupo y el plan de cambios (K, A y `pay_group`) de cada acción de §8.3.
 - `exportAll` incluye la columna nueva sin más.
@@ -222,6 +222,31 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 | F11 | Carlos cerrada (resto 0) y se enlaza un gasto de 15 | Carlos se reabre; resto 15 |
 | F12 | Sin deudas; cena 60 con "+ Nueva persona…" «Lucía» y su parte 30 | Deuda Lucía `me_deben`, total 0, sin categoría; abono −30 `pagado`; **resto 30**; grupo "Cena · Lucía" |
 | F13 | Como F12, pero su parte 70 | No se guarda nada: ni el enlace ni la deuda Lucía |
+
+### 8.6 Varias personas (fase 13d)
+
+Un mismo gasto puede ser de varias personas a la vez, por ejemplo una cena de 90 € en la que Carlos me debe 30 € y Ana 20 €. Todo lo de §8.1–§8.4 se aplica **a cada persona por separado**:
+
+- G tiene **una compensación K y un abono A por persona** (deuda). No se puede repetir persona en el mismo gasto. La suma de las partes **Σ X** no puede pasar de G; mi parte es **G − Σ X**.
+- **Formulario:** dentro del bloque "Lo pagué por otra persona", una fila por persona con **"Quién"**, **"Nombre"** (si es "+ Nueva persona…") y **"Su parte"**, y debajo el botón **"+ Añadir otra persona"**. Cada fila, si hay más de una, tiene **"Quitar"**. La primera fila sale como en §8.2 (su parte = el gasto entero). Una fila añadida sale con "Quién" vacío (o "+ Nueva persona…" si no hay ninguna deuda "me deben") y con su parte = lo que queda sin repartir (G − Σ X), si es mayor que 0; si no, vacía. Con más de una fila se ve **"Tu parte: X €"** (G − Σ X).
+- **Errores**, además de los de §8.2 en cada fila: la misma deuda en dos filas, o dos personas nuevas con el mismo nombre → *"Esa persona ya está en la lista."*; Σ X mayor que G → *"Entre todos no puede pasar del gasto (90,00 €)."*. Si es el gasto el que baja y las partes no cambian → *"Sus partes (50,00 €) suman más que el gasto."* (con una sola persona sigue el mensaje de §8.3). Las personas nuevas se crean al guardar; si algo falla, se borran todas las que se crearon.
+- **Grupo:** al crearlo se llama `"<concepto de G> · <nombres>"`, con los nombres en el orden de las filas unidos con ", " y " y " (p. ej. "Cena · Carlos y Ana", "Cena · Carlos, Ana y Lucía"), con las mismas reglas de recorte y " (2)" de §8.1. Si G ya estaba en un grupo, todas las K entran en ese. Añadir o quitar personas después no cambia el nombre del grupo.
+- **Cambios** (atómicos, en una sola operación): una persona que sigue → su K y su A toman la parte nueva; una persona añadida → K y A nuevos en el grupo de G; una persona quitada → se borran su K y su A. Si no queda ninguna es "Quitar enlace" (§8.3), con la confirmación que nombra a todas.
+- **Borrar G** borra todas sus K y A. La confirmación las nombra: *"También se quitará de lo que te deben la parte de Carlos (30,00 €) y la de Ana (20,00 €)."*.
+- **En Atrasos**, "Borrar" el abono A de una persona quita solo su parte (su K y su A); las demás personas siguen enlazadas. Si no queda ninguna, G sale del grupo como en "Quitar enlace".
+- **Datos:** el esquema no cambia (`covers_movement_id` ya admitía varias K por gasto). `Repo.setMovementCovers(gastoId, [{ debt_id, amount }, …])` sustituye a `setMovementCover` (lista vacía = quitar el enlace) y en Supabase llama a la RPC nueva `set_movement_covers(p_movement, p_covers, p_group)` de **`0018_varias_personas.sql`**, que empareja las K que ya había por deuda. `data/saveMovementWithCover` recibe la lista y usa la suma de las partes para decidir el orden de guardado.
+
+### 8.7 Casos de prueba: varias personas (`ym = 202612`; Carlos como en B1 y Ana como en C1, sin abonos)
+
+| # | Datos | Resultado |
+|---|---|---|
+| F14 | "Comer fuera / basura" (previsto 100). Gasto "Cena" 90 `cobrado`, enlazado a Carlos 30 y Ana 20 | K −30 "Carlos (su parte)" y K −20 "Ana (su parte)", `interno`; grupo "Cena · Carlos y Ana" que suma 40; `spent` 40, `remaining` 60. Abonos −30 (Carlos) y −20 (Ana), `pagado`, concepto "Cena". Carlos resto 300; Ana resto 76; balance de C1: 126,60 → **176,60** |
+| F15 | Como F14, con Carlos 60 y Ana 40; o con Carlos en dos filas | No se guarda: "Entre todos no puede pasar del gasto (90,00 €)." / "Esa persona ya está en la lista." |
+| F16 | Tras F14, se quita a Ana (Carlos sigue con 30) | Se borran la K y el abono de Ana; G y la K de Carlos siguen en "Cena · Carlos y Ana"; `spent` 60; Ana resto 56 |
+| F17 | Tras F14, el gasto baja a 45 sin tocar las partes | No se guarda: "Sus partes (50,00 €) suman más que el gasto." |
+| F18 | Tras F14, en Atrasos se borra el abono de Carlos | Igual que quitar a Carlos: `spent` 70; Carlos resto 270; Ana sigue con su K −20 |
+| F19 | Tras F14, se borra G | Se borran las dos K y los dos abonos; balance 126,60 |
+| F20 | Sin deudas; cena 90 con dos personas nuevas «Lucía» 30 y «Marta» 30 | Dos deudas `me_deben` (total 0) con resto 30 cada una; grupo "Cena · Lucía y Marta"; `spent` 30. Si el enlace falla, no se queda ninguna de las dos |
 
 ## 9. Deuda pagada con una hucha
 

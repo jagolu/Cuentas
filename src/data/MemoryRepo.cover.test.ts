@@ -77,7 +77,7 @@ describe('F1–F2: enlazar un gasto', () => {
     const before = await state();
     expect(before.balance).toBe(126.6);
 
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
 
     const s = await state();
     const k = s.movements.find((m) => m.covers_movement_id === cena);
@@ -107,7 +107,7 @@ describe('F1–F2: enlazar un gasto', () => {
 
   it('F2: con el gasto entero, la categoría no cuenta nada', async () => {
     const { repo, fuera, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 60 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 60 }]);
     const s = await state();
     expect(s.row(fuera)?.spent).toBe(0);
     expect(s.carlos?.remaining).toBe(330);
@@ -117,10 +117,10 @@ describe('F1–F2: enlazar un gasto', () => {
 describe('F3–F5: errores y cambios', () => {
   it('F3: su parte mayor que el gasto o 0 no se guarda', async () => {
     const { repo, carlos, cena, state } = await setup();
-    await expect(repo.setMovementCover(cena, { debt_id: carlos, amount: 70 })).rejects.toThrow(
+    await expect(repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 70 }])).rejects.toThrow(
       'No puede ser mayor que el gasto (60,00 €).',
     );
-    await expect(repo.setMovementCover(cena, { debt_id: carlos, amount: 0 })).rejects.toThrow(
+    await expect(repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 0 }])).rejects.toThrow(
       'La parte tiene que ser mayor que 0.',
     );
     const s = await state();
@@ -131,15 +131,15 @@ describe('F3–F5: errores y cambios', () => {
   it('solo se enlaza a deudas "me deben"', async () => {
     const { repo, cena } = await setup();
     const cesar = (await repo.listDebts()).find((d) => d.name === 'César')?.id ?? '';
-    await expect(repo.setMovementCover(cena, { debt_id: cesar, amount: 30 })).rejects.toThrow(
+    await expect(repo.setMovementCovers(cena, [{ debt_id: cesar, amount: 30 }])).rejects.toThrow(
       'Solo se puede enlazar a alguien que te debe.',
     );
   });
 
   it('F4: cambiar su parte a 25 cambia compensación y abono', async () => {
     const { repo, fuera, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 25 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 25 }]);
     const s = await state();
     const covers = s.movements.filter((m) => m.covers_movement_id === cena);
     expect(covers).toHaveLength(1);
@@ -151,9 +151,9 @@ describe('F3–F5: errores y cambios', () => {
 
   it('cambiar de deuda mueve el abono a la otra y conserva el grupo', async () => {
     const { repo, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const ana = (await repo.listDebts()).find((d) => d.name === 'Ana')?.id ?? '';
-    await repo.setMovementCover(cena, { debt_id: ana, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: ana, amount: 30 }]);
     const s = await state();
     const k = s.movements.find((m) => m.covers_movement_id === cena);
     expect(k).toMatchObject({ concept: 'Ana (su parte)', pay_group: 'Cena · Carlos' });
@@ -167,7 +167,7 @@ describe('F3–F5: errores y cambios', () => {
 
   it('F5: el gasto no puede bajar de su parte ni pasar a ingreso', async () => {
     const { repo, month, fuera, carlos, cena } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const base = {
       id: cena,
       month_id: month.id,
@@ -190,7 +190,7 @@ describe('F3–F5: errores y cambios', () => {
 
   it('una cuota de hucha, una compensación o un ingreso no se pueden enlazar', async () => {
     const { repo, month, carlos, cena } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const data = await repo.monthData(month);
     const recurring = await repo.listRecurring();
     const jar = data.movements.find(
@@ -198,7 +198,7 @@ describe('F3–F5: errores y cambios', () => {
     );
     const k = data.movements.find((m) => m.covers_movement_id === cena);
     for (const id of [jar?.id ?? '', k?.id ?? '']) {
-      await expect(repo.setMovementCover(id, { debt_id: carlos, amount: 1 })).rejects.toThrow(
+      await expect(repo.setMovementCovers(id, [{ debt_id: carlos, amount: 1 }])).rejects.toThrow(
         'Este movimiento no se puede pagar por otra persona.',
       );
     }
@@ -208,7 +208,7 @@ describe('F3–F5: errores y cambios', () => {
 describe('F6–F7: borrar y quitar el enlace', () => {
   it('F6: borrar el gasto borra compensación y abono', async () => {
     const { repo, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     await repo.deleteMovement(cena);
     const s = await state();
     expect(s.movements.some((m) => m.covers_movement_id === cena)).toBe(false);
@@ -219,15 +219,15 @@ describe('F6–F7: borrar y quitar el enlace', () => {
 
   it('F7: quitar el enlace deja el gasto suelto', async () => {
     const { repo, fuera, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
-    await repo.setMovementCover(cena, null);
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
+    await repo.setMovementCovers(cena, []);
     const s = await state();
     expect(s.movements.find((m) => m.id === cena)).toMatchObject({ amount: 60, pay_group: null });
     expect(s.movements.some((m) => m.covers_movement_id === cena)).toBe(false);
     expect(s.payments).toHaveLength(5);
     expect(s.row(fuera)?.spent).toBe(60);
     // Sin enlace no hace nada.
-    await repo.setMovementCover(cena, null);
+    await repo.setMovementCovers(cena, []);
   });
 
   it('si el gasto ya estaba en un grupo con más pagos, la compensación entra en él y se queda', async () => {
@@ -242,11 +242,11 @@ describe('F6–F7: borrar y quitar el enlace', () => {
       recurring_id: null,
     });
     await repo.setPayGroup([cena, copas], 'Sábado');
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     let s = await state();
     expect(s.movements.find((m) => m.covers_movement_id === cena)?.pay_group).toBe('Sábado');
 
-    await repo.setMovementCover(cena, null);
+    await repo.setMovementCovers(cena, []);
     s = await state();
     expect(s.movements.find((m) => m.id === cena)?.pay_group).toBe('Sábado');
   });
@@ -264,14 +264,14 @@ describe('F6–F7: borrar y quitar el enlace', () => {
         recurring_id: null,
       });
     await repo.setPayGroup([await add('a'), await add('b')], 'Cena · Carlos');
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const s = await state();
     expect(s.movements.find((m) => m.id === cena)?.pay_group).toBe('Cena · Carlos (2)');
   });
 
   it('borrar el abono desde Atrasos borra la compensación y deja el gasto', async () => {
     const { repo, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const k = (await state()).movements.find((m) => m.covers_movement_id === cena);
     await repo.deleteDebtPayment(k?.debt_payment_id ?? '');
     const s = await state();
@@ -283,7 +283,7 @@ describe('F6–F7: borrar y quitar el enlace', () => {
 describe('F8–F11', () => {
   it('F8: gasto previsto → Banco lo muestra, la compensación no; el abono ya está pagado', async () => {
     const { repo, month, carlos, cena, state } = await setup('previsto');
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const pending = await repo.listPending();
     expect(pending.filter((m) => m.month_id === month.id && m.date === '2026-12-04')).toEqual([
       expect.objectContaining({ id: cena }),
@@ -298,7 +298,7 @@ describe('F8–F11', () => {
 
   it('F9: cambiar el gasto de categoría se lleva la compensación y siguen agrupados', async () => {
     const { repo, month, catId, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const javi = catId('Javi otros');
     await repo.saveMovement({
       id: cena,
@@ -319,7 +319,7 @@ describe('F8–F11', () => {
 
   it('F10: borrar la deuda no toca el mes: gasto y compensación se quedan, sin enlace', async () => {
     const { repo, fuera, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const before = await state();
     const k = before.movements.find((m) => m.covers_movement_id === cena);
     await repo.deleteDebt(carlos);
@@ -339,7 +339,7 @@ describe('F8–F11', () => {
 
   it('F10: la compensación que queda sin enlace no se borra al borrar otro abono', async () => {
     const { repo, carlos, cena, state } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     const k = (await state()).movements.find((m) => m.covers_movement_id === cena);
     await repo.deleteDebt(carlos);
     const ana = (await repo.listDebts()).find((d) => d.name === 'Ana')?.id ?? '';
@@ -367,7 +367,7 @@ describe('F8–F11', () => {
       status: 'cobrado',
       recurring_id: null,
     });
-    await repo.setMovementCover(gasto, { debt_id: saldada, amount: 15 });
+    await repo.setMovementCovers(gasto, [{ debt_id: saldada, amount: 15 }]);
     const d = (await repo.listDebts()).find((x) => x.id === saldada);
     expect(d?.closed).toBe(false);
     const payments = await repo.listDebtPayments();
@@ -377,9 +377,213 @@ describe('F8–F11', () => {
 
   it('borrar el mes se lleva gasto, compensación y abono', async () => {
     const { repo, month, carlos, cena } = await setup();
-    await repo.setMovementCover(cena, { debt_id: carlos, amount: 30 });
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
     await repo.deleteMonth(month.id);
     const payments = (await repo.listDebtPayments()).filter((p) => p.debt_id === carlos);
     expect(payments).toHaveLength(5);
+  });
+});
+
+describe('F14–F19: varias personas (spec 07 §8.7)', () => {
+  /** Cena de 90 € en "Comer fuera / basura", con Carlos 30 y Ana 20. */
+  async function setupMany(status: Movement['status'] = 'cobrado') {
+    const base = await setup(status);
+    const { repo, month, fuera } = base;
+    await repo.deleteMovement(base.cena);
+    const cena = await repo.saveMovement({
+      month_id: month.id,
+      category_id: fuera,
+      date: '2026-12-04',
+      amount: 90,
+      concept: 'Cena',
+      status,
+      recurring_id: null,
+    });
+    const ana = (await repo.listDebts()).find((d) => d.name === 'Ana')?.id ?? '';
+    const anaRemaining = async () => {
+      const [debts, payments] = await Promise.all([repo.listDebts(), repo.listDebtPayments()]);
+      const debt = debts.find((d) => d.id === ana);
+      return debt && debtSummary(debt, payments, YM).remaining;
+    };
+    const both = [
+      { debt_id: base.carlos, amount: 30 },
+      { debt_id: ana, amount: 20 },
+    ];
+    return { ...base, cena, ana, anaRemaining, both };
+  }
+
+  it('F14: una compensación y un abono por persona, y el grupo con los dos nombres', async () => {
+    const { repo, fuera, carlos, ana, cena, both, state, anaRemaining } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+
+    const s = await state();
+    const ks = s.movements.filter((m) => m.covers_movement_id === cena);
+    expect(ks).toEqual([
+      expect.objectContaining({
+        amount: -30,
+        concept: 'Carlos (su parte)',
+        status: 'interno',
+        pay_group: 'Cena · Carlos y Ana',
+      }),
+      expect.objectContaining({
+        amount: -20,
+        concept: 'Ana (su parte)',
+        status: 'interno',
+        pay_group: 'Cena · Carlos y Ana',
+      }),
+    ]);
+    expect(s.movements.find((m) => m.id === cena)?.pay_group).toBe('Cena · Carlos y Ana');
+    const items = groupMonthMovements(
+      s.movements.filter((m) => m.category_id === fuera),
+      s.recurring,
+    );
+    expect(items).toEqual([
+      expect.objectContaining({ kind: 'group', name: 'Cena · Carlos y Ana', total: 40 }),
+    ]);
+    expect(s.row(fuera)).toMatchObject({ spent: 40, remaining: 60 });
+
+    const payments = await repo.listDebtPayments();
+    const linked = ks.map((k) => payments.find((p) => p.id === k.debt_payment_id));
+    expect(linked).toEqual([
+      expect.objectContaining({ debt_id: carlos, amount: -30, status: 'pagado', concept: 'Cena' }),
+      expect.objectContaining({ debt_id: ana, amount: -20, status: 'pagado', concept: 'Cena' }),
+    ]);
+    expect(s.carlos?.remaining).toBe(300);
+    expect(await anaRemaining()).toBe(76);
+    expect(s.balance).toBe(176.6);
+  });
+
+  it('F15: entre todos no pueden pasar del gasto, ni repetir persona', async () => {
+    const { repo, carlos, ana, cena, state } = await setupMany();
+    await expect(
+      repo.setMovementCovers(cena, [
+        { debt_id: carlos, amount: 60 },
+        { debt_id: ana, amount: 40 },
+      ]),
+    ).rejects.toThrow('Entre todos no puede pasar del gasto (90,00 €).');
+    await expect(
+      repo.setMovementCovers(cena, [
+        { debt_id: carlos, amount: 30 },
+        { debt_id: carlos, amount: 20 },
+      ]),
+    ).rejects.toThrow('Esa persona ya está en la lista.');
+    expect((await state()).movements.some((m) => m.covers_movement_id === cena)).toBe(false);
+  });
+
+  it('F16: quitar a Ana deja a Carlos y el grupo', async () => {
+    const { repo, fuera, carlos, cena, both, state, anaRemaining } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    const carlosK = (await state()).movements.find((m) => m.concept === 'Carlos (su parte)');
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
+
+    const s = await state();
+    const ks = s.movements.filter((m) => m.covers_movement_id === cena);
+    expect(ks).toEqual([
+      expect.objectContaining({ id: carlosK?.id, amount: -30, pay_group: 'Cena · Carlos y Ana' }),
+    ]);
+    expect(s.movements.find((m) => m.id === cena)?.pay_group).toBe('Cena · Carlos y Ana');
+    expect(s.row(fuera)?.spent).toBe(60);
+    expect(s.carlos?.remaining).toBe(300);
+    expect(await anaRemaining()).toBe(56);
+  });
+
+  it('cambiar la parte de una persona y añadir otra en el mismo guardado', async () => {
+    const { repo, fuera, carlos, ana, cena, state, anaRemaining } = await setupMany();
+    await repo.setMovementCovers(cena, [{ debt_id: carlos, amount: 30 }]);
+    await repo.setMovementCovers(cena, [
+      { debt_id: carlos, amount: 25 },
+      { debt_id: ana, amount: 35 },
+    ]);
+    const s = await state();
+    const ks = s.movements.filter((m) => m.covers_movement_id === cena);
+    // El grupo se creó con Carlos y no cambia de nombre; Ana entra en él.
+    expect(ks.map((k) => [k.concept, k.amount, k.pay_group])).toEqual([
+      ['Carlos (su parte)', -25, 'Cena · Carlos'],
+      ['Ana (su parte)', -35, 'Cena · Carlos'],
+    ]);
+    expect(s.row(fuera)?.spent).toBe(30);
+    expect(s.carlos?.remaining).toBe(295);
+    expect(await anaRemaining()).toBe(91);
+  });
+
+  it('F17: el gasto no puede bajar de la suma de las partes', async () => {
+    const { repo, month, fuera, cena, both } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    const input = {
+      id: cena,
+      month_id: month.id,
+      category_id: fuera,
+      date: '2026-12-04',
+      concept: 'Cena',
+      status: 'cobrado' as const,
+      recurring_id: null,
+    };
+    await expect(repo.saveMovement({ ...input, amount: 45 })).rejects.toThrow(
+      'Sus partes (50,00 €) suman más que el gasto.',
+    );
+    await expect(repo.saveMovement({ ...input, amount: 50 })).resolves.toBe(cena);
+  });
+
+  it('F18: borrar en Atrasos el abono de Carlos quita solo su parte', async () => {
+    const { repo, fuera, cena, both, state, anaRemaining } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    const carlosK = (await state()).movements.find((m) => m.concept === 'Carlos (su parte)');
+    await repo.deleteDebtPayment(carlosK?.debt_payment_id ?? '');
+
+    const s = await state();
+    expect(s.movements.filter((m) => m.covers_movement_id === cena)).toEqual([
+      expect.objectContaining({ concept: 'Ana (su parte)', amount: -20 }),
+    ]);
+    expect(s.row(fuera)?.spent).toBe(70);
+    expect(s.carlos?.remaining).toBe(270);
+    expect(await anaRemaining()).toBe(76);
+  });
+
+  it('F19: borrar el gasto borra todas las compensaciones y abonos', async () => {
+    const { repo, cena, both, state, anaRemaining } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    await repo.deleteMovement(cena);
+    const s = await state();
+    expect(s.movements.some((m) => m.covers_movement_id === cena)).toBe(false);
+    expect(s.carlos?.remaining).toBe(270);
+    expect(await anaRemaining()).toBe(56);
+    expect(s.balance).toBe(126.6);
+  });
+
+  it('quitar el enlace con varias personas deja el gasto suelto', async () => {
+    const { repo, fuera, cena, both, state } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    await repo.setMovementCovers(cena, []);
+    const s = await state();
+    expect(s.movements.filter((m) => m.category_id === fuera)).toEqual([
+      expect.objectContaining({ id: cena, pay_group: null }),
+    ]);
+    expect(s.row(fuera)?.spent).toBe(90);
+  });
+
+  it('cambiar el gasto de categoría se lleva todas las compensaciones', async () => {
+    const { repo, month, catId, cena, both, state } = await setupMany();
+    await repo.setMovementCovers(cena, both);
+    const otros = catId('Javi otros');
+    await repo.saveMovement({
+      id: cena,
+      month_id: month.id,
+      category_id: otros,
+      date: '2026-12-05',
+      amount: 90,
+      concept: 'Cena',
+      status: 'cobrado',
+      recurring_id: null,
+    });
+    const s = await state();
+    const ks = s.movements.filter((m) => m.covers_movement_id === cena);
+    expect(ks).toHaveLength(2);
+    for (const k of ks) {
+      expect(k).toMatchObject({
+        category_id: otros,
+        date: '2026-12-05',
+        pay_group: 'Cena · Carlos y Ana',
+      });
+    }
   });
 });

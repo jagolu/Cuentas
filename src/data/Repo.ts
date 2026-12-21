@@ -34,7 +34,7 @@ export type RecurringInput = Omit<Recurring, 'id'> & { id?: string };
  * `sort` lo pone el Repo: al final de su categoría al crear o al cambiar de categoría; si no, se conserva.
  * `pay_group` también: `null` al crear o al cambiar de categoría; si no, se conserva (y un gasto
  * pagado por otra persona lo conserva aunque cambie de categoría, spec 07 §8).
- * `covers_movement_id` no se indica nunca: las compensaciones las crea `setMovementCover`.
+ * `covers_movement_id` no se indica nunca: las compensaciones las crea `setMovementCovers`.
  * `extra_jar_id` (aportación extra a una hucha, spec 07 §11) como `debt_payment_id`: sin indicar,
  * `null` al crear y al editar se conserva.
  */
@@ -150,24 +150,25 @@ export interface Repo {
    * Si está enlazado a un abono pendiente, lo sincroniza (`domain/debtSyncFor`): importe del
    * previsto, pagado, o pagado de más con `replan`. Si se pagó de menos no lo toca: la app
    * ofrece replanificar.
-   * Si es un gasto pagado por otra persona (spec 07 §8): falla si pasa a ingreso o baja de su
-   * parte (`domain/coverAmountError`); su compensación toma la fecha y, si cambia de categoría,
-   * se va con él y siguen en el mismo grupo.
+   * Si es un gasto pagado por otra(s) persona(s) (spec 07 §8): falla si pasa a ingreso o baja de
+   * la suma de sus partes (`domain/coverAmountError`); sus compensaciones toman la fecha y, si
+   * cambia de categoría, se van con él y siguen en el mismo grupo.
    */
   saveMovement(m: MovementInput): Promise<string>;
   /**
    * Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. Si es un
-   * gasto pagado por otra persona, se borran también su compensación y su abono.
+   * gasto pagado por otra(s) persona(s), se borran también sus compensaciones y sus abonos.
    */
   deleteMovement(id: string): Promise<void>;
   /**
-   * Pago por otra persona (spec 07 §8), atómico. Con `cover`: crea o cambia la compensación del
-   * gasto (ingreso interno de −X) y su abono (−X, pagado) en la deuda, junta los dos pagos en un
-   * grupo al crearlos y reabre la deuda si estaba saldada. Con `null`: quita el enlace (borra
-   * compensación y abono; el gasto sale del grupo si se queda solo). Falla con los errores de
-   * `domain/coverError`.
+   * Pago por otra(s) persona(s) (spec 07 §8 y §8.6), atómico: el gasto queda enlazado a
+   * exactamente estas personas. Por cada una, crea o cambia su compensación (ingreso interno de
+   * −X) y su abono (−X, pagado) en la deuda, y reabre la deuda si estaba saldada; las compensaciones
+   * nuevas entran en el grupo del gasto (o en uno nuevo, "Cena · Carlos y Ana"). Las personas que
+   * ya no están pierden su compensación y su abono. Con `[]` quita el enlace (el gasto sale del
+   * grupo si se queda solo). Falla con los errores de `domain/coversError`.
    */
-  setMovementCover(movementId: string, cover: CoverInput | null): Promise<void>;
+  setMovementCovers(movementId: string, covers: readonly CoverInput[]): Promise<void>;
   /** Orden de los pagos de una categoría en el Mes: cada id toma su posición (`sort` 0, 1, 2…). */
   reorderMovements(ids: string[]): Promise<void>;
   /**

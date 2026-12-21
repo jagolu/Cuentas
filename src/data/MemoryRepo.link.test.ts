@@ -7,7 +7,7 @@ import { MemoryRepo } from './MemoryRepo';
 import type { MovementInput } from './Repo';
 
 const YM = 202612;
-const noCover = { next: null, saved: null };
+const noCover = { next: [], saved: [] };
 
 /** Seed + 202612 abierto + César `debo` 250 con pendientes de 50 en 202611 y 202612. */
 async function setup() {
