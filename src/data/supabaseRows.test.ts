@@ -12,7 +12,7 @@ import {
   replanArgs,
   toDebt,
   toDebtPayment,
-  coverArgs,
+  coversArgs,
   jarLinkArgs,
 } from './supabaseRows';
 
@@ -314,48 +314,59 @@ describe('replanArgs (parámetros de la RPC apply_debt_replan)', () => {
   });
 });
 
-describe('coverArgs (parámetros de la RPC set_movement_cover)', () => {
+describe('coversArgs (parámetros de la RPC set_movement_covers)', () => {
   const mov = (id: string, extra: Partial<ReturnType<typeof toMovement>> = {}) => ({
     ...toMovement({ id, month_id: 'm', category_id: 'c', amount: 60, concept: 'Cena' }),
     ...extra,
   });
   const carlos = { id: 'd1', name: 'Carlos' };
+  const ana = { id: 'd2', name: 'Ana' };
 
-  it('al crear: textos de la compensación y del abono, y un grupo libre', () => {
+  it('al crear: textos de cada compensación y abono, y un grupo libre', () => {
     const g = mov('g');
     const taken = mov('o', { pay_group: 'Cena · Carlos' });
-    expect(coverArgs(g, [g, taken], { debt_id: 'd1', amount: 30.004, debt: carlos }, null)).toEqual(
-      {
-        p_movement: 'g',
-        p_debt: 'd1',
-        p_amount: 30,
-        p_concept: 'Carlos (su parte)',
-        p_payment_concept: 'Cena',
-        p_group: 'Cena · Carlos (2)',
-      },
+    expect(coversArgs(g, [g, taken], [{ debt_id: 'd1', amount: 30.004, debt: carlos }])).toEqual({
+      p_movement: 'g',
+      p_covers: [{ debt: 'd1', amount: 30, concept: 'Carlos (su parte)', payment_concept: 'Cena' }],
+      p_group: 'Cena · Carlos (2)',
+    });
+  });
+
+  it('F14: con dos personas, una entrada por persona y el grupo con los dos nombres', () => {
+    const g = mov('g', { amount: 90 });
+    const args = coversArgs(
+      g,
+      [g],
+      [
+        { debt_id: 'd1', amount: 30, debt: carlos },
+        { debt_id: 'd2', amount: 20, debt: ana },
+      ],
     );
+    expect(args.p_covers).toEqual([
+      { debt: 'd1', amount: 30, concept: 'Carlos (su parte)', payment_concept: 'Cena' },
+      { debt: 'd2', amount: 20, concept: 'Ana (su parte)', payment_concept: 'Cena' },
+    ]);
+    expect(args.p_group).toBe('Cena · Carlos y Ana');
   });
 
   it('si el gasto ya tiene grupo, se usa ese', () => {
     const g = mov('g', { pay_group: 'Sábado' });
-    expect(coverArgs(g, [g], { debt_id: 'd1', amount: 30, debt: carlos }, null).p_group).toBe(
+    expect(coversArgs(g, [g], [{ debt_id: 'd1', amount: 30, debt: carlos }]).p_group).toBe(
       'Sábado',
     );
   });
 
   it('al quitar: el gasto sale del grupo si se queda solo', () => {
-    const g = mov('g', { pay_group: 'Cena · Carlos' });
-    const k = mov('k', { pay_group: 'Cena · Carlos', covers_movement_id: 'g' });
-    expect(coverArgs(g, [g, k], null, 'k')).toEqual({
+    const g = mov('g', { pay_group: 'Cena · Carlos y Ana' });
+    const k1 = mov('k1', { pay_group: 'Cena · Carlos y Ana', covers_movement_id: 'g' });
+    const k2 = mov('k2', { pay_group: 'Cena · Carlos y Ana', covers_movement_id: 'g' });
+    expect(coversArgs(g, [g, k1, k2], [])).toEqual({
       p_movement: 'g',
-      p_debt: null,
-      p_amount: null,
-      p_concept: null,
-      p_payment_concept: null,
+      p_covers: [],
       p_group: null,
     });
-    const otro = mov('o', { pay_group: 'Cena · Carlos' });
-    expect(coverArgs(g, [g, k, otro], null, 'k').p_group).toBe('Cena · Carlos');
+    const otro = mov('o', { pay_group: 'Cena · Carlos y Ana' });
+    expect(coversArgs(g, [g, k1, k2, otro], []).p_group).toBe('Cena · Carlos y Ana');
   });
 });
 

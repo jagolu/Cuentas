@@ -26,6 +26,7 @@ import {
   defaultPlanStart,
   eur,
   paymentView,
+  savedCoversOf,
   ymLabel,
 } from '../../domain';
 import { DebtForm } from './DebtForm';
@@ -102,6 +103,12 @@ export function DebtDetail({
   /** Compensación de un pago por otra persona (spec 07 §8): su abono solo se ve o se quita. */
   const coverFor = (p: DebtPayment) =>
     debtMovements.find((m) => m.debt_payment_id === p.id && m.covers_movement_id !== null);
+  /** Quita solo la parte de esta persona; las demás del mismo gasto siguen (spec 07 §8.6). */
+  const uncover = (expenseId: string) =>
+    repo.setMovementCovers(
+      expenseId,
+      savedCoversOf(debtMovements, payments, expenseId).filter((c) => c.debt_id !== debt.id),
+    );
   /** Solo se borra saldada: resto 0 y sin abonos pendientes (spec 07 §6). */
   const canDelete = canDeleteDebt(debt, payments);
 
@@ -290,17 +297,13 @@ export function DebtDetail({
                       <div className="mov-form__confirm" role="alert">
                         <span>
                           ¿Quitar {eur(-p.amount)} de lo que te debe? El gasto se queda en{' '}
-                          {ymLabel(p.ym)} y vuelve a contar entero.
+                          {ymLabel(p.ym)} y esta parte vuelve a contar como gasto tuyo.
                         </span>
                         <button
                           className="button button--danger"
                           type="button"
                           disabled={busy}
-                          onClick={() =>
-                            void run(() =>
-                              repo.setMovementCover(cover.covers_movement_id ?? '', null),
-                            )
-                          }
+                          onClick={() => void run(() => uncover(cover.covers_movement_id ?? ''))}
                         >
                           Sí, quitar
                         </button>

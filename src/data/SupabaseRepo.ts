@@ -7,7 +7,7 @@ import {
   SEED_RECURRING,
   SEED_SETTINGS,
   coverAmountError,
-  coverError,
+  coversError,
   coverShare,
   debtSyncFor,
   jarLinkError,
@@ -48,7 +48,7 @@ import type {
   User,
 } from './Repo';
 import {
-  coverArgs,
+  coversArgs,
   jarLinkArgs,
   num,
   openMonthArgs,
@@ -371,11 +371,14 @@ export class SupabaseRepo implements Repo {
     // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
     const sameCategory = existing !== null && existing.category_id === input.category_id;
-    // Gasto pagado por otra persona: no puede bajar de su parte ni pasar a ingreso (spec 07 §8).
-    // Si cambia de categoría conserva su grupo; el trigger de la 0010 lleva la compensación detrás.
-    const cover = existing ? await this.coverOf(existing.id) : null;
+    // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
+    // ingreso (spec 07 §8 y §8.6). Si cambia de categoría conserva su grupo; el trigger de la 0010
+    // lleva las compensaciones detrás.
+    const covers = existing ? await this.coversOf(existing.id) : [];
+    const cover = covers.length > 0;
     if (cover) {
-      const error = coverAmountError(input.amount, coverShare(cover));
+      const share = covers.reduce((sum, k) => r2(sum + coverShare(k)), 0);
+      const error = coverAmountError(input.amount, share, covers.length);
       if (error) throw new Error(error);
     }
     const sort = sameCategory
@@ -436,52 +439,43 @@ export class SupabaseRepo implements Repo {
     check(await this.client.from('movements').delete().eq('id', id));
   }
 
-  async setMovementCover(movementId: string, input: CoverInput | null): Promise<void> {
+  async setMovementCovers(movementId: string, input: readonly CoverInput[]): Promise<void> {
     const expense = await this.getMovement(movementId);
     if (!expense) throw new Error(`No existe el movimiento ${movementId}.`);
+    const linking = input.length > 0;
     const [siblingRows, debts, recurring] = await Promise.all([
       this.selectAll('movements', { month_id: expense.month_id, category_id: expense.category_id }),
-      input ? this.listDebts() : Promise.resolve([]),
-      input ? this.listRecurring() : Promise.resolve([]),
+      linking ? this.listDebts() : Promise.resolve([]),
+      linking ? this.listRecurring() : Promise.resolve([]),
     ]);
     const siblings = siblingRows.map(toMovement);
-    const existing = siblings.find((m) => m.covers_movement_id === expense.id) ?? null;
-    if (input === null && !existing) return;
-    let cover: Parameters<typeof coverArgs>[2] = null;
-    if (input) {
-      const debt = debts.find((d) => d.id === input.debt_id);
-      const error = coverError(
-        expense,
-        debt,
-        input.amount,
-        new Map(recurring.map((r) => [r.id, r])),
-      );
-      if (error !== null || !debt) throw new Error(error ?? 'Elige quién te lo debe.');
-      cover = { ...input, debt };
-    }
-    // RPC de la migración 0010: compensación, abono y grupo en una sola transacción.
-    const { error } = await this.client.rpc(
-      'set_movement_cover',
-      coverArgs(expense, siblings, cover, existing?.id ?? null),
+    if (!linking && !siblings.some((m) => m.covers_movement_id === expense.id)) return;
+    const wanted = input.map((c) => ({ ...c, debt: debts.find((d) => d.id === c.debt_id) }));
+    const error = coversError(expense, wanted, new Map(recurring.map((r) => [r.id, r])));
+    if (error !== null) throw new Error(error);
+    const covers = wanted.flatMap((c) => (c.debt ? [{ ...c, debt: c.debt }] : []));
+    // RPC de la migración 0018: compensaciones, abonos y grupo en una sola transacción.
+    const { error: rpcError } = await this.client.rpc(
+      'set_movement_covers',
+      coversArgs(expense, siblings, covers),
     );
-    if (error?.code === 'PGRST202') {
+    if (rpcError?.code === 'PGRST202') {
       throw new Error(
-        'Falta la función set_movement_cover: ejecuta la migración 0010 en Supabase.',
+        'Falta la función set_movement_covers: ejecuta la migración 0018 en Supabase.',
       );
     }
-    if (error) throw new Error(error.message);
+    if (rpcError) throw new Error(rpcError.message);
   }
 
-  /** La compensación de un gasto, si la tiene. Antes de la migración 0010 no hay ninguna. */
-  private async coverOf(movementId: string): Promise<Movement | null> {
+  /** Las compensaciones de un gasto. Antes de la migración 0010 no hay ninguna. */
+  private async coversOf(movementId: string): Promise<Movement[]> {
     const { data, error } = await this.client
       .from('movements')
       .select('*')
       .eq('covers_movement_id', movementId)
-      .maybeSingle<Row>();
-    if (error?.code === '42703') return null; // columna inexistente: falta la 0010
-    const row = check({ data, error });
-    return row ? toMovement(row) : null;
+      .returns<Row[]>();
+    if (error?.code === '42703') return []; // columna inexistente: falta la 0010
+    return (check({ data, error }) ?? []).map(toMovement);
   }
 
   async reorderMovements(ids: string[]): Promise<void> {

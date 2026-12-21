@@ -14,7 +14,7 @@ import type { MovementInput, Repo } from './Repo';
 export async function saveMovementWithLinks(
   repo: Repo,
   input: MovementInput,
-  cover: { next: CoverTarget | null; saved: CoverInput | null },
+  cover: { next: readonly CoverTarget[]; saved: readonly CoverInput[] },
   link: { next: PaymentLink | null; saved: PaymentLink | null },
 ): Promise<string> {
   const id = await saveMovementWithCover(

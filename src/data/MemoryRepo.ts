@@ -11,9 +11,9 @@ import {
   clearedKey,
   coverAmountError,
   coverConcept,
-  coverError,
+  coversError,
   coverGroupName,
-  coverOf,
+  coversOf,
   coverShare,
   debtMovementAmount,
   debtSyncFor,
@@ -383,10 +383,13 @@ export class MemoryRepo implements Repo {
       throw new Error(`No existe la hucha ${extra_jar_id}.`);
     }
     const sameCategory = existing !== undefined && existing.category_id === input.category_id;
-    // Gasto pagado por otra persona: no puede bajar de su parte ni pasar a ingreso (spec 07 §8).
-    const cover = existing ? coverOf(this.state.movements, existing.id) : undefined;
+    // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
+    // ingreso (spec 07 §8 y §8.6).
+    const covers = existing ? coversOf(this.state.movements, existing.id) : [];
+    const cover = covers.length > 0;
     if (cover) {
-      const error = coverAmountError(input.amount, coverShare(cover));
+      const share = covers.reduce((sum, k) => r2(sum + coverShare(k)), 0);
+      const error = coverAmountError(input.amount, share, covers.length);
       if (error) throw new Error(error);
     }
     const created_at = existing?.created_at ?? this.timestamp();
@@ -414,14 +417,14 @@ export class MemoryRepo implements Repo {
       ),
     };
     upsert(this.state.movements, row);
-    if (cover) {
-      // La compensación sigue al gasto (como el trigger de la 0010).
-      cover.month_id = row.month_id;
-      cover.date = row.date;
+    for (const k of covers) {
+      // Las compensaciones siguen al gasto (como el trigger de la 0010).
+      k.month_id = row.month_id;
+      k.date = row.date;
       if (!sameCategory) {
-        cover.category_id = row.category_id;
-        cover.sort = row.sort;
-        cover.pay_group = row.pay_group;
+        k.category_id = row.category_id;
+        k.sort = row.sort;
+        k.pay_group = row.pay_group;
       }
     }
     await this.syncDebtPayment(row);
@@ -434,69 +437,101 @@ export class MemoryRepo implements Repo {
     this.persist();
   }
 
-  async setMovementCover(movementId: string, input: CoverInput | null): Promise<void> {
+  async setMovementCovers(movementId: string, input: readonly CoverInput[]): Promise<void> {
     const expense = this.movementOrThrow(movementId);
-    const cover = coverOf(this.state.movements, expense.id);
-    if (input === null) {
-      if (!cover) return;
-      const group = groupAfterUncover(this.state.movements, expense, cover.id);
-      this.removeMovements((m) => m.id === cover.id);
+    const existing = coversOf(this.state.movements, expense.id);
+    if (input.length === 0) {
+      if (existing.length === 0) return;
+      const ids = existing.map((k) => k.id);
+      const group = groupAfterUncover(this.state.movements, expense, ids);
+      this.removeMovements((m) => ids.includes(m.id));
       expense.pay_group = group;
       this.persist();
       return;
     }
-    const debt = this.state.debts.find((d) => d.id === input.debt_id);
-    const error = coverError(expense, debt, input.amount, this.recurringById());
-    if (error !== null || !debt) throw new Error(error ?? 'Elige quién te lo debe.');
+    const wanted = input.map((c) => ({
+      ...c,
+      debt: this.state.debts.find((d) => d.id === c.debt_id),
+    }));
+    const error = coversError(expense, wanted, this.recurringById());
+    if (error !== null) throw new Error(error);
     const month = this.monthOrThrow(expense.month_id);
-    const amount = r2(-input.amount) + 0;
-    const payment = cover
-      ? this.state.debt_payments.find((p) => p.id === cover.debt_payment_id)
-      : undefined;
-    if (cover && payment) {
-      // Cambiar la parte o la deuda: el grupo se queda como esté.
-      Object.assign(payment, { debt_id: debt.id, ym: month.ym, amount, concept: expense.concept });
-      Object.assign(cover, { amount, concept: coverConcept(debt) });
-    } else {
-      if (cover) this.removeMovements((m) => m.id === cover.id);
-      const taken = this.state.movements
-        .filter(
-          (m) =>
-            m.id !== expense.id &&
-            m.month_id === expense.month_id &&
-            m.category_id === expense.category_id,
-        )
-        .flatMap((m) => payGroupOf(m) ?? []);
-      const group = payGroupOf(expense) ?? coverGroupName(expense.concept, debt, taken);
-      const paymentId = this.newId();
-      this.state.debt_payments.push({
-        id: paymentId,
-        debt_id: debt.id,
-        ym: month.ym,
-        amount,
-        status: 'pagado',
-        concept: expense.concept,
-      });
-      this.state.movements.push({
-        id: this.newId(),
-        month_id: expense.month_id,
-        category_id: expense.category_id,
-        date: expense.date,
-        amount,
-        concept: coverConcept(debt),
-        status: 'interno',
-        recurring_id: null,
-        debt_payment_id: paymentId,
-        sort: expense.sort,
-        pay_group: group,
-        covers_movement_id: expense.id,
-        extra_jar_id: null,
-        created_at: this.timestamp(),
-        cleared_at: null,
-      });
-      expense.pay_group = group;
+    const paymentOf = (k: Movement) =>
+      this.state.debt_payments.find((p) => p.id === k.debt_payment_id);
+
+    // Todo se prepara antes de tocar el estado. Las compensaciones se emparejan por deuda.
+    const kept = new Map<string, Movement>();
+    for (const k of existing) {
+      const debtId = paymentOf(k)?.debt_id;
+      if (debtId && !kept.has(debtId) && wanted.some((c) => c.debt_id === debtId)) {
+        kept.set(debtId, k);
+      }
     }
-    debt.closed = false;
+    const dropped = new Set(
+      existing.filter((k) => ![...kept.values()].includes(k)).map((k) => k.id),
+    );
+    const taken = this.state.movements
+      .filter(
+        (m) =>
+          m.id !== expense.id &&
+          !existing.some((k) => k.id === m.id) &&
+          m.month_id === expense.month_id &&
+          m.category_id === expense.category_id,
+      )
+      .flatMap((m) => payGroupOf(m) ?? []);
+    const group =
+      payGroupOf(expense) ??
+      coverGroupName(
+        expense.concept,
+        wanted.flatMap((c) => c.debt ?? []),
+        taken,
+      );
+
+    this.removeMovements((m) => dropped.has(m.id));
+    let created = false;
+    for (const c of wanted) {
+      const debt = c.debt;
+      if (!debt) continue;
+      const amount = r2(-c.amount) + 0;
+      const k = kept.get(debt.id);
+      const payment = k ? paymentOf(k) : undefined;
+      if (k && payment) {
+        // Cambiar la parte: el grupo se queda como esté.
+        Object.assign(payment, { ym: month.ym, amount, concept: expense.concept });
+        Object.assign(k, { amount, concept: coverConcept(debt) });
+      } else {
+        const paymentId = this.newId();
+        this.state.debt_payments.push({
+          id: paymentId,
+          debt_id: debt.id,
+          ym: month.ym,
+          amount,
+          status: 'pagado',
+          concept: expense.concept,
+        });
+        this.state.movements.push({
+          id: this.newId(),
+          month_id: expense.month_id,
+          category_id: expense.category_id,
+          date: expense.date,
+          amount,
+          concept: coverConcept(debt),
+          status: 'interno',
+          recurring_id: null,
+          debt_payment_id: paymentId,
+          sort: expense.sort,
+          pay_group: group,
+          covers_movement_id: expense.id,
+          extra_jar_id: null,
+          created_at: this.timestamp(),
+          cleared_at: null,
+        });
+        created = true;
+      }
+      debt.closed = false;
+    }
+    // Con compensaciones nuevas, el gasto entra en su grupo; si no, se queda como esté.
+    if (created) expense.pay_group = group;
     this.persist();
   }
 

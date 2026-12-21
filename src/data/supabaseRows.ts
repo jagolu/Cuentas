@@ -44,40 +44,47 @@ export function replanArgs(result: ReplanResult) {
 }
 
 /**
- * Parámetros de la RPC `set_movement_cover` (migración 0010). `siblings`: los movimientos de la
- * categoría del gasto en su mes (para el nombre del grupo). Con `cover` null, quitar el enlace.
+ * Parámetros de la RPC `set_movement_covers` (migración 0018, spec 07 §8.6). `siblings`: los
+ * movimientos de la categoría del gasto en su mes (para el nombre del grupo). Con `covers` vacío,
+ * quitar el enlace.
  */
-export function coverArgs(
+export function coversArgs(
   expense: Movement,
   siblings: readonly Movement[],
-  cover: (CoverInput & { debt: Pick<Debt, 'id' | 'name'> }) | null,
-  existingCoverId: string | null,
+  covers: readonly (CoverInput & { debt: Pick<Debt, 'id' | 'name'> })[],
 ) {
-  if (cover === null) {
+  const existing = siblings.filter((m) => m.covers_movement_id === expense.id).map((m) => m.id);
+  if (covers.length === 0) {
     return {
       p_movement: expense.id,
-      p_debt: null,
-      p_amount: null,
-      p_concept: null,
-      p_payment_concept: null,
-      p_group: existingCoverId ? groupAfterUncover(siblings, expense, existingCoverId) : null,
+      p_covers: [],
+      p_group: existing.length > 0 ? groupAfterUncover(siblings, expense, existing) : null,
     };
   }
   const taken = siblings
     .filter(
       (m) =>
         m.id !== expense.id &&
+        !existing.includes(m.id) &&
         m.month_id === expense.month_id &&
         m.category_id === expense.category_id,
     )
     .flatMap((m) => payGroupOf(m) ?? []);
   return {
     p_movement: expense.id,
-    p_debt: cover.debt.id,
-    p_amount: r2(cover.amount),
-    p_concept: coverConcept(cover.debt),
-    p_payment_concept: expense.concept,
-    p_group: payGroupOf(expense) ?? coverGroupName(expense.concept, cover.debt, taken),
+    p_covers: covers.map((c) => ({
+      debt: c.debt.id,
+      amount: r2(c.amount),
+      concept: coverConcept(c.debt),
+      payment_concept: expense.concept,
+    })),
+    p_group:
+      payGroupOf(expense) ??
+      coverGroupName(
+        expense.concept,
+        covers.map((c) => c.debt),
+        taken,
+      ),
   };
 }
 
