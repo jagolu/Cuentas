@@ -7,7 +7,7 @@ import { parseYm, printTitle, ymFromDate } from '../../domain';
 import { PrintSheet } from './PrintSheet';
 import './print.css';
 
-/** Hoja PDF de un mes cerrado (`/mes/:ym/pdf`), fuera del marco de pestañas. */
+/** Hoja PDF de un mes, abierto o cerrado (`/mes/:ym/pdf`), fuera del marco de pestañas. */
 export function PrintPage() {
   const ym = parseYm(useParams().ym);
   if (ym === null) return <Navigate to={`/mes/${ymFromDate()}`} replace />;
@@ -44,7 +44,7 @@ function PrintBody({ ym }: { ym: number }) {
     let cancelled = false;
     (async () => {
       const month = await repo.getMonth(ym);
-      if (!month || !month.closed) return { kind: 'unavailable' } as const;
+      if (!month) return { kind: 'unavailable' } as const;
       const [data, settings, recurring] = await Promise.all([
         repo.monthData(month),
         repo.getSettings(),
@@ -96,7 +96,7 @@ function PrintBody({ ym }: { ym: number }) {
     case 'unavailable':
       return (
         <div className="print-message">
-          <p>Solo se puede exportar un mes cerrado.</p>
+          <p>Este mes no existe.</p>
           {back}
         </div>
       );

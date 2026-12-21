@@ -1,4 +1,4 @@
-// Hoja PDF de un mes cerrado (spec 03 § "PDF del mes cerrado"): una sola hoja A4 apaisada.
+// Hoja PDF de un mes (spec 03 § "PDF del mes"): una sola hoja A4 apaisada.
 // Lógica pura: los bloques de cada paso, el reparto en columnas (`fitColumns`) y la elección
 // de paso y escala. La vista solo mide (con `PrintMeasure`) y pinta.
 import type { CategoryBar, CategoryNote } from './categoryView';

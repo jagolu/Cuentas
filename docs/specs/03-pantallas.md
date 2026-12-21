@@ -1,6 +1,6 @@
 # 03 · Pantallas
 
-Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/mes/:ym/pdf` (hoja imprimible de un mes cerrado, sin la barra de pestañas), `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
+Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/mes/:ym/pdf` (hoja imprimible del mes, abierto o cerrado, sin la barra de pestañas), `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
@@ -53,7 +53,7 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** para repasar el mes con el e
 - Si el movimiento es de un abono y se cobra por menos de lo planificado (aquí o en Banco), se abre el diálogo Replanificar de la spec 07 §6.
 - **"Lo pagué por otra persona"** (spec 07 §8): casilla en los gastos que no son cuota de hucha ni abono, con "Quién" (deudas "me deben"; las saldadas se reabren; "+ Nueva persona…" la crea en Atrasos con total 0) y "Su parte" (por defecto, el gasto entero). Crea una compensación interna de −parte en la misma categoría, en un grupo azul con el gasto ("Cena · Carlos"), y suma la parte a la deuda. La compensación sale con 🔗 y al tocarla se abre el gasto. Desmarcar la casilla avisa de que al guardar se quita el enlace; borrar el gasto avisa de que también se quita la parte de lo que te debe.
 
-**Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación). Con el mes cerrado hay además un botón **"PDF"** que abre la hoja imprimible del mes (ver la sección siguiente).
+**Ajustes del mes (⚙):** base, ahorro y arrastre editables, "Recalcular arrastre", "Cerrar mes" (solo lectura, reversible) y "Borrar mes" (con doble confirmación). Hay además un botón **"PDF"**, con el mes abierto o cerrado, que abre la hoja imprimible del mes (ver la sección siguiente).
 
 ### Mes en pantallas anchas (≥ 1024 px)
 Imita la hoja del Excel: una cabecera con el resumen en bloques y, debajo, una tarjeta por categoría con todos sus pagos a la vista. **No hay que desplegar nada.** Por debajo de 1024 px el Mes se queda exactamente como arriba. Solo cambia la maqueta: los cálculos son los mismos y salen de `domain/`.
@@ -81,15 +81,15 @@ El aviso "Actualizar arrastre" sale debajo de la cabecera, a todo el ancho. Deba
 - Sin el botón «+» / «−» de la cabecera, porque no hay nada que desplegar.
 - Con el mes cerrado no salen «+», "Pagar", "Editar" ni "+ Categoría solo para este mes".
 
-## PDF del mes cerrado (`/mes/202611/pdf`)
-Una **sola hoja A4 apaisada**, imprimible, con todo el mes cerrado y **sin perder ningún dato**: todos los pagos, cada uno con su importe, su día y su estado, y ningún texto recortado con «…». Se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias nuevas). Nunca ocupa más de una hoja: si el mes no cabe, se compacta por pasos (§ Encaje) y, como último recurso, baja la letra.
+## PDF del mes (`/mes/202611/pdf`)
+Una **sola hoja A4 apaisada**, imprimible, con todo el mes (abierto o cerrado) y **sin perder ningún dato**: todos los pagos, cada uno con su importe, su día y su estado, y ningún texto recortado con «…». Se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias nuevas). Nunca ocupa más de una hoja: si el mes no cabe, se compacta por pasos (§ Encaje) y, como último recurso, baja la letra.
 
-**Pantalla.** Ruta `/mes/:ym/pdf`, fuera del marco de pestañas (sin barra inferior). Muestra la hoja tal cual se imprimirá, a lo ancho de la pantalla, y encima dos botones de 44 px que no salen al imprimir: **"Imprimir / Guardar PDF"** (`window.print()`) y **"Volver"** (al mes). Si el mes no existe o no está cerrado, en vez de la hoja sale "Solo se puede exportar un mes cerrado" con "Volver". Mientras está abierta, `document.title` es `Cuentas 2026-11` (los navegadores lo proponen como nombre del fichero) y al salir se restaura. Usa los datos que ya carga el Mes: no hay tablas, migraciones ni consultas nuevas.
+**Pantalla.** Ruta `/mes/:ym/pdf`, fuera del marco de pestañas (sin barra inferior). Muestra la hoja tal cual se imprimirá, a lo ancho de la pantalla, y encima dos botones de 44 px que no salen al imprimir: **"Imprimir / Guardar PDF"** (`window.print()`) y **"Volver"** (al mes). No hace falta cerrar el mes: un mes abierto se exporta tal como está en ese momento, con sus previstos. Si el mes no existe, en vez de la hoja sale "Este mes no existe" con "Volver". Mientras está abierta, `document.title` es `Cuentas 2026-11` (los navegadores lo proponen como nombre del fichero) y al salir se restaura. Usa los datos que ya carga el Mes: no hay tablas, migraciones ni consultas nuevas.
 
 **Impresión.** `@page { size: A4 landscape; margin: 10mm }` (área útil de 277 × 190 mm), `print-color-adjust: exact` para que salgan los fondos de color, y siempre en **modo claro**, aunque el móvil esté en modo oscuro. Letra `system-ui`, como la app.
 
 **Contenido de la hoja**, de arriba abajo:
-1. **Cabecera:** "Cuentas · noviembre 2026" a la izquierda y "Mes cerrado" a la derecha.
+1. **Cabecera:** "Cuentas · noviembre 2026" a la izquierda y, a la derecha, "Mes cerrado" o "Mes abierto".
 2. **Resumen** (siempre al mismo tamaño, nunca se compacta): Resto en grande (verde o rojo), Fijos, Opcionales y Ahorro con real, "esperado" y %, "Base · arrastre", y una línea con "A tu cuenta principal", "Previsto sin cobrar" y "Presupuesto sin gastar". Mismos cálculos y colores que la tarjeta resumen del Mes.
 3. **Leyenda:** ● cobrado, ○ previsto, ■ interno, "1.º", 🔗 enlazado a Atrasos, borde lila = hucha, borde azul = grupo de pagos. Cada estado se distingue por **color y forma**, para que se entienda impreso en blanco y negro.
 4. **Zona de pagos**, en columnas que se llenan de arriba abajo y de izquierda a derecha: "Fijos" con su total real, sus categorías, y después "Opcionales" igual. Las categorías van en el orden del Mes (`sort`), y las del mes (`categories.month_id`) dentro de su grupo, con el chip "solo este mes".
