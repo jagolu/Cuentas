@@ -20,8 +20,8 @@ interface Props {
 type DeleteStep = 0 | 1 | 2;
 
 /**
- * Ajustes del mes (⚙): base, ahorro y arrastre, recalcular arrastre, cerrar y borrar. Con el mes
- * cerrado, "PDF" abre la hoja imprimible.
+ * Ajustes del mes (⚙): base, ahorro y arrastre, recalcular arrastre, cerrar y borrar. "PDF" abre
+ * la hoja imprimible, con el mes abierto o cerrado.
  */
 export function MonthSettings({
   month,
@@ -147,20 +147,18 @@ export function MonthSettings({
         )}
 
         <div className="month-settings__danger">
+          <Link className="button month-settings__pdf" to={`/mes/${month.ym}/pdf`}>
+            PDF
+          </Link>
           {readOnly ? (
-            <>
-              <Link className="button month-settings__pdf" to={`/mes/${month.ym}/pdf`}>
-                PDF
-              </Link>
-              <button
-                className="button"
-                type="button"
-                disabled={busy}
-                onClick={() => void setClosed(false)}
-              >
-                🔓 Reabrir mes
-              </button>
-            </>
+            <button
+              className="button"
+              type="button"
+              disabled={busy}
+              onClick={() => void setClosed(false)}
+            >
+              🔓 Reabrir mes
+            </button>
           ) : (
             <button
               className="button"

@@ -107,6 +107,7 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 - [ ] Gráficos en Histórico, en SVG hecho a mano (sin dependencias nuevas) con los colores y el modo oscuro de la app: resto por mes y gasto por categoría.
 - [x] PDF del mes cerrado, dominio (spec 03 § "PDF del mes cerrado"): `src/domain/printSheet.ts` con los bloques de cada paso (subcolumnas para nombres cortos, listas para nombres largos repetidos, superhuchas y grupos en lista, "(sigue)"), `fitColumns` y la elección de paso y escala con una `measure` inyectada. Casos PDF-1 a PDF-11.
 - [x] PDF del mes cerrado, pantalla: botón "PDF" en el ⚙ de un mes cerrado, ruta `/mes/:ym/pdf` con una sola hoja A4 apaisada (resumen, leyenda, categorías en columnas y pie), medición en el DOM, aviso si baja de 6 pt, "Imprimir / Guardar PDF" y `document.title` "Cuentas AAAA-MM". CSS `@media print`, sin dependencias.
+- [x] PDF también de un mes abierto: el botón "PDF" sale en el ⚙ aunque el mes no esté cerrado, y la cabecera de la hoja dice "Mes abierto" o "Mes cerrado".
 
 ## Fase 16 · Vista PC (diciembre 2026)
 - [x] Mes en pantallas anchas (≥ 1024 px), spec 03 § "Mes en pantallas anchas": cabecera tipo Excel (Base, Fijos, Ahorro, Opcionales y Resumen) y, debajo, una fila con todas las tarjetas fijas y otra con todas las opcionales, con todos los pagos a la vista (sin desplegar nada) y el importe en una celda de color. Si no caben, las tarjetas se desplazan en horizontal. En el móvil no cambia nada.

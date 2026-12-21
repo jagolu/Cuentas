@@ -121,7 +121,7 @@ export function PrintSheet({ print, back }: Props) {
             <div className="print-sheet">
               <header className="psheet__head">
                 <span>Cuentas · {ymLabel(month.ym)}</span>
-                <span>Mes cerrado</span>
+                <span>{month.closed ? 'Mes cerrado' : 'Mes abierto'}</span>
               </header>
               <PrintSummary print={print} />
               <PrintLegend />
