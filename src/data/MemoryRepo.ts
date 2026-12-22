@@ -396,7 +396,11 @@ export class MemoryRepo implements Repo {
       const error = repayPieceEditError(existing, { ...input, amount: r2(input.amount) });
       if (error) throw new Error(error);
     }
-    const sameCategory = existing !== undefined && existing.category_id === input.category_id;
+    // Cambiar de mes (arrastrar al próximo) cuenta como cambiar de categoría.
+    const sameCategory =
+      existing !== undefined &&
+      existing.category_id === input.category_id &&
+      existing.month_id === input.month_id;
     // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
     // ingreso (spec 07 §8 y §8.6).
     const covers = existing ? coversOf(this.state.movements, existing.id) : [];
@@ -417,7 +421,7 @@ export class MemoryRepo implements Repo {
       status: input.status,
       recurring_id: input.recurring_id,
       debt_payment_id,
-      // Nuevo o cambia de categoría: al final de la suya y sin grupo. Si no, conserva ambos.
+      // Nuevo o cambia de categoría o de mes: al final de la suya y sin grupo. Si no, conserva ambos.
       // Con compensación conserva el grupo aunque cambie de categoría: se van juntos.
       sort: sameCategory
         ? existing.sort

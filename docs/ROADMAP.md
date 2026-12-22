@@ -127,6 +127,10 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 ## Fase 17 · Cron semanal (diciembre 2026)
 - [ ] GitHub Actions con un cron semanal que hace ping a Supabase (para que el plan gratuito no lo pause) y guarda una copia JSON (la misma que `exportAll`) en un bucket **privado** de Supabase Storage. El repo es público: la copia nunca va al repo ni a los artifacts de Actions, y las credenciales van en los secretos de GitHub. Migración con el bucket y su política, y actualizar la spec 05.
 
+## Fase 18 · Arrastrar previstos al próximo mes (diciembre 2026)
+- [x] Mes: botón "Arrastrar a <mes> →" en el formulario de un previsto si el próximo mes ya está abierto (spec 03, "Formulario de movimiento"): pasa a su misma categoría o a Ajustes, con "Mes pasado" al final del concepto. Dominio `src/domain/carryMovement.ts`, sin migración.
+
 ## Fase opcional (ideas)
+
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
 - [ ] Retiradas de las huchas (saldo = aportaciones − retiradas).

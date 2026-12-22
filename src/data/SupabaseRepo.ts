@@ -375,7 +375,7 @@ export class SupabaseRepo implements Repo {
     // `cleared_at` lo pone el trigger de la 0017; si alguien pasa un Movement entero, no se envía.
     const { id, ...rest } = input as MovementInput & { cleared_at?: unknown };
     delete rest.cleared_at;
-    // Nuevo o cambia de categoría: al final de la suya y sin grupo de pagos. Si no, `sort` y
+    // Nuevo o cambia de categoría o de mes: al final de la suya y sin grupo de pagos. Si no, `sort` y
     // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
     // Ingreso I o ajuste J de una devolución (spec 07 §8.8): solo cambian el concepto y la fecha.
@@ -383,7 +383,11 @@ export class SupabaseRepo implements Repo {
       const error = repayPieceEditError(existing, { ...input, amount: r2(input.amount) });
       if (error) throw new Error(error);
     }
-    const sameCategory = existing !== null && existing.category_id === input.category_id;
+    // Cambiar de mes (arrastrar al próximo) cuenta como cambiar de categoría.
+    const sameCategory =
+      existing !== null &&
+      existing.category_id === input.category_id &&
+      existing.month_id === input.month_id;
     // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
     // ingreso (spec 07 §8 y §8.6). Si cambia de categoría conserva su grupo; el trigger de la 0010
     // lleva las compensaciones detrás.

@@ -153,7 +153,7 @@ export interface Repo {
    * ofrece replanificar.
    * Si es un gasto pagado por otra(s) persona(s) (spec 07 §8): falla si pasa a ingreso o baja de
    * la suma de sus partes (`domain/coverAmountError`); sus compensaciones toman la fecha y, si
-   * cambia de categoría, se van con él y siguen en el mismo grupo.
+   * cambia de categoría o de mes, se van con él y siguen en el mismo grupo.
    */
   saveMovement(m: MovementInput): Promise<string>;
   /**

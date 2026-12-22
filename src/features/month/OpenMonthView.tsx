@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useWideScreen } from '../../components/useMediaQuery';
+import { loadCarryTarget } from '../../data/carryActions';
+import type { CarryTarget } from '../../data/carryActions';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Debt, DebtPayment, Month, Movement, Recurring } from '../../domain';
@@ -46,6 +48,8 @@ interface Loaded {
   coverPaymentIds: string[];
   /** Saldo de cada hucha hasta este mes (spec 01 §7). */
   jarBalances: Map<string, number>;
+  /** Próximo mes, si está abierto: a él se pueden arrastrar los previstos. */
+  carryTarget: CarryTarget | null;
 }
 
 /** Formulario abierto: nuevo (con categoría opcional) o edición de un movimiento. */
@@ -85,6 +89,7 @@ export function OpenMonthView({
       repo.listDebtPayments(),
       repo.listDebtMovements(),
       repo.listJarMovements(),
+      month.closed ? null : loadCarryTarget(repo, month.ym),
     ])
       .then(
         ([
@@ -97,6 +102,7 @@ export function OpenMonthView({
           debtPayments,
           debtMovements,
           jarMovements,
+          carryTarget,
         ]) => {
           if (cancelled) return;
           setLoaded({
@@ -116,6 +122,7 @@ export function OpenMonthView({
               m.debt_payment_id && m.covers_movement_id ? [m.debt_payment_id] : [],
             ),
             jarBalances: jarBalances(recurring, jarMovements, debts, month.ym),
+            carryTarget,
           });
           setError(false);
         },
@@ -269,6 +276,7 @@ export function OpenMonthView({
           debtPayments={loaded.debtPayments}
           linkedPaymentIds={loaded.linkedPaymentIds}
           coverPaymentIds={loaded.coverPaymentIds}
+          carryTarget={loaded.carryTarget}
           onSetFirst={setFirstMovement}
           onClose={() => setForm(null)}
           onDone={() => {
