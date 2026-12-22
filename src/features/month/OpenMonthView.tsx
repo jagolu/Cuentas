@@ -42,6 +42,8 @@ interface Loaded {
   debtPayments: DebtPayment[];
   /** Abonos que ya tienen movimiento en algún mes ("Es un pago de Atrasos", spec 07 §11). */
   linkedPaymentIds: string[];
+  /** Abonos con compensación (partes de otra persona), de cualquier mes (spec 07 §8.8). */
+  coverPaymentIds: string[];
   /** Saldo de cada hucha hasta este mes (spec 01 §7). */
   jarBalances: Map<string, number>;
 }
@@ -109,6 +111,9 @@ export function OpenMonthView({
             debtPayments,
             linkedPaymentIds: debtMovements.flatMap((m) =>
               m.debt_payment_id ? [m.debt_payment_id] : [],
+            ),
+            coverPaymentIds: debtMovements.flatMap((m) =>
+              m.debt_payment_id && m.covers_movement_id ? [m.debt_payment_id] : [],
             ),
             jarBalances: jarBalances(recurring, jarMovements, debts, month.ym),
           });
@@ -180,10 +185,13 @@ export function OpenMonthView({
     onChanged: reload,
     onAdd: (categoryId: string) => setForm({ categoryId }),
     onEditMovement: (movement: Movement) =>
-      // Una compensación no se edita sola: se abre el gasto que compensa (spec 07 §8.3).
+      // Una compensación no se edita sola: se abre el gasto que compensa (spec 07 §8.3). El
+      // ajuste de una devolución, tampoco: se abre su ingreso (§8.8).
       setForm({
         movement:
-          loaded.data.movements.find((m) => m.id === movement.covers_movement_id) ?? movement,
+          loaded.data.movements.find(
+            (m) => m.id === (movement.covers_movement_id ?? movement.offsets_movement_id),
+          ) ?? movement,
       }),
     onPayJar: (name: string, movements: Movement[]) => setJarPay({ name, movements }),
   };
@@ -260,6 +268,7 @@ export function OpenMonthView({
           debts={loaded.debts}
           debtPayments={loaded.debtPayments}
           linkedPaymentIds={loaded.linkedPaymentIds}
+          coverPaymentIds={loaded.coverPaymentIds}
           onSetFirst={setFirstMovement}
           onClose={() => setForm(null)}
           onDone={() => {

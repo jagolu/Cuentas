@@ -17,6 +17,7 @@ import type {
   Movement,
   MovementStatus,
   Recurring,
+  RepayPlan,
   Settings,
 } from '../domain';
 import { applyOverrides } from './derive';
@@ -85,6 +86,30 @@ export function coversArgs(
         covers.map((c) => c.debt),
         taken,
       ),
+  };
+}
+
+/** Parámetros de la RPC `repay_cover` (migración 0019, spec 07 §8.8) a partir de `domain/planRepay`. */
+export function repayArgs(paymentId: string, plan: RepayPlan) {
+  if (plan.kind === 'same') {
+    return {
+      p_payment: paymentId,
+      p_date: plan.date,
+      p_month: null,
+      p_category: null,
+      p_income_concept: null,
+      p_offset_concept: null,
+      p_group: null,
+    };
+  }
+  return {
+    p_payment: paymentId,
+    p_date: plan.date,
+    p_month: plan.month_id,
+    p_category: plan.category_id,
+    p_income_concept: plan.income.concept,
+    p_offset_concept: plan.offset.concept,
+    p_group: plan.group,
   };
 }
 
@@ -186,6 +211,8 @@ export const toDebtPayment = (r: Row): DebtPayment => ({
   amount: num(r.amount),
   status: str(r.status) as DebtPaymentStatus,
   concept: str(r.concept),
+  // Antes de la migración 0019 no existe; solo lo llevan las devoluciones (spec 07 §8.8).
+  ...(r.repays_payment_id == null ? {} : { repays_payment_id: String(r.repays_payment_id) }),
 });
 
 export const toMovement = (r: Row): Movement => ({
@@ -206,6 +233,8 @@ export const toMovement = (r: Row): Movement => ({
   covers_movement_id: strOrNull(r.covers_movement_id),
   // Antes de la migración 0014 no existe: sin aportación extra.
   extra_jar_id: strOrNull(r.extra_jar_id),
+  // Antes de la migración 0019 no existe: no es el ajuste de una devolución.
+  offsets_movement_id: strOrNull(r.offsets_movement_id),
   created_at: str(r.created_at),
   // Antes de la migración 0017 no existe: el cobrado, desde que se creó.
   cleared_at:

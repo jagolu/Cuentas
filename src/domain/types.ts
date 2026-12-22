@@ -102,6 +102,11 @@ export interface Movement {
    * que se enlaza un gasto ya cobrado. Solo es un enlace: no cambia la cuota ni los cálculos.
    */
   extra_jar_id: string | null;
+  /**
+   * Ajuste J de una devolución apuntada en un mes posterior (spec 07 §8.8, migración 0019): id del
+   * ingreso I al que acompaña (suman 0). Se borra con él. null en el resto de movimientos.
+   */
+  offsets_movement_id: string | null;
   created_at: string;
   /**
    * Momento en que pasó a `cobrado` (migración 0017): al crearlo ya cobrado, su `created_at`; al
@@ -197,6 +202,7 @@ export type NewMovement = Omit<
   | 'pay_group'
   | 'covers_movement_id'
   | 'extra_jar_id'
+  | 'offsets_movement_id'
 >;
 
 export interface MonthPlan {

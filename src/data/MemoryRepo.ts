@@ -11,6 +11,7 @@ import {
   clearedKey,
   coverAmountError,
   coverConcept,
+  coversLockError,
   coversError,
   coverGroupName,
   coversOf,
@@ -22,10 +23,17 @@ import {
   jarUnlinkMovementIds,
   nextMovementSort,
   openMonthPaymentUpdates,
+  isRepaid,
   payGroupOf,
   planJarLink,
   planNewMonth,
+  planRepay,
+  planUndoRepay,
   r2,
+  REPAY_OFFSET_DELETE_ERROR,
+  repaidLockError,
+  repayPieceEditError,
+  repayPieceOf,
   replan,
   uniqueConcepts,
   ymLabel,
@@ -297,6 +305,7 @@ export class MemoryRepo implements Repo {
         pay_group: null,
         covers_movement_id: null,
         extra_jar_id: null,
+        offsets_movement_id: null,
         created_at,
         cleared_at: m.status === 'cobrado' ? created_at : null,
       };
@@ -382,6 +391,11 @@ export class MemoryRepo implements Repo {
     if (extra_jar_id && !this.state.recurring.some((r) => r.id === extra_jar_id)) {
       throw new Error(`No existe la hucha ${extra_jar_id}.`);
     }
+    // Ingreso I o ajuste J de una devolución (spec 07 §8.8): solo cambian el concepto y la fecha.
+    if (existing && repayPieceOf(existing, this.state.debt_payments)) {
+      const error = repayPieceEditError(existing, { ...input, amount: r2(input.amount) });
+      if (error) throw new Error(error);
+    }
     const sameCategory = existing !== undefined && existing.category_id === input.category_id;
     // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
     // ingreso (spec 07 §8 y §8.6).
@@ -411,6 +425,7 @@ export class MemoryRepo implements Repo {
       pay_group: sameCategory || cover ? (existing?.pay_group ?? null) : null,
       covers_movement_id: existing?.covers_movement_id ?? null,
       extra_jar_id,
+      offsets_movement_id: existing?.offsets_movement_id ?? null,
       created_at,
       cleared_at: clearedAt(input.status, existing, () =>
         existing ? this.timestamp() : created_at,
@@ -418,9 +433,10 @@ export class MemoryRepo implements Repo {
     };
     upsert(this.state.movements, row);
     for (const k of covers) {
-      // Las compensaciones siguen al gasto (como el trigger de la 0010).
+      // Las compensaciones siguen al gasto (como el trigger de la 0010); la fecha, solo mientras
+      // son internas: una ya cobrada («Me lo ha pagado», 0019) conserva la del pago.
       k.month_id = row.month_id;
-      k.date = row.date;
+      if (k.status === 'interno') k.date = row.date;
       if (!sameCategory) {
         k.category_id = row.category_id;
         k.sort = row.sort;
@@ -433,6 +449,13 @@ export class MemoryRepo implements Repo {
   }
 
   async deleteMovement(id: string): Promise<void> {
+    const movement = this.state.movements.find((m) => m.id === id);
+    if (movement?.offsets_movement_id) throw new Error(REPAY_OFFSET_DELETE_ERROR);
+    if (movement) {
+      const covers = coversOf(this.state.movements, movement.id);
+      const lock = coversLockError(covers, this.state.debt_payments, this.state.debts, null);
+      if (lock) throw new Error(lock);
+    }
     this.removeMovements((m) => m.id === id);
     this.persist();
   }
@@ -440,6 +463,9 @@ export class MemoryRepo implements Repo {
   async setMovementCovers(movementId: string, input: readonly CoverInput[]): Promise<void> {
     const expense = this.movementOrThrow(movementId);
     const existing = coversOf(this.state.movements, expense.id);
+    // Las partes ya pagadas («Me lo ha pagado», spec 07 §8.8) no se quitan ni cambian.
+    const lock = coversLockError(existing, this.state.debt_payments, this.state.debts, input);
+    if (lock) throw new Error(lock);
     if (input.length === 0) {
       if (existing.length === 0) return;
       const ids = existing.map((k) => k.id);
@@ -523,6 +549,7 @@ export class MemoryRepo implements Repo {
           pay_group: group,
           covers_movement_id: expense.id,
           extra_jar_id: null,
+          offsets_movement_id: null,
           created_at: this.timestamp(),
           cleared_at: null,
         });
@@ -639,6 +666,8 @@ export class MemoryRepo implements Repo {
     if (!this.state.debts.some((d) => d.id === input.debt_id)) {
       throw new Error(`No existe la deuda ${input.debt_id}.`);
     }
+    const existing = input.id ? this.state.debt_payments.find((p) => p.id === input.id) : undefined;
+    const repays = input.repays_payment_id ?? existing?.repays_payment_id ?? null;
     const row: DebtPayment = {
       id: input.id ?? this.newId(),
       debt_id: input.debt_id,
@@ -646,6 +675,7 @@ export class MemoryRepo implements Repo {
       amount: r2(input.amount),
       status: input.status,
       concept: input.concept.trim(),
+      ...(repays ? { repays_payment_id: repays } : {}),
     };
     upsert(this.state.debt_payments, row);
     this.persist();
@@ -653,12 +683,110 @@ export class MemoryRepo implements Repo {
   }
 
   async deleteDebtPayment(id: string): Promise<void> {
+    const payment = this.state.debt_payments.find((p) => p.id === id);
+    if (payment?.repays_payment_id) {
+      throw new Error('Es la devolución de una parte: usa «Deshacer».');
+    }
+    if (payment && isRepaid(this.state.debt_payments, payment.id)) {
+      throw new Error(repaidLockError(this.state.debts.find((d) => d.id === payment.debt_id)));
+    }
     this.removeDebtPayments((p) => p.id === id);
     this.persist();
   }
 
   async listDebtMovements(): Promise<Movement[]> {
     return clone(this.state.movements.filter((m) => m.debt_payment_id !== null));
+  }
+
+  async repayCover(paymentId: string, date: string, categoryId: string | null): Promise<void> {
+    const payment = this.state.debt_payments.find((p) => p.id === paymentId);
+    const cover = this.state.movements.find(
+      (m) => m.debt_payment_id === paymentId && m.covers_movement_id !== null,
+    );
+    const target = this.state.months.find(
+      (m) => m.ym === Number(date.slice(0, 7).replace('-', '')),
+    );
+    const takenGroups = this.state.movements
+      .filter((m) => m.month_id === target?.id && m.category_id === categoryId)
+      .flatMap((m) => payGroupOf(m) ?? []);
+    const result = planRepay({
+      cover,
+      payment,
+      debt: this.state.debts.find((d) => d.id === payment?.debt_id),
+      payments: this.state.debt_payments,
+      months: this.state.months,
+      categories: this.state.categories,
+      date,
+      categoryId,
+      takenGroups,
+    });
+    if (!result.ok) throw new Error(result.error);
+    const { plan } = result;
+    const repaymentId = this.newId();
+    this.state.debt_payments.push({ id: repaymentId, ...plan.repayment });
+    if (plan.kind === 'same') {
+      const k = this.movementOrThrow(plan.coverId);
+      Object.assign(k, { status: 'cobrado', date: plan.date, cleared_at: this.timestamp() });
+    } else {
+      const sort = nextMovementSort(this.state.movements, plan.month_id, plan.category_id);
+      const base = {
+        month_id: plan.month_id,
+        category_id: plan.category_id,
+        date: plan.date,
+        recurring_id: null,
+        pay_group: plan.group,
+        covers_movement_id: null,
+        extra_jar_id: null,
+      };
+      const incomeId = this.newId();
+      const created_at = this.timestamp();
+      this.state.movements.push(
+        {
+          ...base,
+          id: incomeId,
+          ...plan.income,
+          status: 'cobrado',
+          debt_payment_id: repaymentId,
+          offsets_movement_id: null,
+          sort,
+          created_at,
+          cleared_at: created_at,
+        },
+        {
+          ...base,
+          id: this.newId(),
+          ...plan.offset,
+          status: 'interno',
+          debt_payment_id: null,
+          offsets_movement_id: incomeId,
+          sort: sort + 1,
+          created_at: this.timestamp(),
+          cleared_at: null,
+        },
+      );
+    }
+    this.persist();
+  }
+
+  async undoRepayCover(paymentId: string): Promise<void> {
+    const result = planUndoRepay(
+      paymentId,
+      this.state.debt_payments,
+      this.state.movements,
+      this.state.months,
+    );
+    if (!result.ok) throw new Error(result.error);
+    const { plan } = result;
+    if (plan.kind === 'same') {
+      const k = this.movementOrThrow(plan.coverId);
+      const expense = this.state.movements.find((m) => m.id === plan.expenseId);
+      Object.assign(k, { status: 'interno', date: expense?.date ?? k.date, cleared_at: null });
+    } else if (plan.incomeId) {
+      // Con I se van J (cascada) y R (trigger de la 0019).
+      this.removeMovements((m) => m.id === plan.incomeId);
+    }
+    this.removeDebtPayments((p) => p.id === plan.repaymentId);
+    this.persist();
   }
 
   async replanDebtPayment(id: string, paidAmount: number, mode: ReplanMode): Promise<void> {
@@ -779,6 +907,10 @@ export class MemoryRepo implements Repo {
    */
   private removeDebtPayments(predicate: (p: DebtPayment) => boolean): void {
     const removed = new Set(this.state.debt_payments.filter(predicate).map((p) => p.id));
+    // Borrar A borra su devolución R (on delete cascade, 0019).
+    for (const p of this.state.debt_payments) {
+      if (p.repays_payment_id && removed.has(p.repays_payment_id)) removed.add(p.id);
+    }
     if (removed.size === 0) return;
     this.state.debt_payments = this.state.debt_payments.filter((p) => !removed.has(p.id));
     this.removeMovements(
@@ -811,16 +943,28 @@ export class MemoryRepo implements Repo {
    */
   private removeMovements(predicate: (m: Movement) => boolean): void {
     const removed = new Set(this.state.movements.filter(predicate).map((m) => m.id));
+    // En cascada: las compensaciones K de un gasto y el ajuste J de un ingreso I (0010 y 0019).
     for (const m of this.state.movements) {
       if (m.covers_movement_id && removed.has(m.covers_movement_id)) removed.add(m.id);
     }
-    const coverPayments = new Set(
+    for (const m of this.state.movements) {
+      if (m.offsets_movement_id && removed.has(m.offsets_movement_id)) removed.add(m.id);
+    }
+    // Y por trigger, el abono A de cada K y la devolución R de cada I.
+    const repayments = new Set(
+      this.state.debt_payments.filter((p) => p.repays_payment_id).map((p) => p.id),
+    );
+    const payments = new Set(
       this.state.movements.flatMap((m) =>
-        removed.has(m.id) && m.covers_movement_id && m.debt_payment_id ? [m.debt_payment_id] : [],
+        removed.has(m.id) &&
+        m.debt_payment_id &&
+        (m.covers_movement_id || repayments.has(m.debt_payment_id))
+          ? [m.debt_payment_id]
+          : [],
       ),
     );
     this.state.movements = this.state.movements.filter((m) => !removed.has(m.id));
-    this.state.debt_payments = this.state.debt_payments.filter((p) => !coverPayments.has(p.id));
+    if (payments.size > 0) this.removeDebtPayments((p) => payments.has(p.id));
     const checkpoint = this.state.settings.bank_checkpoint_id;
     if (checkpoint && removed.has(checkpoint)) this.state.settings.bank_checkpoint_id = null;
     for (const month of this.state.months) {
@@ -884,6 +1028,8 @@ export class MemoryRepo implements Repo {
           covers_movement_id: old.covers_movement_id ?? null,
           // Y antes de la 0014.
           extra_jar_id: old.extra_jar_id ?? null,
+          // Y antes de la 0019.
+          offsets_movement_id: old.offsets_movement_id ?? null,
           // Y antes de la 0017: como el relleno de la migración.
           cleared_at:
             old.cleared_at !== undefined

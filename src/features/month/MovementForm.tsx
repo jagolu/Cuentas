@@ -29,6 +29,12 @@ import {
   canCover,
   canLinkPayment,
   coverDebtOptions,
+  coversOf,
+  repaidWhen,
+  repayPieceOf,
+  unrepaidParts,
+  UNREPAID_PARTS_HINT,
+  ymLabel,
   parseAmount,
   parseCoverForm,
   defaultMovementDate,
@@ -52,6 +58,7 @@ import {
 } from '../../domain';
 import { useOfferReplan } from '../atrasos/ReplanProvider';
 import { CoverFields } from './CoverFields';
+import type { SavedPart } from './CoverFields';
 import { readLastCategory, rememberLastCategory } from './lastCategory';
 
 interface Props {
@@ -73,6 +80,8 @@ interface Props {
   debtPayments: DebtPayment[];
   /** Abonos que ya tienen movimiento en algún mes: no se pueden volver a enlazar. */
   linkedPaymentIds: string[];
+  /** Abonos con compensación (partes de otra persona) de cualquier mes (spec 07 §8.8). */
+  coverPaymentIds?: string[];
   /** Marca (id) o quita (null) el primer gasto imputado del mes. */
   onSetFirst(id: string | null): Promise<void>;
   /** Se guardó, borró o marcó algo: recargar y cerrar. */
@@ -112,6 +121,7 @@ export function MovementForm({
   debts,
   debtPayments,
   linkedPaymentIds,
+  coverPaymentIds = [],
   onSetFirst,
   onDone,
   onClose,
@@ -143,6 +153,34 @@ export function MovementForm({
       : [{ debtId: '', newName: '', share: '' }],
   }));
   const debtOptions = coverDebtOptions(debts);
+  // «Me lo ha pagado» (spec 07 §8.8): cada parte guardada, con su compensación y si está pagada.
+  const parts: SavedPart[] = movement
+    ? coversOf(movements, movement.id).flatMap((k) => {
+        const a = debtPayments.find((p) => p.id === k.debt_payment_id);
+        return a
+          ? [
+              {
+                debtId: a.debt_id,
+                cover: k,
+                paymentId: a.id,
+                repaidWhen: repaidWhen(a.id, debtPayments, movements),
+              },
+            ]
+          : [];
+      })
+    : [];
+  const repaidNames = parts
+    .filter((x) => x.repaidWhen)
+    .map((x) => debts.find((d) => d.id === x.debtId)?.name ?? 'esa persona');
+  // Ingreso I (o su ajuste J) de una devolución en un mes posterior: solo lectura.
+  const piece = movement ? repayPieceOf(movement, debtPayments) : null;
+  const pieceIncome =
+    piece === 'offset' ? movements.find((m) => m.id === movement?.offsets_movement_id) : movement;
+  const repayment = piece
+    ? debtPayments.find((p) => p.id === pieceIncome?.debt_payment_id)
+    : undefined;
+  const repaidPart = debtPayments.find((p) => p.id === repayment?.repays_payment_id);
+  const repaidDebt = debts.find((d) => d.id === repayment?.debt_id);
   /** "la parte de Carlos (30,00 €) de lo que te debe", para los avisos. */
   const savedText = uncoverText(
     saved.map((c) => ({
@@ -159,7 +197,7 @@ export function MovementForm({
   }));
 
   const editing = Boolean(movement);
-  const readOnly = month.closed;
+  const readOnly = month.closed || piece !== null;
 
   // Foco en el importe al crear. Va en un efecto porque `showModal()` (efecto del Modal, que
   // corre antes que este) mueve el foco al primer elemento del diálogo.
@@ -194,20 +232,33 @@ export function MovementForm({
   const linkNote = link.on
     ? linkPreview(parseLinkValue(link.value), signedAmount, debts, debtPayments)
     : null;
+  // Cobrar un abono de alguien con partes sin devolver puede contar dos veces (spec 07 §8.8).
+  const linked = link.on ? parseLinkValue(link.value) : null;
+  const linkedDebtId =
+    linked?.kind === 'abono'
+      ? debtPayments.find((p) => p.id === linked.paymentId)?.debt_id
+      : undefined;
+  const doubleCountHint =
+    values.kind === 'ingreso' &&
+    linkedDebtId !== undefined &&
+    savedLink === null &&
+    unrepaidParts(linkedDebtId, debtPayments, coverPaymentIds).length > 0;
   // Los dos bloques se excluyen: con uno marcado (o guardado), el otro no sale.
   // El de otra persona sale en gastos que se pueden enlazar, o si ya estaba enlazado (para quitarlo).
   const showCover =
-    hasSaved ||
-    (savedLink === null &&
-      !link.on &&
-      values.kind === 'gasto' &&
-      (!movement || canCover(movement, recurring)));
+    piece === null &&
+    (hasSaved ||
+      (savedLink === null &&
+        !link.on &&
+        values.kind === 'gasto' &&
+        (!movement || canCover(movement, recurring))));
   // El de Atrasos, en pagos cobrados o internos (o si ya está marcado, para ver el error).
   const showLink =
-    savedLink !== null ||
-    (!cover.on &&
-      canLinkPayment(movement, recurring, hasSaved) &&
-      (values.status !== 'previsto' || link.on));
+    piece === null &&
+    (savedLink !== null ||
+      (!cover.on &&
+        canLinkPayment(movement, recurring, hasSaved) &&
+        (values.status !== 'previsto' || link.on)));
   const { min, max } = monthDateRange(month.ym);
   const set = <K extends keyof MovementFormValues>(key: K, v: MovementFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
@@ -442,8 +493,13 @@ export function MovementForm({
             <div className="cover-box">
               <Checkbox
                 label="Lo pagué por otra persona"
-                hint="Su parte no cuenta como gasto tuyo y se suma a lo que te debe."
+                hint={
+                  repaidNames.length > 0
+                    ? `${repaidNames.join(', ')} ya te pagó su parte: deshaz antes «Me lo ha pagado» para quitar el enlace.`
+                    : 'Su parte no cuenta como gasto tuyo y se suma a lo que te debe.'
+                }
                 checked={cover.on}
+                disabled={cover.on && repaidNames.length > 0}
                 onChange={toggleCover}
               />
               {cover.on && (
@@ -454,6 +510,10 @@ export function MovementForm({
                   errors={coverErrors}
                   debts={debts}
                   amount={Math.abs(parseAmount(values.amount))}
+                  parts={parts}
+                  readOnly={readOnly}
+                  onRepayChanged={onDone}
+                  onUndoRepay={(paymentId) => void run(() => repo.undoRepayCover(paymentId))}
                 />
               )}
               {!cover.on && hasSaved && (
@@ -520,6 +580,11 @@ export function MovementForm({
                   ) : (
                     linkNote && <span className="month-settings__hint">{linkNote}</span>
                   )}
+                  {doubleCountHint && (
+                    <p className="summary__warn" role="status">
+                      {UNREPAID_PARTS_HINT}
+                    </p>
+                  )}
                 </div>
               )}
               {!link.on && savedLink && (
@@ -538,7 +603,26 @@ export function MovementForm({
             {error}
           </p>
         )}
-        {readOnly && <p className="placeholder">El mes está cerrado: solo lectura.</p>}
+        {piece !== null && (
+          <div className="summary__warn" role="status">
+            <span>
+              Es lo que te devolvió {repaidDebt?.name ?? 'esa persona'}
+              {repaidPart ? ` de «${repaidPart.concept}» (${ymLabel(repaidPart.ym)})` : ''}. Va
+              junto a su ajuste interno y suman 0.
+            </span>
+            {!month.closed && repayment && (
+              <button
+                className="button"
+                type="button"
+                disabled={busy}
+                onClick={() => void run(() => repo.undoRepayCover(repayment.id))}
+              >
+                Deshacer
+              </button>
+            )}
+          </div>
+        )}
+        {month.closed && <p className="placeholder">El mes está cerrado: solo lectura.</p>}
 
         {!readOnly && (
           <div className="mov-form__actions">
@@ -610,7 +694,12 @@ export function MovementForm({
                 <button
                   className="button button--danger-outline"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || repaidNames.length > 0}
+                  title={
+                    repaidNames.length > 0
+                      ? `${repaidNames.join(', ')} ya te pagó su parte: deshaz antes «Me lo ha pagado».`
+                      : undefined
+                  }
                   onClick={() => setConfirmDelete(true)}
                 >
                   Borrar

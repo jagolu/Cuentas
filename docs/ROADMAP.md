@@ -102,6 +102,10 @@ Amplía la spec 07. Antes de programar, se escribe la spec con lo que falta por 
 ## Fase 13d · Pago por varias personas (diciembre 2026)
 - [x] Spec 07 §8.6–§8.7: un gasto pagado por varias personas (una compensación y un abono por persona), con sus casos F14–F20. Dominio, repos (`setMovementCovers`), migración `0018_varias_personas.sql` (RPC `set_movement_covers`) y filas "+ Añadir otra persona" en el formulario de movimiento.
 
+## Fase 13e · «Me lo ha pagado» (diciembre 2026)
+- [x] Spec 07 §8.8–§8.9: la parte de otra persona se convierte en el pago real (en el mismo mes, la compensación pasa a cobrada; en un mes posterior, un ingreso cobrado y un ajuste interno que suman 0) y la deuda baja; con "Deshacer" y los bloqueos para que no se descuadre nada. Casos R1–R12.
+- [x] Dominio `src/domain/coverRepay.ts`, migración `0019_me_lo_ha_pagado.sql` (RPC `repay_cover` y `undo_repay_cover`), repos y pantalla: «Me lo ha pagado» en el formulario del gasto y en el abono de Atrasos.
+
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
 - [x] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
 - [x] Migración `0013_saldo_huchas.sql` (`recurring.initial_balance`), Repo (`listJarMovements`), dominio `src/domain/jarBalance.ts` con los casos F de la spec 06 y pantalla: saldo en Ajustes › Recurrentes (con el campo "Saldo inicial") y en Mes, en la línea de cada hucha y en la de la superhucha.

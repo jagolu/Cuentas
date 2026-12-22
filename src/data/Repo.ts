@@ -48,6 +48,7 @@ export type MovementInput = Omit<
   | 'pay_group'
   | 'covers_movement_id'
   | 'extra_jar_id'
+  | 'offsets_movement_id'
 > & {
   id?: string;
   debt_payment_id?: string | null;
@@ -157,7 +158,9 @@ export interface Repo {
   saveMovement(m: MovementInput): Promise<string>;
   /**
    * Si era el marcador del banco o el primer gasto del mes, esa marca pasa a `null`. Si es un
-   * gasto pagado por otra(s) persona(s), se borran también sus compensaciones y sus abonos.
+   * gasto pagado por otra(s) persona(s), se borran también sus compensaciones y sus abonos; falla
+   * si alguna parte ya está pagada (spec 07 §8.8). Borrar el ingreso I de una devolución es
+   * deshacerla (se van su ajuste J y su abono R); borrar J falla.
    */
   deleteMovement(id: string): Promise<void>;
   /**
@@ -166,7 +169,8 @@ export interface Repo {
    * −X) y su abono (−X, pagado) en la deuda, y reabre la deuda si estaba saldada; las compensaciones
    * nuevas entran en el grupo del gasto (o en uno nuevo, "Cena · Carlos y Ana"). Las personas que
    * ya no están pierden su compensación y su abono. Con `[]` quita el enlace (el gasto sale del
-   * grupo si se queda solo). Falla con los errores de `domain/coversError`.
+   * grupo si se queda solo). Falla con los errores de `domain/coversError`, o si quita o cambia
+   * una parte ya pagada (`domain/coversLockError`).
    */
   setMovementCovers(movementId: string, covers: readonly CoverInput[]): Promise<void>;
   /** Orden de los pagos de una categoría en el Mes: cada id toma su posición (`sort` 0, 1, 2…). */
@@ -205,9 +209,19 @@ export interface Repo {
   saveDebtPayment(p: DebtPaymentInput): Promise<string>;
   /**
    * Su movimiento, si lo tiene, se queda sin enlace. Si es el abono de un pago por otra persona,
-   * su compensación se borra (el gasto se queda).
+   * su compensación se borra (el gasto se queda). Falla si esa parte ya está pagada o si es su
+   * devolución R (spec 07 §8.8: se quita con `undoRepayCover`).
    */
   deleteDebtPayment(id: string): Promise<void>;
+  /**
+   * «Me lo ha pagado» (spec 07 §8.8), atómico: aplica `domain/planRepay` al abono A de una
+   * compensación. En el mes del gasto, la compensación pasa a cobrado con `date`; en un mes
+   * posterior, se crean ahí el ingreso I y el ajuste J (en `categoryId`). En los dos casos, el
+   * abono R (+X, pagado) devuelve A. Falla con los errores de `planRepay`.
+   */
+  repayCover(paymentId: string, date: string, categoryId: string | null): Promise<void>;
+  /** Deshace «Me lo ha pagado», desde el abono A o desde R (`domain/planUndoRepay`). */
+  undoRepayCover(paymentId: string): Promise<void>;
   /** Movimientos enlazados a un abono (`debt_payment_id` no nulo), de todos los meses. */
   listDebtMovements(): Promise<Movement[]>;
   /**

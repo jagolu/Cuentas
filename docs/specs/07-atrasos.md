@@ -248,6 +248,72 @@ Un mismo gasto puede ser de varias personas a la vez, por ejemplo una cena de 90
 | F19 | Tras F14, se borra G | Se borran las dos K y los dos abonos; balance 126,60 |
 | F20 | Sin deudas; cena 90 con dos personas nuevas «Lucía» 30 y «Marta» 30 | Dos deudas `me_deben` (total 0) con resto 30 cada una; grupo "Cena · Lucía y Marta"; `spent` 30. Si el enlace falla, no se queda ninguna de las dos |
 
+### 8.8 «Me lo ha pagado» (fase 13e)
+
+La compensación K ya cuenta la parte de Carlos como si me la hubiera devuelto: en los cálculos, `interno` es igual que `cobrado`. Cuando Carlos me paga de verdad, apuntar además un ingreso suyo (y enlazarlo a un abono, §11) cuenta ese dinero **dos veces**: el mes sale con X € de más. «Me lo ha pagado» convierte la parte en el pago real, sin tocar ningún total del mes del gasto.
+
+**Qué hace**, según el mes de la **fecha del pago** (por defecto, hoy):
+
+| Caso | Movimientos | Atrasos |
+|---|---|---|
+| **Mismo mes que G** | K pasa de `interno` a **`cobrado`** con la fecha del pago (sale en Banco y se pone verde). Sigue siendo la compensación de G, en su grupo. El mes no cambia (−X sigue ahí). | Abono nuevo **R**: +X, `pagado`, `ym` del mes, concepto el de G, `repays_payment_id = A`. La deuda vuelve a como estaba antes de G. |
+| **Mes posterior** (p. ej. cena en diciembre, pago el 5 de enero) | El mes de G **no cambia** (K sigue `interno`; vale aunque esté cerrado). En el mes del pago se crean dos movimientos que **suman 0**, en la misma categoría y en un grupo azul nuevo `"<concepto de G> · <nombre> te lo pagó"` (reglas de recorte y " (2)" de §8.1): el ingreso real **I** (−X, `cobrado`, fecha del pago, concepto `"<nombre> (devuelve su parte)"`, `debt_payment_id = R`) y el ajuste **J** (+X, `interno`, misma fecha, concepto `"Ya contado en <mes de G>"`, `offsets_movement_id = I`). | Igual: R con el `ym` del mes del pago. |
+
+Por qué cuadra el caso posterior: diciembre ya contó la parte de Carlos como devuelta (K), así que su resto, y el arrastre a enero, llevan X € que todavía no estaban en el banco. En enero el banco recibe esos X €; I los apunta y J evita que vuelvan a contar como ingreso. Enero suma 0 y su resumen no cambia.
+
+**Categoría** de I y J: la de G. Si es una categoría solo de su mes (`month_id`), hay que elegir otra (*"Elige una categoría."*). Tienen que ir **juntos** en la misma: con −X en una y +X en otra, el mes sumaría 0 pero se falsearían el «queda», el EXTRA y las bolsas.
+
+**Solo el pago completo**: «Me lo ha pagado» convierte la parte entera (X). Los pagos parciales quedan fuera de alcance.
+
+**Errores** de la fecha del pago: anterior al mes de G → *"No puede ser antes de diciembre 2026, el mes del gasto."*; su mes no está abierto → *"Abre antes febrero 2027."*; su mes está cerrado → *"diciembre 2026 está cerrado."*; la parte ya está pagada → *"Carlos ya te pagó su parte."*.
+
+**Dónde está:**
+- **Mes**, en el formulario de G (mes abierto): en el bloque "Lo pagué por otra persona", cada persona ya guardada tiene **"Me lo ha pagado"**, que despliega la fecha del pago (y la categoría, si es otro mes) con lo que va a pasar: *"«Carlos (su parte)» pasará a cobrado el 21/12. Carlos dejará de deberte 50,00 €."* o *"En enero 2027 se apuntarán un ingreso de 50,00 € y un ajuste interno de +50,00 €, que suman 0: diciembre 2026 no cambia. Carlos dejará de deberte 50,00 €."*. Hecho, la fila dice *"Te lo pagó · 21/12"* (o *"· enero 2027"*), su persona y su parte no se pueden cambiar, y tiene **"Deshacer"**.
+- **Atrasos**, en el abono A (sirve también con el mes de G cerrado): **"Me lo ha pagado"** con lo mismo; hecho, A dice *"te lo pagó · 21/12"* y tiene **"Deshacer"** en vez de "Borrar". El abono R sale `pagado` con 🔗, el texto *"te pagó su parte · 21/12"*, "Ver en el mes" y "Deshacer" (sin Editar ni Borrar).
+- **Mes**, al tocar J se abre I. El formulario de I sale en solo lectura con *"Es lo que te devolvió Carlos de «Cena» (diciembre 2026). Va junto a «Ya contado en diciembre 2026» y suman 0."* y **"Deshacer"**.
+
+**Deshacer** (solo si el mes donde se apuntó el pago no está cerrado; si no: *"enero 2027 está cerrado."*): se borra R; en el mismo mes, K vuelve a `interno` con la fecha de G; en un mes posterior, se borran I y J. La deuda vuelve a deber X.
+
+**Mientras esté pagada** (para que no se descuadre nada):
+
+| Acción | Resultado |
+|---|---|
+| Borrar G, quitar a esa persona, cambiar su parte o "Borrar" A en Atrasos | No se guarda: *"Carlos ya te pagó su parte: deshaz antes «Me lo ha pagado»."*. Las demás personas del gasto se pueden cambiar o quitar. |
+| Editar G: importe (sin bajar de las partes), concepto, estado o categoría | Como siempre. En el mismo mes, K ya no toma la fecha de G (tiene la del pago); sí la categoría. |
+| Editar I o J: importe, categoría, estado o mes | No se guarda: *"Es la devolución de una parte: no se cambia aquí; usa «Deshacer»."*. |
+| Borrar J | No se puede: *"El ajuste va con su ingreso: usa «Deshacer»."*. Borrar I es lo mismo que "Deshacer" (se van J y R). |
+| Borrar la deuda | Como en §6: se van A y R; K, I y J se quedan en sus meses, sin enlace. |
+| Borrar el mes de G | Se van G, K, A y R; I y J se quedan (suman 0). Borrar el mes del pago se lleva I, J y R. |
+
+**Aviso en §11:** al enlazar un **ingreso** a un abono de alguien que tiene partes sin devolver ("Lo pagué por otra persona"), el bloque avisa: *"Si es la devolución de su parte de un gasto, usa «Me lo ha pagado» en ese gasto: así no cuenta dos veces."*.
+
+**Datos** (migración **`0019_me_lo_ha_pagado.sql`**):
+- `debt_payments.repays_payment_id uuid` → FK `debt_payments(id)` **`on delete cascade`** (borrar A borra R), distinto de `id` y único (una devolución por parte).
+- `movements.offsets_movement_id uuid` → FK `movements(id)` **`on delete cascade`** (borrar I borra J), distinto de `id`.
+- Trigger `movements_repay_delete_payment`: al borrar I (con `debt_payment_id` → un R), se borra R.
+- `movements_cover_follow` (0010): K solo toma la fecha de G mientras es `interno`.
+- RPC `repay_cover(p_payment, p_date, p_month, p_category, p_income_concept, p_offset_concept, p_group)` y `undo_repay_cover(p_payment)` (A o R), atómicas. La app calcula el plan y los textos (`domain/coverRepay.ts`) y la función vuelve a validar lo básico.
+- `Repo.repayCover(paymentId, date, categoryId)` y `Repo.undoRepayCover(paymentId)`. `exportAll` incluye las columnas nuevas sin más.
+
+### 8.9 Casos de prueba: «Me lo ha pagado» (Carlos como en B1, resto 270; "Comer fuera / basura" previsto 100)
+
+Partida: en 202612, gasto G "Cena" 100 `cobrado` del 05/12, con Carlos 50: K −50 `interno`, A −50 `pagado`; `spent` 50; Carlos resto 320.
+
+| # | Datos | Resultado |
+|---|---|---|
+| R1 | «Me lo ha pagado» el 21/12 | K −50 **`cobrado`** del 21/12 (con `cleared_at`); R +50 `pagado` 202612 "Cena"; Carlos resto **270**; `spent` sigue en 50 y el resumen del mes no cambia |
+| R2 | Sin esta función: ingreso −50 `cobrado` enlazado a un abono de Carlos | `spent` 0: el mes tiene 50 € de más (el fallo que corrige R1) |
+| R3 | Tras R1, "Deshacer" | K −50 `interno` del 05/12; R borrado; Carlos resto 320 |
+| R4 | Tras R1: borrar G, quitar a Carlos, su parte a 30 o borrar A | No se guarda: "Carlos ya te pagó su parte: deshaz antes «Me lo ha pagado»." |
+| R5 | Tras R1, G pasa al 10/12 y luego a "Javi otros" | K sigue el 21/12 y se va a "Javi otros" |
+| R6 | 202612 **cerrado**, 202701 abierto. «Me lo ha pagado» el 05/01/2027 | 202612 no cambia (K `interno`). En 202701, "Comer fuera / basura": I −50 `cobrado` "Carlos (devuelve su parte)" y J +50 `interno` "Ya contado en diciembre 2026", del 05/01, grupo "Cena · Carlos te lo pagó" que suma 0; `spent` de la categoría y resumen de 202701 sin cambios. R +50 `pagado` 202701. Carlos resto 270 |
+| R7 | Tras R6, "Deshacer" | Se borran I, J y R; Carlos resto 320. Con 202701 cerrado: "enero 2027 está cerrado." |
+| R8 | Tras R6: borrar J; cambiar el importe de I; borrar I | No / no se guarda / se van I, J y R (Carlos 320) |
+| R9 | Fecha 30/11; fecha en 202702 sin abrir; fecha en 202612 con 202612 cerrado | "No puede ser antes de diciembre 2026, el mes del gasto." / "Abre antes febrero 2027." / "diciembre 2026 está cerrado." |
+| R10 | Como R6, pero G en una categoría solo de 202612 («Viaje») | No se guarda sin elegir otra: "Elige una categoría." |
+| R11 | G 90 con Carlos 30 y Ana 20; «Me lo ha pagado» de Carlos | Solo la K de Carlos pasa a `cobrado`; Ana sigue `interno`. Quitar a Ana sí se puede; cambiar la parte de Carlos, no |
+| R12 | Tras R1, R otra vez | "Carlos ya te pagó su parte." |
+
 ## 9. Deuda pagada con una hucha
 
 Una deuda `debo` (p. ej. el préstamo de César, 250 €) se va pagando con una **hucha**: un recurrente con N cuotas que aparta dinero cada mes. Cada cuota de la hucha cuenta como un abono de la deuda, sin apuntar nada dos veces.

@@ -27,3 +27,4 @@ export * from './jarLink';
 export * from './validation';
 export * from './printSheet';
 export * from './jarBalance';
+export * from './coverRepay';

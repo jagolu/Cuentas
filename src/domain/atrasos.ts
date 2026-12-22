@@ -36,6 +36,11 @@ export interface DebtPayment {
   amount: number;
   status: DebtPaymentStatus;
   concept: string;
+  /**
+   * Devolución R de la parte de otra persona (spec 07 §8.8, migración 0019): id del abono A
+   * (−X) que devuelve. Sin indicar = null.
+   */
+  repays_payment_id?: string | null;
 }
 
 export type NewDebtPayment = Omit<DebtPayment, 'id'>;
