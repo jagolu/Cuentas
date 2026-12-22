@@ -97,15 +97,18 @@ function MonthBody({ ym }: { ym: number }) {
     };
   }, [repo, ym, attempt]);
 
+  /** Abierto o cerrado, pero con sus datos (spec 08). */
+  const hasData = state.kind === 'open' && !state.month.snapshot;
+
   return (
     <ExpandAllProvider>
       <section>
         <MonthHeader
           ym={ym}
-          onSettings={state.kind === 'open' ? () => setSettingsOpen(true) : undefined}
-          onValidate={state.kind === 'open' ? () => setValidateOpen(true) : undefined}
+          onSettings={hasData ? () => setSettingsOpen(true) : undefined}
+          onValidate={hasData ? () => setValidateOpen(true) : undefined}
         />
-        {state.kind === 'open' && state.month.closed && (
+        {hasData && state.month.closed && (
           <p className="month-closed" role="status">
             🔒 Mes cerrado: solo lectura. Puedes reabrirlo desde ⚙.
           </p>
@@ -144,6 +147,16 @@ function MonthBody({ ym }: { ym: number }) {
       case 'missing':
         return <MonthPreviewCard ym={ym} onOpened={(month) => setState({ kind: 'open', month })} />;
       case 'open':
+        if (state.month.snapshot) {
+          return (
+            <div className="card">
+              <p>Los datos de {ymLabel(ym)} se borraron. Su resumen sigue en Histórico.</p>
+              <Link className="button month-settings__pdf" to="/historico">
+                Ver en Histórico
+              </Link>
+            </div>
+          );
+        }
         return (
           <OpenMonthView
             month={state.month}

@@ -24,7 +24,7 @@ export interface PrintData {
 type State =
   | { kind: 'loading' }
   | { kind: 'error' }
-  | { kind: 'unavailable' }
+  | { kind: 'unavailable'; purged: boolean }
   | { kind: 'ready'; print: PrintData };
 
 function PrintBody({ ym }: { ym: number }) {
@@ -44,7 +44,9 @@ function PrintBody({ ym }: { ym: number }) {
     let cancelled = false;
     (async () => {
       const month = await repo.getMonth(ym);
-      if (!month) return { kind: 'unavailable' } as const;
+      if (!month || month.snapshot) {
+        return { kind: 'unavailable', purged: Boolean(month) } as const;
+      }
       const [data, settings, recurring] = await Promise.all([
         repo.monthData(month),
         repo.getSettings(),
@@ -96,7 +98,11 @@ function PrintBody({ ym }: { ym: number }) {
     case 'unavailable':
       return (
         <div className="print-message">
-          <p>Este mes no existe.</p>
+          <p>
+            {state.purged
+              ? 'Los datos de este mes se borraron: ya no se puede generar su PDF.'
+              : 'Este mes no existe.'}
+          </p>
           {back}
         </div>
       );

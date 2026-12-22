@@ -27,14 +27,18 @@ import {
   payGroupOf,
   planJarLink,
   planNewMonth,
+  planPurge,
   planRepay,
   planUndoRepay,
+  purgedJarStartError,
+  purgeError,
   r2,
   REPAY_OFFSET_DELETE_ERROR,
   repaidLockError,
   repayPieceEditError,
   repayPieceOf,
   replan,
+  snapshotJarMovements,
   uniqueConcepts,
   ymLabel,
 } from '../domain';
@@ -48,7 +52,7 @@ import type {
   Month,
   MonthBudget,
   Movement,
-  MovementWithYm,
+  JarBalanceMovement,
   Recurring,
   Settings,
 } from '../domain';
@@ -274,7 +278,9 @@ export class MemoryRepo implements Repo {
 
   async previewNewMonth(ym: number): Promise<MonthPreview> {
     const prev = previousMonth(this.state.months, ym);
-    const previousResto = prev ? this.buildMonthData(prev).summary.real.resto : 0;
+    const previousResto = prev
+      ? (prev.snapshot ?? this.buildMonthData(prev).summary).real.resto
+      : 0;
     const plan = planNewMonth({
       ym,
       settings: this.state.settings,
@@ -324,6 +330,10 @@ export class MemoryRepo implements Repo {
 
   async saveMonth(id: string, patch: MonthPatch): Promise<void> {
     const month = this.monthOrThrow(id);
+    // Como el check months_snapshot_closed de la 0020.
+    if (month.snapshot && patch.closed === false) {
+      throw new Error('Los datos del mes están borrados: no se puede reabrir.');
+    }
     if (patch.base_income !== undefined) month.base_income = r2(patch.base_income);
     if (patch.savings !== undefined) month.savings = r2(patch.savings);
     if (patch.carry_over !== undefined) month.carry_over = r2(patch.carry_over);
@@ -347,6 +357,29 @@ export class MemoryRepo implements Repo {
     this.state.month_budgets = this.state.month_budgets.filter(
       (b) => !monthCategories.has(b.category_id),
     );
+    this.persist();
+  }
+
+  async purgeMonth(id: string): Promise<void> {
+    const month = this.monthOrThrow(id);
+    const { movements, summary } = this.buildMonthData(month);
+    const error = purgeError(month, movements, this.now());
+    if (error) throw new Error(error);
+    const { savings_default, bank_checkpoint_id } = this.state.settings;
+    const plan = planPurge({
+      month,
+      movements,
+      summary,
+      savingsDefault: savings_default,
+      checkpoint: this.state.movements.find((m) => m.id === bank_checkpoint_id) ?? null,
+    });
+    const deleted = new Set(plan.deletedMovementIds);
+    this.removeMovements((m) => deleted.has(m.id));
+    this.state.month_budgets = this.state.month_budgets.filter((b) => b.month_id !== id);
+    this.state.categories = this.state.categories.filter(
+      (c) => c.month_id !== id || this.state.movements.some((m) => m.category_id === c.id),
+    );
+    month.snapshot = plan.snapshot;
     this.persist();
   }
 
@@ -819,15 +852,14 @@ export class MemoryRepo implements Repo {
     return clone(this.state.movements.filter((m) => m.recurring_id === recurringId));
   }
 
-  async listJarMovements(): Promise<MovementWithYm[]> {
+  async listJarMovements(): Promise<JarBalanceMovement[]> {
     const ymById = new Map(this.state.months.map((m) => [m.id, m.ym]));
-    return clone(
-      this.state.movements.flatMap((m) => {
-        const ym = ymById.get(m.month_id);
-        const jar = m.recurring_id !== null || m.extra_jar_id !== null;
-        return jar && ym !== undefined ? [{ ...m, ym }] : [];
-      }),
-    );
+    const own = this.state.movements.flatMap((m) => {
+      const ym = ymById.get(m.month_id);
+      const jar = m.recurring_id !== null || m.extra_jar_id !== null;
+      return jar && ym !== undefined ? [{ ...m, ym }] : [];
+    });
+    return clone([...own, ...snapshotJarMovements(this.state.months)]);
   }
 
   async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
@@ -836,6 +868,8 @@ export class MemoryRepo implements Repo {
     const jar = this.state.recurring.find((r) => r.id === recurringId);
     const error = jarLinkError(debt, jar, this.state.debts);
     if (error !== null || !jar) throw new Error(error ?? 'Elige una hucha activa con cuotas.');
+    const startError = purgedJarStartError(this.state.months, firstYm);
+    if (startError) throw new Error(startError);
     // Todo se calcula antes de tocar el estado, así que la operación es atómica.
     const plan = planJarLink({
       debt,

@@ -11,7 +11,7 @@ import type {
   MonthBudget,
   MonthPlan,
   Movement,
-  MovementWithYm,
+  JarBalanceMovement,
   Recurring,
   Settings,
   Summary,
@@ -90,7 +90,8 @@ export interface MonthData {
 
 export interface HistoryEntry {
   month: Month;
-  summary: Summary<Category>;
+  /** Calculado, o el guardado si los datos del mes se han borrado (spec 08). */
+  summary: Pick<Summary, 'expected' | 'real' | 'pct' | 'savings'>;
 }
 
 export interface BackupJson {
@@ -142,6 +143,12 @@ export interface Repo {
   saveMonth(id: string, patch: MonthPatch): Promise<void>;
   /** Borra en cascada presupuestos y movimientos del mes. */
   deleteMonth(id: string): Promise<void>;
+  /**
+   * Borra los datos de un mes cerrado y terminado, y guarda su resumen en `snapshot` (spec 08),
+   * atómico (`domain/planPurge`). Conserva los movimientos de Atrasos y de Banco. Falla con los
+   * errores de `domain/purgeError`.
+   */
+  purgeMonth(id: string): Promise<void>;
   monthData(month: Month): Promise<MonthData>;
   /** Crea la fila (0/0) si no existía. */
   saveBudget(monthId: string, categoryId: string, patch: Partial<BudgetValues>): Promise<void>;
@@ -234,9 +241,10 @@ export interface Repo {
   listRecurringMovements(recurringId: string): Promise<Movement[]>;
   /**
    * Movimientos con `recurring_id` o `extra_jar_id` (aportación extra, spec 07 §11) de todos los
-   * meses, con el `ym` de su mes, en una sola carga (saldo de las huchas, spec 01 §7).
+   * meses, con el `ym` de su mes, en una sola carga (saldo de las huchas, spec 01 §7), más lo
+   * aportado en los meses con los datos borrados (`domain/snapshotJarMovements`).
    */
-  listJarMovements(): Promise<MovementWithYm[]>;
+  listJarMovements(): Promise<JarBalanceMovement[]>;
   /**
    * Pagar una deuda `debo` con una hucha (spec 07 §9.1), de forma atómica: aplica
    * `domain/planJarLink` (pendientes sustituidos, abonos nuevos y cuotas de meses que ya existen

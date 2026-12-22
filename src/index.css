@@ -1461,6 +1461,29 @@ h1 {
   list-style: none;
 }
 
+.history__purge {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+}
+
+.purge {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.purge p {
+  margin: 0;
+}
+
+.purge__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .history-row {
   gap: 8px;
   color: inherit;

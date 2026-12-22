@@ -173,7 +173,7 @@ describe('aportación extra a una hucha', () => {
     expect(await balance()).toBe(0);
     const link: PaymentLink = { kind: 'hucha', jarId: viaje };
     const id = await save(expense(30, 'Extra viaje'), link);
-    expect((await repo.listJarMovements()).find((m) => m.id === id)?.ym).toBe(YM);
+    expect((await repo.listJarMovements()).find((m) => m.extra_jar_id === viaje)?.ym).toBe(YM);
     expect(await balance()).toBe(30);
     // Quitar el enlace la saca del saldo.
     await save({ ...expense(30, 'Extra viaje'), id }, null, link);

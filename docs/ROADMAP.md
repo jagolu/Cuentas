@@ -130,6 +130,9 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 ## Fase 18 · Arrastrar previstos al próximo mes (diciembre 2026)
 - [x] Mes: botón "Arrastrar a <mes> →" en el formulario de un previsto si el próximo mes ya está abierto (spec 03, "Formulario de movimiento"): pasa a su misma categoría o a Ajustes, con "Mes pasado" al final del concepto. Dominio `src/domain/carryMovement.ts`, sin migración.
 
+## Fase 19 · Borrar los datos de un mes (diciembre 2026)
+- [x] Histórico: botón "Borrar datos" en los meses cerrados que ya han terminado, con doble confirmación (spec 08). Borra pagos y presupuestos y conserva el resumen, el saldo de las huchas y lo que usan Banco y Atrasos. Dominio `src/domain/monthPurge.ts`, migración `0020_borrar_datos_del_mes.sql` (`months.snapshot` y RPC `purge_month`).
+
 ## Fase opcional (ideas)
 
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.

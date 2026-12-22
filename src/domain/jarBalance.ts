@@ -4,12 +4,10 @@ import { installmentNumber } from './installments';
 import { eur, r2 } from './money';
 import type { Movement, Recurring } from './types';
 
-/** Un movimiento con el `ym` de su mes (lo que devuelve `Repo.listJarMovements`). */
-export type MovementWithYm = Movement & { ym: number };
-
 /**
  * Lo que se mira de un movimiento para el saldo. `extra_jar_id` (aportación extra, spec 07 §11)
- * puede faltar en datos sin esa columna: entonces no es aportación extra.
+ * puede faltar en datos sin esa columna: entonces no es aportación extra. Es lo que devuelve
+ * `Repo.listJarMovements`, también para lo aportado en meses con los datos borrados (spec 08).
  */
 export type JarBalanceMovement = Pick<
   Movement,
@@ -36,7 +34,7 @@ export function hasJarBalance(r: JarBalanceRecurring, debts: readonly JarDebt[])
  * Aportación: cuota de la hucha o aportación extra (`extra_jar_id`, spec 07 §11), pagada
  * (`cobrado` o `interno`) y sin abono enlazado.
  */
-const isContribution = (m: JarBalanceMovement, uptoYm: number | undefined): boolean =>
+export const isJarContribution = (m: JarBalanceMovement, uptoYm?: number): boolean =>
   (m.status === 'cobrado' || m.status === 'interno') &&
   m.debt_payment_id === null &&
   (uptoYm === undefined || m.ym <= uptoYm);
@@ -56,7 +54,7 @@ export function jarBalances(
     if (hasJarBalance(r, debts)) out.set(r.id, r2(r.initial_balance));
   }
   for (const m of movements) {
-    if (!isContribution(m, uptoYm)) continue;
+    if (!isJarContribution(m, uptoYm)) continue;
     // La cuota cuenta en su hucha y la aportación extra en la suya (nunca dos veces en la misma).
     for (const id of new Set([m.recurring_id, m.extra_jar_id ?? null])) {
       const current = id === null ? undefined : out.get(id);
