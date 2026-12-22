@@ -15,14 +15,18 @@ import {
   nextMovementSort,
   planJarLink,
   planNewMonth,
+  planPurge,
   planRepay,
   planUndoRepay,
+  purgedJarStartError,
+  purgeError,
   r2,
   REPAY_OFFSET_DELETE_ERROR,
   repaidLockError,
   isRepaid,
   repayPieceEditError,
   replan,
+  snapshotJarMovements,
   uniqueConcepts,
   ymLabel,
 } from '../domain';
@@ -33,7 +37,7 @@ import type {
   DebtPayment,
   Month,
   Movement,
-  MovementWithYm,
+  JarBalanceMovement,
   ReplanMode,
   Settings,
 } from '../domain';
@@ -297,7 +301,9 @@ export class SupabaseRepo implements Repo {
         .then(check),
     ]);
     const prev = prevRow ? toMonth(prevRow) : null;
-    const previousResto = prev ? (await this.monthData(prev)).summary.real.resto : 0;
+    const previousResto = prev
+      ? (prev.snapshot ?? (await this.monthData(prev)).summary).real.resto
+      : 0;
     const plan = planNewMonth({
       ym,
       settings,
@@ -338,6 +344,35 @@ export class SupabaseRepo implements Repo {
     // Presupuestos, movimientos y categorías del mes (0005) se borran en cascada; el marcador
     // del banco pasa a null.
     check(await this.client.from('months').delete().eq('id', id));
+  }
+
+  async purgeMonth(id: string): Promise<void> {
+    const [months, settings] = await Promise.all([this.listMonths(), this.getSettings()]);
+    const month = months.find((m) => m.id === id);
+    if (!month) throw new Error(`No existe el mes ${id}.`);
+    const [{ movements, summary }, checkpoint] = await Promise.all([
+      this.monthData(month),
+      settings.bank_checkpoint_id ? this.getMovement(settings.bank_checkpoint_id) : null,
+    ]);
+    const purgeErr = purgeError(month, movements);
+    if (purgeErr) throw new Error(purgeErr);
+    const plan = planPurge({
+      month,
+      movements,
+      summary,
+      savingsDefault: settings.savings_default,
+      checkpoint,
+    });
+    // RPC de la migración 0020: guardar el resumen y borrar, en una sola transacción.
+    const { error } = await this.client.rpc('purge_month', {
+      p_month: id,
+      p_snapshot: plan.snapshot,
+      p_movements: plan.deletedMovementIds,
+    });
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función purge_month: ejecuta la migración 0020 en Supabase.');
+    }
+    if (error) throw new Error(error.message);
   }
 
   async monthData(month: Month): Promise<MonthData> {
@@ -765,7 +800,7 @@ export class SupabaseRepo implements Repo {
     return rows.map(toMovement);
   }
 
-  async listJarMovements(): Promise<MovementWithYm[]> {
+  async listJarMovements(): Promise<JarBalanceMovement[]> {
     const [months, quotas, extras] = await Promise.all([
       this.listMonths(),
       this.selectAll('movements', {}, ['recurring_id']),
@@ -778,10 +813,11 @@ export class SupabaseRepo implements Repo {
     ]);
     const ymById = new Map(months.map((m) => [m.id, m.ym]));
     const byId = new Map([...quotas, ...extras].map((r) => [String(r.id), r]));
-    return [...byId.values()].map(toMovement).flatMap((m) => {
+    const own = [...byId.values()].map(toMovement).flatMap((m) => {
       const ym = ymById.get(m.month_id);
       return ym === undefined ? [] : [{ ...m, ym }];
     });
+    return [...own, ...snapshotJarMovements(months)];
   }
 
   async linkDebtJar(debtId: string, recurringId: string, firstYm: number): Promise<void> {
@@ -797,6 +833,8 @@ export class SupabaseRepo implements Repo {
     const jar = recurring.find((r) => r.id === recurringId);
     const error = jarLinkError(debt, jar, debts);
     if (error !== null || !jar) throw new Error(error ?? 'Elige una hucha activa con cuotas.');
+    const startError = purgedJarStartError(months, firstYm);
+    if (startError) throw new Error(startError);
     // Los previstos "(abono)" de los pendientes que se sustituyen no son de la hucha: se buscan aparte.
     const debtMovements = await this.listDebtMovements();
     const plan = planJarLink({

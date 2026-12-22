@@ -14,6 +14,7 @@ import type {
   Month,
   MonthBudget,
   MonthPlan,
+  MonthSnapshot,
   Movement,
   MovementStatus,
   Recurring,
@@ -182,6 +183,8 @@ export const toMonth = (r: Row): Month => ({
   carry_over: num(r.carry_over),
   closed: Boolean(r.closed),
   first_movement_id: strOrNull(r.first_movement_id),
+  // jsonb: sus importes ya llegan como number.
+  snapshot: (r.snapshot as MonthSnapshot | null | undefined) ?? null,
 });
 
 export const toBudget = (r: Row): MonthBudget => ({

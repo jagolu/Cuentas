@@ -150,7 +150,7 @@ Ver spec 04.
 Ver spec 07 §6: balance, pagos aplazados (al tocar uno se abre en Ajustes › Recurrentes), te deben / debes, detalle de la deuda, nueva deuda, "Añadir al mes" y Replanificar.
 
 ## Histórico (`/historico`)
-Lista de meses del más reciente al más antiguo, con: mes, resto (con color), fijos, opcionales, ahorro y % de cada uno. Al tocar uno se abre ese mes. Arriba, un gráfico simple del resto por mes (fase opcional).
+Lista de meses del más reciente al más antiguo, con: mes, resto (con color), fijos, opcionales, ahorro y % de cada uno. Al tocar uno se abre ese mes. En los meses cerrados que ya han terminado, un botón **"Borrar datos"** borra su detalle y deja el resumen, con doble confirmación (spec 08). Arriba, un gráfico simple del resto por mes (fase opcional).
 
 ## Ajustes (`/ajustes`)
 - **General:** base y ahorro por defecto.

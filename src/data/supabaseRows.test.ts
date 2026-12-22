@@ -175,6 +175,7 @@ describe('filas de Supabase → tipos del dominio', () => {
       carry_over: -57.68,
       closed: false,
       first_movement_id: null,
+      snapshot: null,
     });
     expect(toMonth({ id: 'm1', ym: 202612, first_movement_id: 'x1' }).first_movement_id).toBe('x1');
   });

@@ -59,12 +59,15 @@ export function buildHistory(
     .sort((a, b) => b.ym - a.ym)
     .map((month) => ({
       month,
-      summary: buildMonthData(
-        month,
-        categories,
-        budgetsBy.get(month.id) ?? [],
-        movementsBy.get(month.id) ?? [],
-      ).summary,
+      // Con los datos borrados (spec 08), el resumen es el que se guardó.
+      summary:
+        month.snapshot ??
+        buildMonthData(
+          month,
+          categories,
+          budgetsBy.get(month.id) ?? [],
+          movementsBy.get(month.id) ?? [],
+        ).summary,
     }));
 }
 

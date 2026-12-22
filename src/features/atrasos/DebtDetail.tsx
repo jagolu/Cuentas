@@ -98,6 +98,7 @@ export function DebtDetail({
   const linkedIds = debtMovements.map((m) => m.debt_payment_id ?? '');
   const addable = addableToMonth(debt, payments, months, linkedIds);
   const addableIds = new Set(addable.map((a) => a.payment.id));
+  const purgedYms = new Set(months.filter((m) => m.snapshot).map((m) => m.ym));
   const category = categories.find((c) => c.id === debt.category_id);
   /** Hucha que paga la deuda (spec 07 §9). */
   const jar = recurring.find((r) => r.id === debt.recurring_id);
@@ -263,6 +264,8 @@ export function DebtDetail({
             const linked = previsto(p);
             const pending = p.status === 'pendiente';
             const cover = coverFor(p);
+            /** Los datos de su mes se borraron (spec 08): no hay mes que ver. */
+            const purged = purgedYms.has(p.ym);
             // «Me lo ha pagado» (spec 07 §8.8): R devuelve A.
             const repayment = repaymentOf(payments, p.id);
             const repaidOn = repaidWhen(p.repays_payment_id ?? p.id, payments, debtMovements);
@@ -272,7 +275,7 @@ export function DebtDetail({
                   <span className="settings-row__name">
                     <span className="atrasos__month">{ymLabel(p.ym)}</span>
                     <span className={CHIP[view]}>{view}</span>
-                    {(hasMovement(p) || p.repays_payment_id) && (
+                    {!purged && (hasMovement(p) || p.repays_payment_id) && (
                       <span title="Tiene movimiento en el Mes" aria-label="con movimiento">
                         🔗
                       </span>
@@ -287,9 +290,11 @@ export function DebtDetail({
                   <>
                     <span className="month-settings__hint">te pagó su parte · {repaidOn}</span>
                     <div className="atrasos__actions">
-                      <Link className="button" to={`/mes/${p.ym}`}>
-                        Ver en el mes
-                      </Link>
+                      {!purged && (
+                        <Link className="button" to={`/mes/${p.ym}`}>
+                          Ver en el mes
+                        </Link>
+                      )}
                       <button
                         className="button"
                         type="button"
@@ -321,9 +326,11 @@ export function DebtDetail({
                       />
                     ) : (
                       <div className="atrasos__actions">
-                        <Link className="button" to={`/mes/${p.ym}`}>
-                          Ver en el mes
-                        </Link>
+                        {!purged && (
+                          <Link className="button" to={`/mes/${p.ym}`}>
+                            Ver en el mes
+                          </Link>
+                        )}
                         {repayment ? (
                           <button
                             className="button"
@@ -358,8 +365,10 @@ export function DebtDetail({
                     {confirm === p.id && (
                       <div className="mov-form__confirm" role="alert">
                         <span>
-                          ¿Quitar {eur(-p.amount)} de lo que te debe? El gasto se queda en{' '}
-                          {ymLabel(p.ym)} y esta parte vuelve a contar como gasto tuyo.
+                          ¿Quitar {eur(-p.amount)} de lo que te debe?{' '}
+                          {purged
+                            ? `El resumen guardado de ${ymLabel(p.ym)} no cambia.`
+                            : `El gasto se queda en ${ymLabel(p.ym)} y esta parte vuelve a contar como gasto tuyo.`}
                         </span>
                         <button
                           className="button button--danger"

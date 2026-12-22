@@ -1,5 +1,7 @@
 // Tipos del dominio. Los importes son `number` ya normalizados (Supabase puede devolver `numeric` como string).
 
+import type { SummaryTones } from './summaryView';
+
 export type Group = 'fijo' | 'opcional';
 /**
  * previsto: aún no cobrado (naranja) · cobrado: ya en el banco (verde) ·
@@ -63,6 +65,23 @@ export interface Month {
   closed: boolean;
   /** Primer gasto imputado en el mes (el amarillo del Excel). */
   first_movement_id: string | null;
+  /** Resumen guardado al borrar los datos del mes (spec 08, migración 0020); sin él, los conserva. */
+  snapshot?: MonthSnapshot | null;
+}
+
+/** Lo que queda de un mes cuyos datos se han borrado (spec 08). */
+export interface MonthSnapshot {
+  version: 1;
+  savings: number;
+  expected: GroupTotals;
+  real: GroupTotals;
+  pct: Summary['pct'];
+  /** Colores del Histórico en el momento de borrar. */
+  tones: SummaryTones;
+  /** Total gastado en cada categoría (las que tuvieron gasto). */
+  categories: { category_id: string; name: string; grp: Group; spent: number }[];
+  /** Aportado a cada hucha por los movimientos borrados (spec 01 §7). */
+  jars: { recurring_id: string; amount: number }[];
 }
 
 export interface MonthBudget {
@@ -189,7 +208,7 @@ export interface Summary<C extends CalcCategory = CalcCategory> {
 
 // ---------- Abrir mes ----------
 
-export type NewMonth = Omit<Month, 'id'>;
+export type NewMonth = Omit<Month, 'id' | 'snapshot'>;
 export type NewMonthBudget = Omit<MonthBudget, 'month_id'>;
 /** Al abrir el mes nacen con `sort` 0 (orden de la plantilla) y sin grupo de pagos. */
 export type NewMovement = Omit<
