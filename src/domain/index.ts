@@ -28,3 +28,4 @@ export * from './validation';
 export * from './printSheet';
 export * from './jarBalance';
 export * from './coverRepay';
+export * from './carryMovement';

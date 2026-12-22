@@ -3,9 +3,12 @@ import { Checkbox } from '../../components/Checkbox';
 import { Modal } from '../../components/Modal';
 import { MoneyInput } from '../../components/MoneyInput';
 import { Segmented } from '../../components/Segmented';
+import { carryMovement } from '../../data/carryActions';
+import type { CarryTarget } from '../../data/carryActions';
 import { saveMovementWithLinks } from '../../data/linkActions';
 import { useRepo } from '../../data/RepoContext';
 import type {
+  CarryResult,
   Category,
   CoverFormValues,
   CoverInput,
@@ -50,6 +53,7 @@ import {
   parseLinkForm,
   parseLinkValue,
   parseMovementForm,
+  planCarry,
   savedCoversOf,
   savedLinkOf,
   selectableStatuses,
@@ -82,6 +86,8 @@ interface Props {
   linkedPaymentIds: string[];
   /** Abonos con compensación (partes de otra persona) de cualquier mes (spec 07 §8.8). */
   coverPaymentIds?: string[];
+  /** Próximo mes abierto, para «Arrastrar» un previsto; null si no lo está. */
+  carryTarget?: CarryTarget | null;
   /** Marca (id) o quita (null) el primer gasto imputado del mes. */
   onSetFirst(id: string | null): Promise<void>;
   /** Se guardó, borró o marcó algo: recargar y cerrar. */
@@ -122,6 +128,7 @@ export function MovementForm({
   debtPayments,
   linkedPaymentIds,
   coverPaymentIds = [],
+  carryTarget = null,
   onSetFirst,
   onDone,
   onClose,
@@ -142,6 +149,7 @@ export function MovementForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmCarry, setConfirmCarry] = useState(false);
 
   // Pago por otra(s) persona(s): enlaces guardados (uno por persona) y lo que hay en el bloque.
   const saved: CoverInput[] = movement ? savedCoversOf(movements, debtPayments, movement.id) : [];
@@ -359,6 +367,25 @@ export function MovementForm({
 
   const isCheckpoint = movement !== undefined && movement.id === checkpointId;
   const isFirst = movement !== undefined && movement.id === month.first_movement_id;
+
+  // «Arrastrar» (spec 03): solo previstos guardados y con el próximo mes abierto.
+  const ownCategory = categories.find((c) => c.id === movement?.category_id);
+  const carryPlan =
+    movement?.status === 'previsto' &&
+    values.status === 'previsto' &&
+    !readOnly &&
+    carryTarget &&
+    ownCategory
+      ? planCarry(movement, ownCategory, carryTarget.month, carryTarget.categories)
+      : null;
+  const carryLabel = carryTarget ? ymLabel(carryTarget.month.ym) : '';
+  /** A dónde va, o por qué no se puede. */
+  function carryText(plan: CarryResult): string {
+    if (!plan.ok) return plan.error;
+    const { category_id, concept } = plan.value;
+    const name = carryTarget?.categories.find((c) => c.id === category_id)?.name ?? '';
+    return `Saldrá de ${ymLabel(month.ym)} y pasará a ${carryLabel}, en «${name}», como «${concept}».`;
+  }
 
   return (
     <Modal title={editing ? 'Editar movimiento' : 'Nuevo movimiento'} onClose={onClose}>
@@ -642,6 +669,50 @@ export function MovementForm({
 
         {editing && movement && (
           <div className="mov-form__extra">
+            {carryPlan &&
+              (confirmCarry ? (
+                <div className="mov-form__confirm" role="alert">
+                  <span>{carryText(carryPlan)}</span>
+                  {carryPlan.ok && (
+                    <button
+                      className="button button--primary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await carryMovement(repo, month, movement.id);
+                          // Ya no está en este mes: no puede ser su primer gasto.
+                          if (isFirst) await onSetFirst(null);
+                        })
+                      }
+                    >
+                      Sí, arrastrar
+                    </button>
+                  )}
+                  <button
+                    className="button"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmCarry(false)}
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="button"
+                  type="button"
+                  disabled={busy || repaidNames.length > 0}
+                  title={
+                    repaidNames.length > 0
+                      ? `${repaidNames.join(', ')} ya te pagó su parte: deshaz antes «Me lo ha pagado».`
+                      : undefined
+                  }
+                  onClick={() => setConfirmCarry(true)}
+                >
+                  Arrastrar a {carryLabel} →
+                </button>
+              ))}
             {isCheckpoint ? (
               <p className="mov-form__flag">🚩 Es el último revisado en el banco.</p>
             ) : (
