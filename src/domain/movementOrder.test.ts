@@ -24,6 +24,7 @@ const mov = (id: string, extra: Partial<Movement> = {}): Movement => ({
   pay_group: null,
   covers_movement_id: null,
   extra_jar_id: null,
+  offsets_movement_id: null,
   created_at: '2026-12-01T00:00:00Z',
   cleared_at: null,
   ...extra,

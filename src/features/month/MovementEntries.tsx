@@ -106,6 +106,11 @@ export function MovementMarkIcons({
           🔗
         </span>
       )}
+      {m.offsets_movement_id && (
+        <span className="mov__link" role="img" aria-label="Ajuste de una devolución">
+          🔗
+        </span>
+      )}
       {link && (
         <span
           className="mov__link"

@@ -8,13 +8,20 @@ import {
   SEED_SETTINGS,
   coverAmountError,
   coversError,
+  coversLockError,
   coverShare,
   debtSyncFor,
   jarLinkError,
   nextMovementSort,
   planJarLink,
   planNewMonth,
+  planRepay,
+  planUndoRepay,
   r2,
+  REPAY_OFFSET_DELETE_ERROR,
+  repaidLockError,
+  isRepaid,
+  repayPieceEditError,
   replan,
   uniqueConcepts,
   ymLabel,
@@ -53,6 +60,7 @@ import {
   num,
   openMonthArgs,
   replanArgs,
+  repayArgs,
   toBudget,
   toCategory,
   toDebt,
@@ -370,6 +378,11 @@ export class SupabaseRepo implements Repo {
     // Nuevo o cambia de categoría: al final de la suya y sin grupo de pagos. Si no, `sort` y
     // `pay_group` no se envían y se conservan.
     const existing = id ? await this.getMovement(id) : null;
+    // Ingreso I o ajuste J de una devolución (spec 07 §8.8): solo cambian el concepto y la fecha.
+    if (existing && (await this.isRepayPiece(existing))) {
+      const error = repayPieceEditError(existing, { ...input, amount: r2(input.amount) });
+      if (error) throw new Error(error);
+    }
     const sameCategory = existing !== null && existing.category_id === input.category_id;
     // Gasto pagado por otra(s) persona(s): no puede bajar de la suma de sus partes ni pasar a
     // ingreso (spec 07 §8 y §8.6). Si cambia de categoría conserva su grupo; el trigger de la 0010
@@ -433,6 +446,17 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteMovement(id: string): Promise<void> {
+    // «Me lo ha pagado» (spec 07 §8.8): el ajuste J no se borra solo y un gasto con partes ya
+    // pagadas tampoco. Borrar el ingreso I es deshacerlo: J cae en cascada y el trigger de la 0019
+    // borra su abono R.
+    const movement = await this.getMovement(id);
+    if (movement?.offsets_movement_id) throw new Error(REPAY_OFFSET_DELETE_ERROR);
+    const covers = movement ? await this.coversOf(movement.id) : [];
+    if (covers.length > 0) {
+      const [payments, debts] = await Promise.all([this.listDebtPayments(), this.listDebts()]);
+      const lock = coversLockError(covers, payments, debts, null);
+      if (lock) throw new Error(lock);
+    }
     // Si era el marcador del banco o el primer gasto del mes, las FK lo dejan a null. Si era un
     // gasto pagado por otra persona, su compensación cae en cascada y el trigger de la 0010
     // borra su abono.
@@ -449,7 +473,17 @@ export class SupabaseRepo implements Repo {
       linking ? this.listRecurring() : Promise.resolve([]),
     ]);
     const siblings = siblingRows.map(toMovement);
-    if (!linking && !siblings.some((m) => m.covers_movement_id === expense.id)) return;
+    const existing = siblings.filter((m) => m.covers_movement_id === expense.id);
+    if (!linking && existing.length === 0) return;
+    // Las partes ya pagadas («Me lo ha pagado», spec 07 §8.8) no se quitan ni cambian.
+    if (existing.length > 0) {
+      const [payments, allDebts] = await Promise.all([
+        this.listDebtPayments(),
+        linking ? Promise.resolve(debts) : this.listDebts(),
+      ]);
+      const lock = coversLockError(existing, payments, allDebts, input);
+      if (lock) throw new Error(lock);
+    }
     const wanted = input.map((c) => ({ ...c, debt: debts.find((d) => d.id === c.debt_id) }));
     const error = coversError(expense, wanted, new Map(recurring.map((r) => [r.id, r])));
     if (error !== null) throw new Error(error);
@@ -465,6 +499,20 @@ export class SupabaseRepo implements Repo {
       );
     }
     if (rpcError) throw new Error(rpcError.message);
+  }
+
+  /** Si es el ingreso I o el ajuste J de una devolución (spec 07 §8.8). */
+  private async isRepayPiece(m: Movement): Promise<boolean> {
+    if (m.offsets_movement_id) return true;
+    if (!m.debt_payment_id) return false;
+    const row = check(
+      await this.client
+        .from('debt_payments')
+        .select('*')
+        .eq('id', m.debt_payment_id)
+        .maybeSingle<Row>(),
+    );
+    return row?.repays_payment_id != null;
   }
 
   /** Las compensaciones de un gasto. Antes de la migración 0010 no hay ninguna. */
@@ -631,7 +679,66 @@ export class SupabaseRepo implements Repo {
   }
 
   async deleteDebtPayment(id: string): Promise<void> {
+    const payments = await this.listDebtPayments();
+    const payment = payments.find((p) => p.id === id);
+    if (payment?.repays_payment_id) {
+      throw new Error('Es la devolución de una parte: usa «Deshacer».');
+    }
+    if (payment && isRepaid(payments, payment.id)) {
+      throw new Error(
+        repaidLockError((await this.listDebts()).find((d) => d.id === payment.debt_id)),
+      );
+    }
     check(await this.client.from('debt_payments').delete().eq('id', id));
+  }
+
+  async repayCover(paymentId: string, date: string, categoryId: string | null): Promise<void> {
+    const [payments, debts, months, categories, coverRows] = await Promise.all([
+      this.listDebtPayments(),
+      this.listDebts(),
+      this.listMonths(),
+      this.listCategories(),
+      this.selectAll('movements', { debt_payment_id: paymentId }, ['covers_movement_id']),
+    ]);
+    const payment = payments.find((p) => p.id === paymentId);
+    const target = months.find((m) => m.ym === Number(date.slice(0, 7).replace('-', '')));
+    const siblings =
+      target && categoryId
+        ? await this.selectAll('movements', { month_id: target.id, category_id: categoryId })
+        : [];
+    const result = planRepay({
+      cover: coverRows.map(toMovement)[0],
+      payment,
+      debt: debts.find((d) => d.id === payment?.debt_id),
+      payments,
+      months,
+      categories,
+      date,
+      categoryId,
+      takenGroups: siblings.flatMap((r) => (r.pay_group ? [String(r.pay_group)] : [])),
+    });
+    if (!result.ok) throw new Error(result.error);
+    // RPC de la migración 0019: todo en una sola transacción.
+    const { error } = await this.client.rpc('repay_cover', repayArgs(paymentId, result.plan));
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función repay_cover: ejecuta la migración 0019 en Supabase.');
+    }
+    if (error) throw new Error(error.message);
+  }
+
+  async undoRepayCover(paymentId: string): Promise<void> {
+    const [payments, movements, months] = await Promise.all([
+      this.listDebtPayments(),
+      this.listDebtMovements(),
+      this.listMonths(),
+    ]);
+    const result = planUndoRepay(paymentId, payments, movements, months);
+    if (!result.ok) throw new Error(result.error);
+    const { error } = await this.client.rpc('undo_repay_cover', { p_payment: paymentId });
+    if (error?.code === 'PGRST202') {
+      throw new Error('Falta la función undo_repay_cover: ejecuta la migración 0019 en Supabase.');
+    }
+    if (error) throw new Error(error.message);
   }
 
   async listDebtMovements(): Promise<Movement[]> {

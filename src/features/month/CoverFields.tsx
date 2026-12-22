@@ -1,5 +1,13 @@
+import { useState } from 'react';
 import { MoneyInput } from '../../components/MoneyInput';
-import type { CoverFormErrors, CoverFormValues, CoverPersonValues, Debt } from '../../domain';
+import type {
+  CoverFormErrors,
+  CoverFormValues,
+  CoverPersonValues,
+  Debt,
+  Movement,
+} from '../../domain';
+import { RepayFields } from '../atrasos/RepayFields';
 import {
   amountText,
   coverDebtOptions,
@@ -20,6 +28,22 @@ interface Props {
   debts: Debt[];
   /** Importe del gasto tal cual se escribió, en positivo (NaN si no es válido). */
   amount: number;
+  /** Partes ya guardadas, para «Me lo ha pagado» (spec 07 §8.8). */
+  parts?: SavedPart[];
+  /** Se apuntó o se deshizo un pago: recargar y cerrar. */
+  onRepayChanged?(): void;
+  /** «Deshacer» de una parte pagada (abono A). */
+  onUndoRepay?(paymentId: string): void;
+  /** Con el mes cerrado no se apunta ni se deshace nada. */
+  readOnly?: boolean;
+}
+
+/** La parte guardada de una persona: su compensación K, su abono A y cuándo la pagó (o null). */
+export interface SavedPart {
+  debtId: string;
+  cover: Movement;
+  paymentId: string;
+  repaidWhen: string | null;
 }
 
 const emptyPerson = (): CoverPersonValues => ({ debtId: '', newName: '', share: '' });
@@ -28,8 +52,21 @@ const emptyPerson = (): CoverPersonValues => ({ debtId: '', newName: '', share: 
  * Filas de "Lo pagué por otra persona" (spec 07 §8.2 y §8.6): una por persona, con "Quién",
  * "Nombre" (persona nueva) y "Su parte", y el botón "+ Añadir otra persona".
  */
-export function CoverFields({ ids, value, onChange, errors, debts, amount }: Props) {
+export function CoverFields({
+  ids,
+  value,
+  onChange,
+  errors,
+  debts,
+  amount,
+  parts = [],
+  onRepayChanged,
+  onUndoRepay,
+  readOnly = false,
+}: Props) {
   const { people } = value;
+  /** Persona (deuda) con «Me lo ha pagado» desplegado. */
+  const [repaying, setRepaying] = useState<string | null>(null);
   const options = coverDebtOptions(debts);
   const many = people.length > 1;
 
@@ -71,18 +108,24 @@ export function CoverFields({ ids, value, onChange, errors, debts, amount }: Pro
         const closed = options.closed.filter((d) => !taken.has(d.id));
         const e = errors?.people[i];
         const id = `${ids}-cover-${i}`;
+        const part = parts.find((x) => x.debtId === p.debtId);
+        // Pagada: ni la persona ni su parte se cambian (spec 07 §8.8).
+        const locked = Boolean(part?.repaidWhen);
+        const name = debts.find((d) => d.id === part?.debtId)?.name ?? '';
         return (
           <div className={many ? 'cover-person' : 'cover-person cover-person--single'} key={i}>
             {many && (
               <div className="cover-person__head">
                 <span className="field__label">Persona {i + 1}</span>
-                <button
-                  className="button button--danger-outline"
-                  type="button"
-                  onClick={() => remove(i)}
-                >
-                  Quitar
-                </button>
+                {!locked && (
+                  <button
+                    className="button button--danger-outline"
+                    type="button"
+                    onClick={() => remove(i)}
+                  >
+                    Quitar
+                  </button>
+                )}
               </div>
             )}
             <div className="field">
@@ -95,6 +138,7 @@ export function CoverFields({ ids, value, onChange, errors, debts, amount }: Pro
                 value={p.debtId}
                 onChange={(ev) => setPerson(i, { debtId: ev.target.value })}
                 aria-invalid={Boolean(e?.debt) || undefined}
+                disabled={locked}
               >
                 {!p.debtId && <option value="">Elige quién te lo debe</option>}
                 {open.length > 0 && (
@@ -147,7 +191,39 @@ export function CoverFields({ ids, value, onChange, errors, debts, amount }: Pro
               value={p.share}
               onChange={(share) => setPerson(i, { share })}
               error={e?.share}
+              disabled={locked}
             />
+            {part && locked && (
+              <div className="cover-person__repaid">
+                <span className="chip chip--pagado">Te lo pagó · {part.repaidWhen}</span>
+                {!readOnly && onUndoRepay && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => onUndoRepay(part.paymentId)}
+                  >
+                    Deshacer
+                  </button>
+                )}
+              </div>
+            )}
+            {part &&
+              !locked &&
+              !readOnly &&
+              onRepayChanged &&
+              (repaying === part.debtId ? (
+                <RepayFields
+                  cover={part.cover}
+                  paymentId={part.paymentId}
+                  debt={{ name }}
+                  onDone={onRepayChanged}
+                  onCancel={() => setRepaying(null)}
+                />
+              ) : (
+                <button className="button" type="button" onClick={() => setRepaying(part.debtId)}>
+                  Me lo ha pagado
+                </button>
+              ))}
           </div>
         );
       })}

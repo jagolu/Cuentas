@@ -80,6 +80,7 @@ const plain = {
   debt_payment_id: null,
   covers_movement_id: null,
   extra_jar_id: null,
+  offsets_movement_id: null,
 };
 
 describe('valor del desplegable', () => {

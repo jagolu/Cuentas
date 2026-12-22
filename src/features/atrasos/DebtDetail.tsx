@@ -26,6 +26,8 @@ import {
   defaultPlanStart,
   eur,
   paymentView,
+  repaidWhen,
+  repaymentOf,
   savedCoversOf,
   ymLabel,
 } from '../../domain';
@@ -34,6 +36,7 @@ import { JarLinkForm } from './JarLinkForm';
 import { PaidForm } from './PaidForm';
 import { PaymentForm } from './PaymentForm';
 import { PlanForm } from './PlanForm';
+import { RepayFields } from './RepayFields';
 import { ReplanModal } from './ReplanModal';
 
 interface Props {
@@ -85,6 +88,8 @@ export function DebtDetail({
   const repo = useRepo();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  /** Abono A con «Me lo ha pagado» desplegado (spec 07 §8.8). */
+  const [repaying, setRepaying] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -258,13 +263,16 @@ export function DebtDetail({
             const linked = previsto(p);
             const pending = p.status === 'pendiente';
             const cover = coverFor(p);
+            // «Me lo ha pagado» (spec 07 §8.8): R devuelve A.
+            const repayment = repaymentOf(payments, p.id);
+            const repaidOn = repaidWhen(p.repays_payment_id ?? p.id, payments, debtMovements);
             return (
               <li className="card atrasos__payment" key={p.id}>
                 <div className="atrasos__payment-head">
                   <span className="settings-row__name">
                     <span className="atrasos__month">{ymLabel(p.ym)}</span>
                     <span className={CHIP[view]}>{view}</span>
-                    {hasMovement(p) && (
+                    {(hasMovement(p) || p.repays_payment_id) && (
                       <span title="Tiene movimiento en el Mes" aria-label="con movimiento">
                         🔗
                       </span>
@@ -275,24 +283,78 @@ export function DebtDetail({
                   </span>
                 </div>
                 {p.concept && <span className="month-settings__hint">{p.concept}</span>}
-                {cover ? (
+                {p.repays_payment_id ? (
                   <>
-                    <span className="month-settings__hint">
-                      pagado por ti · {dayMonth(cover.date)}
-                    </span>
+                    <span className="month-settings__hint">te pagó su parte · {repaidOn}</span>
                     <div className="atrasos__actions">
                       <Link className="button" to={`/mes/${p.ym}`}>
                         Ver en el mes
                       </Link>
                       <button
-                        className="button button--danger-outline"
+                        className="button"
                         type="button"
                         disabled={busy}
-                        onClick={() => setConfirm(p.id)}
+                        onClick={() => void run(() => repo.undoRepayCover(p.id))}
                       >
-                        Borrar
+                        Deshacer
                       </button>
                     </div>
+                  </>
+                ) : cover ? (
+                  <>
+                    <span className="month-settings__hint">
+                      {/* Ya cobrada, K tiene la fecha del pago: se muestra el mes del gasto. */}
+                      pagado por ti ·{' '}
+                      {cover.status === 'interno' ? dayMonth(cover.date) : ymLabel(p.ym)}
+                      {repayment && ` · te lo pagó · ${repaidOn}`}
+                    </span>
+                    {repaying === p.id ? (
+                      <RepayFields
+                        cover={cover}
+                        paymentId={p.id}
+                        debt={debt}
+                        onDone={() => {
+                          setRepaying(null);
+                          onChanged();
+                        }}
+                        onCancel={() => setRepaying(null)}
+                      />
+                    ) : (
+                      <div className="atrasos__actions">
+                        <Link className="button" to={`/mes/${p.ym}`}>
+                          Ver en el mes
+                        </Link>
+                        {repayment ? (
+                          <button
+                            className="button"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void run(() => repo.undoRepayCover(p.id))}
+                          >
+                            Deshacer «Me lo ha pagado»
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              className="button"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setRepaying(p.id)}
+                            >
+                              Me lo ha pagado
+                            </button>
+                            <button
+                              className="button button--danger-outline"
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setConfirm(p.id)}
+                            >
+                              Borrar
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                     {confirm === p.id && (
                       <div className="mov-form__confirm" role="alert">
                         <span>

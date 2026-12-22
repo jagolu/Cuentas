@@ -14,6 +14,7 @@ import {
   toDebtPayment,
   coversArgs,
   jarLinkArgs,
+  repayArgs,
 } from './supabaseRows';
 
 describe('num', () => {
@@ -223,6 +224,8 @@ describe('filas de Supabase → tipos del dominio', () => {
       covers_movement_id: null,
       // Ni la de la 0014: sin aportación extra.
       extra_jar_id: null,
+      // Ni la de la 0019: no es el ajuste de una devolución.
+      offsets_movement_id: null,
       created_at: '2026-12-10T09:00:00.123456+00:00',
       // Ni la de la 0017: el cobrado, desde que se creó.
       cleared_at: '2026-12-10T09:00:00.123456+00:00',
@@ -232,6 +235,7 @@ describe('filas de Supabase → tipos del dominio', () => {
     expect(toMovement({ id: 'x4', pay_group: 'Amazon' }).pay_group).toBe('Amazon');
     expect(toMovement({ id: 'x5', covers_movement_id: 'g' }).covers_movement_id).toBe('g');
     expect(toMovement({ id: 'x7', extra_jar_id: 'j' }).extra_jar_id).toBe('j');
+    expect(toMovement({ id: 'x9', offsets_movement_id: 'i' }).offsets_movement_id).toBe('i');
     // Con la 0017: el momento de cobro tal cual, y null si no está cobrado.
     const cobradoEl10 = toMovement({
       id: 'x8',
@@ -291,6 +295,53 @@ describe('filas de Supabase → tipos del dominio', () => {
       amount: -30,
       status: 'pagado',
       concept: 'Regalo carlos cumple',
+    });
+    // Con la 0019, solo las devoluciones llevan repays_payment_id.
+    expect(toDebtPayment({ id: 'r', repays_payment_id: 'a' }).repays_payment_id).toBe('a');
+    expect('repays_payment_id' in toDebtPayment({ id: 'p', repays_payment_id: null })).toBe(false);
+  });
+});
+
+describe('repayArgs (parámetros de la RPC repay_cover)', () => {
+  const repayment = {
+    debt_id: 'carlos',
+    ym: 202612,
+    amount: 50,
+    status: 'pagado' as const,
+    concept: 'Cena',
+    repays_payment_id: 'a',
+  };
+  it('mismo mes: solo la fecha', () => {
+    expect(repayArgs('a', { kind: 'same', coverId: 'k', date: '2026-12-21', repayment })).toEqual({
+      p_payment: 'a',
+      p_date: '2026-12-21',
+      p_month: null,
+      p_category: null,
+      p_income_concept: null,
+      p_offset_concept: null,
+      p_group: null,
+    });
+  });
+  it('mes posterior: mes, categoría, textos y grupo', () => {
+    expect(
+      repayArgs('a', {
+        kind: 'later',
+        month_id: 'm01',
+        category_id: 'comer',
+        date: '2027-01-05',
+        group: 'Cena · Carlos te lo pagó',
+        income: { amount: -50, concept: 'Carlos (devuelve su parte)' },
+        offset: { amount: 50, concept: 'Ya contado en diciembre 2026' },
+        repayment: { ...repayment, ym: 202701 },
+      }),
+    ).toEqual({
+      p_payment: 'a',
+      p_date: '2027-01-05',
+      p_month: 'm01',
+      p_category: 'comer',
+      p_income_concept: 'Carlos (devuelve su parte)',
+      p_offset_concept: 'Ya contado en diciembre 2026',
+      p_group: 'Cena · Carlos te lo pagó',
     });
   });
 });
