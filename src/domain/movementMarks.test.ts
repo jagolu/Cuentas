@@ -6,7 +6,6 @@ import {
   jarGroupOf,
   jarGroupStatus,
   jarPayDate,
-  jarPayDateError,
   payJarGroup,
   selectableStatuses,
   type RecurringById,
@@ -165,16 +164,14 @@ describe('pagar una superhucha desde la raíz', () => {
     ]);
   });
 
-  it('fecha propuesta: hoy si es del mes; si no, la de la primera prevista', () => {
+  it('fecha propuesta: hoy si es del mes; si ya ha pasado, la de la primera prevista', () => {
     expect(jarPayDate(gaticos, 202612, new Date(2026, 11, 4))).toBe('2026-12-04');
     expect(jarPayDate(gaticos, 202611, new Date(2026, 11, 4))).toBe('2026-12-01');
     expect(jarPayDate([], 202611, new Date(2026, 11, 4))).toBe('2026-11-01');
   });
 
-  it('la fecha tiene que ser del mes', () => {
-    expect(jarPayDateError('2026-12-31', 202612)).toBeNull();
-    expect(jarPayDateError('2027-01-01', 202612)).toBe('La fecha debe ser de diciembre 2026.');
-    expect(jarPayDateError('', 202612)).toBe('La fecha debe ser de diciembre 2026.');
+  it('pagada antes de que empiece su mes: hoy', () => {
+    expect(jarPayDate(gaticos, 202612, new Date(2026, 10, 28))).toBe('2026-11-28');
   });
 });
 

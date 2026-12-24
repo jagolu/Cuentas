@@ -7,6 +7,7 @@ import {
   emptyMovementForm,
   kindForAmountChange,
   monthDateRange,
+  movementDateError,
   movementToForm,
   parseMovementForm,
   uniqueConcepts,
@@ -18,20 +19,27 @@ describe('defaultMovementDate', () => {
     expect(defaultMovementDate(202612, new Date(2026, 11, 3))).toBe('2026-12-03');
   });
 
-  it('el día 1 si hoy es de otro mes (antes o después)', () => {
-    expect(defaultMovementDate(202701, new Date(2026, 11, 3))).toBe('2027-01-01');
+  it('hoy también si el mes aún no ha empezado (enero abierto en diciembre)', () => {
+    expect(defaultMovementDate(202701, new Date(2026, 11, 24))).toBe('2026-12-24');
+  });
+
+  it('el día 1 si el mes ya ha pasado', () => {
     expect(defaultMovementDate(202611, new Date(2026, 11, 3))).toBe('2026-11-01');
   });
 });
 
 describe('chargedDate · un previsto que pasa a cobrado', () => {
   it('toma la fecha de hoy si hoy cae en su mes', () => {
-    expect(chargedDate('2026-12-02', new Date(2026, 11, 9))).toBe('2026-12-09');
+    expect(chargedDate('2026-12-02', 202612, new Date(2026, 11, 9))).toBe('2026-12-09');
+    expect(chargedDate('2026-12-24', 202701, new Date(2027, 0, 5))).toBe('2027-01-05');
   });
 
-  it('si hoy es de otro mes, se queda la fecha que tenía', () => {
-    expect(chargedDate('2026-11-28', new Date(2026, 11, 9))).toBe('2026-11-28');
-    expect(chargedDate('2027-01-05', new Date(2026, 11, 9))).toBe('2027-01-05');
+  it('cobrado antes de que empiece su mes: hoy', () => {
+    expect(chargedDate('2027-01-05', 202701, new Date(2026, 11, 24))).toBe('2026-12-24');
+  });
+
+  it('si su mes ya ha pasado, se queda la fecha que tenía', () => {
+    expect(chargedDate('2026-11-28', 202611, new Date(2026, 11, 9))).toBe('2026-11-28');
   });
 });
 
@@ -39,21 +47,75 @@ describe('dateForStatusChange', () => {
   const today = new Date(2026, 11, 9);
 
   it('de previsto a cobrado: hoy', () => {
-    expect(dateForStatusChange('previsto', 'cobrado', '2026-12-02', today)).toBe('2026-12-09');
+    expect(dateForStatusChange('previsto', 'cobrado', '2026-12-02', 202612, today)).toBe(
+      '2026-12-09',
+    );
+  });
+
+  it('en un mes sin empezar: previsto vuelve al día 1 y cobrado a hoy', () => {
+    expect(dateForStatusChange('cobrado', 'previsto', '2026-12-09', 202701, today)).toBe(
+      '2027-01-01',
+    );
+    expect(dateForStatusChange('previsto', 'cobrado', '2027-01-01', 202701, today)).toBe(
+      '2026-12-09',
+    );
+    // Una fecha elegida a mano no se toca.
+    expect(dateForStatusChange('cobrado', 'previsto', '2027-01-20', 202701, today)).toBe(
+      '2027-01-20',
+    );
   });
 
   it('cualquier otro cambio no toca la fecha', () => {
-    expect(dateForStatusChange('previsto', 'interno', '2026-12-02', today)).toBe('2026-12-02');
-    expect(dateForStatusChange('cobrado', 'previsto', '2026-12-02', today)).toBe('2026-12-02');
-    expect(dateForStatusChange('interno', 'cobrado', '2026-12-02', today)).toBe('2026-12-02');
+    expect(dateForStatusChange('previsto', 'interno', '2026-12-02', 202612, today)).toBe(
+      '2026-12-02',
+    );
+    expect(dateForStatusChange('cobrado', 'previsto', '2026-12-02', 202612, today)).toBe(
+      '2026-12-02',
+    );
+    expect(dateForStatusChange('interno', 'cobrado', '2026-12-02', 202612, today)).toBe(
+      '2026-12-02',
+    );
   });
 });
 
 describe('monthDateRange', () => {
   it('del día 1 al último día del mes (bisiestos incluidos)', () => {
-    expect(monthDateRange(202612)).toEqual({ min: '2026-12-01', max: '2026-12-31' });
-    expect(monthDateRange(202802)).toEqual({ min: '2028-02-01', max: '2028-02-29' });
-    expect(monthDateRange(202702)).toEqual({ min: '2027-02-01', max: '2027-02-28' });
+    const range = (ym: number) => monthDateRange(ym, undefined, new Date(2028, 5, 1));
+    expect(range(202612)).toEqual({ min: '2026-12-01', max: '2026-12-31' });
+    expect(range(202802)).toEqual({ min: '2028-02-01', max: '2028-02-29' });
+    expect(range(202702)).toEqual({ min: '2027-02-01', max: '2027-02-28' });
+  });
+
+  it('un mes sin empezar admite desde el día 1 del mes actual', () => {
+    expect(monthDateRange(202701, undefined, new Date(2026, 11, 24))).toEqual({
+      min: '2026-12-01',
+      max: '2027-01-31',
+    });
+  });
+
+  it('empezado el mes, la fecha ya guardada sigue valiendo', () => {
+    const today = new Date(2027, 0, 5);
+    expect(monthDateRange(202701, undefined, today).min).toBe('2027-01-01');
+    expect(monthDateRange(202701, '2026-12-24', today).min).toBe('2026-12-24');
+    expect(monthDateRange(202701, '2027-01-03', today).min).toBe('2027-01-01');
+  });
+});
+
+describe('movementDateError', () => {
+  const dec24 = new Date(2026, 11, 24);
+
+  it('enero abierto el 24 de diciembre: vale hoy; no vale noviembre ni febrero', () => {
+    expect(movementDateError('2026-12-24', 202701, undefined, dec24)).toBeNull();
+    expect(movementDateError('2027-01-31', 202701, undefined, dec24)).toBeNull();
+    const error = 'La fecha debe ir del 01/12/2026 al 31/01/2027.';
+    expect(movementDateError('2026-11-30', 202701, undefined, dec24)).toBe(error);
+    expect(movementDateError('2027-02-01', 202701, undefined, dec24)).toBe(error);
+  });
+
+  it('en el mes actual no vale una fecha de otro mes', () => {
+    expect(movementDateError('2027-01-01', 202612, undefined, dec24)).toBe(
+      'La fecha debe ser de diciembre 2026.',
+    );
   });
 });
 
@@ -104,6 +166,15 @@ describe('amountForKindChange · tocar el interruptor a mano', () => {
 });
 
 describe('parseMovementForm', () => {
+  it('pago del 24 de diciembre en enero: se guarda y se puede editar ya en enero', () => {
+    const v = form({ date: '2026-12-24' });
+    const added = parseMovementForm(v, 202701, undefined, new Date(2026, 11, 24));
+    expect(added.ok && added.value.date).toBe('2026-12-24');
+    const jan = new Date(2027, 0, 5);
+    expect(parseMovementForm(v, 202701, '2026-12-24', jan).ok).toBe(true);
+    expect(parseMovementForm(v, 202701, undefined, jan).ok).toBe(false);
+  });
+
   it('formulario nuevo: Gasto y Cobrado por defecto', () => {
     expect(emptyMovementForm('gato', '2026-12-03')).toEqual({
       amount: '',

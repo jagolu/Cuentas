@@ -1,7 +1,7 @@
 // Marcas visuales de los movimientos (spec 03): estado (punto), huchas (lila) y superhuchas.
 import { sumBy } from './money';
-import { ymFirstDay, ymFromDate, ymLabel } from './month';
-import { defaultMovementDate, monthDateRange } from './movementForm';
+import { ymFirstDay } from './month';
+import { chargedDate } from './movementForm';
 import type { Movement, MovementStatus, Recurring } from './types';
 
 /** Texto del punto de estado (también para lectores de pantalla). */
@@ -61,25 +61,16 @@ export function selectableStatuses(
 export type JarPayStatus = Exclude<MovementStatus, 'previsto'>;
 
 /**
- * Fecha propuesta al pagar una superhucha: hoy si cae dentro del mes; si no, la de su primera
- * hucha prevista (como en el formulario «Cobrado»).
+ * Fecha propuesta al pagar una superhucha: la de `chargedDate` para su primera hucha
+ * prevista (como en el formulario «Cobrado»).
  */
 export function jarPayDate(
   movements: readonly Pick<Movement, 'date' | 'status'>[],
   ym: number,
   today: Date = new Date(),
 ): string {
-  if (ymFromDate(today) === ym) return defaultMovementDate(ym, today);
-  return movements.find((m) => m.status === 'previsto')?.date ?? ymFirstDay(ym);
-}
-
-/** Error de la fecha del pago, o null si vale (tiene que ser del mes). */
-export function jarPayDateError(date: string, ym: number): string | null {
-  const { min, max } = monthDateRange(ym);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < min || date > max) {
-    return `La fecha debe ser de ${ymLabel(ym)}.`;
-  }
-  return null;
+  const date = movements.find((m) => m.status === 'previsto')?.date ?? ymFirstDay(ym);
+  return chargedDate(date, ym, today);
 }
 
 /**

@@ -133,6 +133,9 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 ## Fase 19 · Borrar los datos de un mes (diciembre 2026)
 - [x] Histórico: botón "Borrar datos" en los meses cerrados que ya han terminado, con doble confirmación (spec 08). Borra pagos y presupuestos y conserva el resumen, el saldo de las huchas y lo que usan Banco y Atrasos. Dominio `src/domain/monthPurge.ts`, migración `0020_borrar_datos_del_mes.sql` (`months.snapshot` y RPC `purge_month`).
 
+## Fase 20 · Pagos con fecha actual en un mes futuro (diciembre 2026)
+- [x] En un mes abierto por adelantado se pueden apuntar y cobrar pagos con fecha del mes actual (spec 03, "Formulario de movimiento"); cuentan en el mes donde se apuntan. Sin migración.
+
 ## Fase opcional (ideas)
 
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.

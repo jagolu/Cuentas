@@ -2,8 +2,9 @@
 // Lógica pura: los bloques de cada paso, el reparto en columnas (`fitColumns`) y la elección
 // de paso y escala. La vista solo mide (con `PrintMeasure`) y pinta.
 import type { CategoryBar, CategoryNote } from './categoryView';
-import { categoryBar, categoryNote } from './categoryView';
+import { categoryBar, categoryNote, dayMonth } from './categoryView';
 import { amountText, eur, r2, sumBy } from './money';
+import { ymOfDate } from './month';
 import type { RecurringById } from './movementMarks';
 import { groupMonthMovements, isJarMovement, jarGroupStatus } from './movementMarks';
 import type { Category, CategoryRow, Group, GroupTotals, Movement, MovementStatus } from './types';
@@ -32,6 +33,8 @@ export interface PrintPayment {
   concept: string;
   /** ISO `YYYY-MM-DD`. */
   date: string;
+  /** Día que sale en celdas y listas (`printDay`). */
+  day: string;
   amount: number;
   status: MovementStatus;
   /** Hucha (recurrente con cuotas): borde y fondo lila. */
@@ -94,6 +97,8 @@ export type PrintBlock = BlockBase &
 
 /** Lo que necesita la hoja del mes (los mismos datos que ya carga el Mes). */
 export interface PrintMonthInput {
+  /** Mes de la hoja. */
+  ym: number;
   /** `summary.rows`, en el orden del Mes. */
   rows: readonly CategoryRow<Category>[];
   /** Totales reales de Fijos y Opcionales (`summary.real`). */
@@ -128,6 +133,7 @@ function toPayment(m: Movement, input: PrintMonthInput): PrintPayment {
     categoryId: m.category_id,
     concept: m.concept,
     date: m.date,
+    day: printDay(m.date, input.ym),
     amount: m.amount,
     status: m.status,
     jar: isJarMovement(m, input.recurring),
@@ -611,8 +617,9 @@ export function printExportedText(date: Date = new Date()): string {
 export const printTitle = (ym: number): string =>
   `Cuentas ${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}`;
 
-/** Día con dos cifras: "2026-11-04" → "04". */
-export const printDay = (iso: string): string => iso.slice(8, 10);
+/** Día con dos cifras ("04") o, si la fecha no es del mes `ym`, con su mes ("24/12"). */
+export const printDay = (iso: string, ym: number): string =>
+  ymOfDate(iso) === ym ? iso.slice(8, 10) : dayMonth(iso);
 
 /** Importe sin "€" de una celda o una lista: "9,40", y los negativos con "+": "+9,99". */
 export const printAmount = (amount: number): string =>
@@ -635,9 +642,9 @@ export function repeatedTitle(block: {
 }
 
 /** Entrada de una lista de repetidos: "04 9,40"; previstos e internos con su marca. */
-export function repeatedEntryText(p: Pick<PrintPayment, 'date' | 'amount' | 'status'>): string {
+export function repeatedEntryText(p: Pick<PrintPayment, 'day' | 'amount' | 'status'>): string {
   const mark = p.status === 'cobrado' ? '' : `${STATUS_SHAPE[p.status]} `;
-  return `${printDay(p.date)} ${mark}${printAmount(p.amount)}`;
+  return `${p.day} ${mark}${printAmount(p.amount)}`;
 }
 
 /** Entrada de una superhucha o grupo en lista: "Hucha vacuna Quasi (11/12) 4,50". */

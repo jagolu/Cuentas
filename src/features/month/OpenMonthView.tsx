@@ -170,6 +170,7 @@ export function OpenMonthView({
     );
   }
   const marks: MovementMarksInfo = {
+    ym: month.ym,
     checkpointId: loaded.checkpointId,
     firstId: month.first_movement_id,
     recurring: loaded.recurring,

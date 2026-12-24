@@ -1,7 +1,6 @@
 // Cuadrar con el banco (spec 04): previstos pendientes por mes y mini formulario "Cobrado".
 import { amountText, parseAmount, r2, sumBy } from './money';
-import { ymFromDate, ymLabel } from './month';
-import { defaultMovementDate, monthDateRange } from './movementForm';
+import { chargedDate, movementDateError } from './movementForm';
 import type { Month, Movement, MovementStatus } from './types';
 
 export interface PendingGroup {
@@ -58,13 +57,13 @@ export type ChargeFormResult =
   | { ok: false; errors: Partial<Record<keyof ChargeFormValues, string>> };
 
 /**
- * Valores iniciales: el importe previsto (con su signo) y hoy si cae dentro del mes;
- * si no, la fecha del previsto.
+ * Valores iniciales: el importe previsto (con su signo) y la fecha de `chargedDate` (hoy, o la
+ * del previsto si su mes ya ha pasado).
  */
 export function chargeFormFor(m: Movement, ym: number, today: Date = new Date()): ChargeFormValues {
   return {
     amount: amountText(m.amount),
-    date: ymFromDate(today) === ym ? defaultMovementDate(ym, today) : m.date,
+    date: chargedDate(m.date, ym, today),
   };
 }
 
@@ -85,16 +84,19 @@ export function parsePlannedAmount(
 }
 
 /** Valida el mini formulario. El importe lleva su signo (negativo = ingreso). */
-export function parseChargeForm(v: ChargeFormValues, ym: number): ChargeFormResult {
+export function parseChargeForm(
+  v: ChargeFormValues,
+  ym: number,
+  savedDate?: string,
+  today: Date = new Date(),
+): ChargeFormResult {
   const errors: Partial<Record<keyof ChargeFormValues, string>> = {};
   const n = parseAmount(v.amount);
   if (!Number.isFinite(n)) errors.amount = 'Escribe un importe.';
   else if (r2(n) === 0) errors.amount = 'El importe no puede ser 0.';
 
-  const { min, max } = monthDateRange(ym);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || v.date < min || v.date > max) {
-    errors.date = `La fecha debe ser de ${ymLabel(ym)}.`;
-  }
+  const dateError = movementDateError(v.date, ym, savedDate, today);
+  if (dateError) errors.date = dateError;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, value: { amount: r2(n), date: v.date } };
