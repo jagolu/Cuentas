@@ -44,8 +44,9 @@ export function PrintSheet({ print, back }: Props) {
       movements: data.movements,
       recurring: print.recurring,
       firstMovementId: month.first_movement_id,
+      ym: month.ym,
     }),
-    [data, print.recurring, month.first_movement_id],
+    [data, print.recurring, month.first_movement_id, month.ym],
   );
 
   // Mide y elige paso y escala cuando las fuentes están listas.

@@ -5,9 +5,9 @@ import type { JarPayStatus, Movement } from '../../domain';
 import {
   eur,
   jarPayDate,
-  jarPayDateError,
   monthDateRange,
   movementAmountText,
+  movementDateError,
   payJarGroup,
   sumBy,
 } from '../../domain';
@@ -34,16 +34,17 @@ export function JarPayForm({ name, movements, ym, statuses, onDone, onClose }: P
   const repo = useRepo();
   const ids = useId();
   const pending = movements.filter((m) => m.status === 'previsto');
-  const [date, setDate] = useState(() => jarPayDate(pending, ym));
+  const [initialDate] = useState(() => jarPayDate(pending, ym));
+  const [date, setDate] = useState(initialDate);
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dateError = attempted ? jarPayDateError(date, ym) : null;
-  const { min, max } = monthDateRange(ym);
+  const dateError = attempted ? movementDateError(date, ym, initialDate) : null;
+  const { min, max } = monthDateRange(ym, initialDate);
 
   async function pay(status: JarPayStatus) {
     setAttempted(true);
-    if (jarPayDateError(date, ym)) return;
+    if (movementDateError(date, ym, initialDate)) return;
     setBusy(true);
     setError(null);
     try {

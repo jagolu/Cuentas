@@ -138,7 +138,13 @@ describe('markPaymentPaid: botón "Pagado"', () => {
     expect(await linked()).toMatchObject({ status: 'cobrado', date: '2027-01-17' });
   });
 
-  it('con previsto enlazado: si hoy es de otro mes, conserva su fecha', async () => {
+  it('con previsto enlazado: cobrado antes de que empiece su mes, la fecha pasa a hoy', async () => {
+    const { repo, debt, p1, linked } = await setup();
+    await markPaymentPaid(repo, debt, p1, 50, (await linked())!, new Date(2026, 11, 24));
+    expect((await linked())!.date).toBe('2026-12-24');
+  });
+
+  it('con previsto enlazado: si su mes ya ha pasado, conserva su fecha', async () => {
     const { repo, debt, p1, linked } = await setup();
     const before = (await linked())!;
     await markPaymentPaid(repo, debt, p1, 50, before, new Date(2027, 1, 3));

@@ -41,3 +41,7 @@ export function parseYm(s: string | undefined): number | null {
 /** Día 1 del mes en formato ISO: "2026-12-01". */
 export const ymFirstDay = (ym: number): string =>
   `${Math.floor(ym / 100)}-${String(ym % 100).padStart(2, '0')}-01`;
+
+/** Mes (YYYYMM) de una fecha ISO: "2026-12-24" → 202612. */
+export const ymOfDate = (iso: string): number =>
+  Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7));

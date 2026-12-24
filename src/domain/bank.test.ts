@@ -77,6 +77,16 @@ describe('groupPendingByMonth', () => {
 });
 
 describe('chargeFormFor', () => {
+  it('un previsto de enero cobrado el 24 de diciembre: hoy, y se puede guardar', () => {
+    const today = new Date(2026, 11, 24);
+    const v = chargeFormFor(mov('luz', 'ene', 60, { date: '2027-01-01' }), 202701, today);
+    expect(v.date).toBe('2026-12-24');
+    expect(parseChargeForm(v, 202701, '2027-01-01', today)).toEqual({
+      ok: true,
+      value: { amount: 60, date: '2026-12-24' },
+    });
+  });
+
   const lisboa = mov('lisboa', 'dic', 150, { date: '2026-12-05' });
 
   it('propone el importe previsto y hoy si hoy cae en el mes', () => {

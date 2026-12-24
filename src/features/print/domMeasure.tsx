@@ -10,6 +10,7 @@ const REFERENCE: PrintPayment = {
   categoryId: '',
   concept: 'x',
   date: '2026-01-01',
+  day: '01',
   amount: 1,
   status: 'cobrado',
   jar: false,

@@ -23,9 +23,9 @@ export function ChargeForm({ movement, month, onDone, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const result = parseChargeForm(values, month.ym);
+  const result = parseChargeForm(values, month.ym, movement.date);
   const errors = attempted && !result.ok ? result.errors : {};
-  const { min, max } = monthDateRange(month.ym);
+  const { min, max } = monthDateRange(month.ym, movement.date);
 
   async function submit() {
     setAttempted(true);

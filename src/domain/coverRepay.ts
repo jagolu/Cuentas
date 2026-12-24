@@ -6,7 +6,7 @@ import type { Debt, DebtPayment } from './atrasos';
 import { coverShare } from './cover';
 import { dayMonth } from './categoryView';
 import { eur } from './money';
-import { ymLabel } from './month';
+import { ymLabel, ymOfDate } from './month';
 import { PAY_GROUP_MAX } from './payGroups';
 import type { Category, Month, Movement } from './types';
 
@@ -31,7 +31,6 @@ export const isRepaid = (
 ): boolean => repaymentOf(payments, paymentId) !== undefined;
 
 const isoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-const ymOfDate = (iso: string) => Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7));
 
 /** Concepto del ingreso I en un mes posterior: "Carlos (devuelve su parte)". */
 export const repayIncomeConcept = (debt: Pick<Debt, 'name'>): string =>

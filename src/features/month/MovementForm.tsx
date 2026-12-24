@@ -212,7 +212,7 @@ export function MovementForm({
   useEffect(() => {
     if (!editing) amountRef.current?.focus();
   }, [editing]);
-  const result = parseMovementForm(values, month.ym);
+  const result = parseMovementForm(values, month.ym, movement?.date);
   const errors = attempted && !result.ok ? result.errors : {};
   const signedAmount = result.ok
     ? result.value.amount
@@ -267,7 +267,7 @@ export function MovementForm({
       (!cover.on &&
         canLinkPayment(movement, recurring, hasSaved) &&
         (values.status !== 'previsto' || link.on)));
-  const { min, max } = monthDateRange(month.ym);
+  const { min, max } = monthDateRange(month.ym, movement?.date);
   const set = <K extends keyof MovementFormValues>(key: K, v: MovementFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
 
@@ -345,12 +345,12 @@ export function MovementForm({
     });
   }
 
-  /** Al pasar de previsto a cobrado, la fecha pasa a hoy (si hoy cae en el mes). */
+  /** Al pasar de previsto a cobrado, la fecha pasa a hoy (si el mes no ha pasado). */
   function changeStatus(status: MovementStatus) {
     setValues((prev) => ({
       ...prev,
       status,
-      date: dateForStatusChange(prev.status, status, prev.date),
+      date: dateForStatusChange(prev.status, status, prev.date, month.ym),
     }));
   }
 

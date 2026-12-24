@@ -8,7 +8,6 @@ import {
   eur,
   movementAmountText,
   printAmount,
-  printDay,
   repeatedTitle,
 } from '../../domain';
 
@@ -56,7 +55,7 @@ export function ShortCell({ p }: { p: PrintPayment }) {
         <Marks p={p} />
         {p.concept}
       </span>
-      <span className="pl__day">{printDay(p.date)}</span>
+      <span className="pl__day">{p.day}</span>
       <span className={`pl__amount${p.amount < 0 ? ' pl__amount--in' : ''}`}>
         {printAmount(p.amount)}
       </span>
@@ -87,7 +86,7 @@ function EntryList({ payments, withConcept }: { payments: PrintPayment[]; withCo
           {withConcept ? (
             <span className="pentry__concept">{cleanPrintConcept(p.concept)} </span>
           ) : (
-            <span className="pentry__day">{printDay(p.date)} </span>
+            <span className="pentry__day">{p.day} </span>
           )}
           <EntryAmount p={p} />
         </span>
@@ -110,8 +109,8 @@ function noteContent(c: PrintCategoryHead) {
     case 'covered':
       return (
         <>
-          gastado {eur(n.spent)} ·{' '}
-          <strong className="pextra">se pasa {eur(n.covered)}</strong> (lo cubre la bolsa)
+          gastado {eur(n.spent)} · <strong className="pextra">se pasa {eur(n.covered)}</strong> (lo
+          cubre la bolsa)
         </>
       );
     case 'normal':

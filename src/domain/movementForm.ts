@@ -27,34 +27,67 @@ export type MovementFormResult =
 const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Fecha por defecto: hoy si cae dentro del mes; si no, el día 1. */
+/**
+ * Fecha por defecto: hoy si cae dentro del mes o si el mes aún no ha empezado (p. ej. enero
+ * abierto en diciembre); en un mes ya pasado, el día 1.
+ */
 export function defaultMovementDate(ym: number, today: Date = new Date()): string {
-  return ymFromDate(today) === ym ? iso(today) : ymFirstDay(ym);
+  return ymFromDate(today) <= ym ? iso(today) : ymFirstDay(ym);
 }
 
 /**
- * Fecha de un previsto que pasa a cobrado: hoy, si hoy cae en el mismo mes que su fecha (un
- * movimiento siempre tiene la fecha dentro de su mes); si no, se queda la que tenía.
+ * Fecha de un previsto del mes `ym` que pasa a cobrado: hoy, si hoy cae en su mes o antes (se
+ * cobra por adelantado); si su mes ya ha pasado, se queda la que tenía.
  */
-export function chargedDate(date: string, today: Date = new Date()): string {
-  const now = iso(today);
-  return date.slice(0, 7) === now.slice(0, 7) ? now : date;
+export function chargedDate(date: string, ym: number, today: Date = new Date()): string {
+  return ymFromDate(today) <= ym ? iso(today) : date;
 }
 
-/** Fecha tras cambiar el estado en el formulario: solo cambia al pasar de previsto a cobrado. */
+/**
+ * Fecha tras cambiar el estado en el formulario. De previsto a cobrado, `chargedDate`. Al pasar a
+ * previsto en un mes que aún no ha empezado, si la fecha es la de hoy vuelve al día 1 del mes.
+ */
 export function dateForStatusChange(
   from: MovementStatus,
   to: MovementStatus,
   date: string,
+  ym: number,
   today: Date = new Date(),
 ): string {
-  return from === 'previsto' && to === 'cobrado' ? chargedDate(date, today) : date;
+  if (from === 'previsto' && to === 'cobrado') return chargedDate(date, ym, today);
+  if (to === 'previsto' && ymFromDate(today) < ym && date === iso(today)) return ymFirstDay(ym);
+  return date;
 }
 
-/** Primer y último día del mes en ISO, para el campo de fecha. */
-export function monthDateRange(ym: number): { min: string; max: string } {
+/**
+ * Fechas que admite un movimiento del mes `ym`: las del mes y, si aún no ha empezado, también
+ * desde el día 1 del mes actual. `saved` es la fecha ya guardada del movimiento: sigue valiendo
+ * al editarlo aunque su mes ya haya empezado.
+ */
+export function monthDateRange(
+  ym: number,
+  saved?: string,
+  today: Date = new Date(),
+): { min: string; max: string } {
   const last = new Date(Math.floor(ym / 100), ym % 100, 0); // día 0 del mes siguiente
-  return { min: ymFirstDay(ym), max: iso(last) };
+  const first = ymFirstDay(Math.min(ym, ymFromDate(today))); // un mes ya empezado no se amplía
+  return { min: saved && saved < first ? saved : first, max: iso(last) };
+}
+
+const longDate = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+
+/** Error de la fecha de un movimiento del mes `ym`, o null si vale (ver `monthDateRange`). */
+export function movementDateError(
+  date: string,
+  ym: number,
+  saved?: string,
+  today: Date = new Date(),
+): string | null {
+  const { min, max } = monthDateRange(ym, saved, today);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date >= min && date <= max) return null;
+  return min === ymFirstDay(ym)
+    ? `La fecha debe ser de ${ymLabel(ym)}.`
+    : `La fecha debe ir del ${longDate(min)} al ${longDate(max)}.`;
 }
 
 export const emptyMovementForm = (category_id: string, date: string): MovementFormValues => ({
@@ -108,7 +141,12 @@ export function amountForKindChange(amount: string, kind: MovementKind): string 
  * Valida el formulario. El interruptor decide el signo (ingreso = negativo); el "-" escrito
  * solo sirve para activar "Ingreso" (ver `kindForAmountChange`), no lo vuelve a invertir.
  */
-export function parseMovementForm(v: MovementFormValues, ym: number): MovementFormResult {
+export function parseMovementForm(
+  v: MovementFormValues,
+  ym: number,
+  savedDate?: string,
+  today: Date = new Date(),
+): MovementFormResult {
   const errors: Partial<Record<keyof MovementFormValues, string>> = {};
 
   const n = parseAmount(v.amount);
@@ -119,10 +157,8 @@ export function parseMovementForm(v: MovementFormValues, ym: number): MovementFo
   if (!concept) errors.concept = 'Escribe un concepto.';
   if (!v.category_id) errors.category_id = 'Elige una categoría.';
 
-  const { min, max } = monthDateRange(ym);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date) || v.date < min || v.date > max) {
-    errors.date = `La fecha debe ser de ${ymLabel(ym)}.`;
-  }
+  const dateError = movementDateError(v.date, ym, savedDate, today);
+  if (dateError) errors.date = dateError;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {

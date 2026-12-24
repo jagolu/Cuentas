@@ -23,6 +23,7 @@ import {
   printFooterRight,
   printSmallFontWarning,
   printTitle,
+  printDay,
   repeatedEntryText,
   repeatedTitle,
 } from './printSheet';
@@ -86,7 +87,14 @@ function input(
     toBudgetMap(budgets),
     movements,
   );
-  return { rows: summary.rows, real: summary.real, movements, recurring, firstMovementId };
+  return {
+    rows: summary.rows,
+    real: summary.real,
+    movements,
+    recurring,
+    firstMovementId,
+    ym: 202611,
+  };
 }
 
 // ---------- Medida falsa ----------
@@ -242,6 +250,11 @@ describe('paso 2: subcolumnas y nombres largos repetidos', () => {
     expect(repeatedTitle(rep!)).toBe('Hamburguesa Glovo ×3 · 27,45 €');
     expect(rep!.payments.map(repeatedEntryText).join(' · ')).toBe('04 9,40 · 06 9,75 · 22 8,30');
     expect(blocks.filter((b) => b.kind === 'payment')).toHaveLength(0);
+  });
+
+  it('un pago con fecha de otro mes lleva el mes: "24/12"', () => {
+    expect(printDay('2027-01-04', 202701)).toBe('04');
+    expect(printDay('2026-12-24', 202701)).toBe('24/12');
   });
 
   it('PDF-7: "amazon" y "Amazon " se juntan; "Amazon devolución" sigue en su línea', () => {
@@ -525,11 +538,7 @@ describe('textos', () => {
   });
 
   it('entradas de lista: previsto con ○, interno con ■ y negativos con +', () => {
-    expect(repeatedEntryText({ date: '2026-11-04', amount: 9.4, status: 'previsto' })).toBe(
-      '04 ○ 9,40',
-    );
-    expect(repeatedEntryText({ date: '2026-11-04', amount: -3, status: 'interno' })).toBe(
-      '04 ■ +3,00',
-    );
+    expect(repeatedEntryText({ day: '04', amount: 9.4, status: 'previsto' })).toBe('04 ○ 9,40');
+    expect(repeatedEntryText({ day: '04', amount: -3, status: 'interno' })).toBe('04 ■ +3,00');
   });
 });

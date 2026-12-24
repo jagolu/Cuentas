@@ -18,6 +18,8 @@ import {
 
 /** Lo que hace falta para pintar las marcas de un movimiento. */
 export interface MovementMarksInfo {
+  /** Mes que se ve: una fecha de otro mes sale con su mes ("24/12"). */
+  ym: number;
   /** Último revisado en el banco (🚩). */
   checkpointId: string | null;
   /** Primer gasto imputado del mes (amarillo). */
@@ -139,7 +141,7 @@ function MovementButton({ movement: m, marks, onEdit, sheet }: EntryProps) {
           {m.concept}
           {jar && m.recurring_id && <JarBalance balance={marks.jarBalances?.get(m.recurring_id)} />}
         </span>
-        <span className="mov__date">{printDay(m.date)}</span>
+        <span className="mov__date">{printDay(m.date, marks.ym)}</span>
       </button>
     );
   }
