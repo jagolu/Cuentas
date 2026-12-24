@@ -50,7 +50,7 @@ export function RepayFields({ cover, paymentId, debt, onDone, onCancel }: Props)
   }, [repo, coverCategory]);
 
   const expenseMonth = months?.find((m) => m.id === cover.month_id);
-  const where = expenseMonth ? repayTarget(date, expenseMonth, months ?? []) : null;
+  const where = expenseMonth ? repayTarget(date, expenseMonth, months ?? [], cover.date) : null;
   const later = where?.ok && where.target.kind === 'later' ? where.target.month : null;
   const options = categories.filter(
     (c) => (c.active || c.id === categoryId) && (c.month_id === null || c.month_id === later?.id),

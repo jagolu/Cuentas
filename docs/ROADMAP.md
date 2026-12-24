@@ -135,6 +135,7 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 
 ## Fase 20 · Pagos con fecha actual en un mes futuro (diciembre 2026)
 - [x] En un mes abierto por adelantado se pueden apuntar y cobrar pagos con fecha del mes actual (spec 03, "Formulario de movimiento"); cuentan en el mes donde se apuntan. Sin migración.
+- [x] «Me lo ha pagado» admite también esas fechas (spec 07 §8.8, caso R13). Migración `0021_me_lo_ha_pagado_por_adelantado.sql`.
 
 ## Fase opcional (ideas)
 

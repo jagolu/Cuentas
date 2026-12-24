@@ -17,6 +17,7 @@ import {
 } from './coverRepay';
 import type { RepayInput } from './coverRepay';
 
+const hoy = new Date(2026, 11, 24);
 const dic = { id: 'm12', ym: 202612, closed: false };
 const ene = { id: 'm01', ym: 202701, closed: false };
 const carlos = { id: 'carlos', name: 'Carlos' };
@@ -59,34 +60,77 @@ const input = (patch: Partial<RepayInput> = {}): RepayInput => ({
 
 describe('repayTarget: el camino sale del mes de la fecha del pago', () => {
   it('mismo mes que el gasto', () => {
-    expect(repayTarget('2026-12-21', dic, [dic, ene])).toEqual({
+    expect(repayTarget('2026-12-21', dic, [dic, ene], k.date, hoy)).toEqual({
       ok: true,
       target: { kind: 'same', month: dic },
     });
   });
 
   it('mes posterior abierto, aunque el del gasto siga abierto', () => {
-    expect(repayTarget('2027-01-05', dic, [dic, ene])).toEqual({
+    expect(repayTarget('2027-01-05', dic, [dic, ene], k.date, hoy)).toEqual({
       ok: true,
       target: { kind: 'later', month: ene },
     });
   });
 
   it('R9: antes del gasto, mes sin abrir o mes cerrado', () => {
-    expect(repayTarget('2026-11-30', dic, [dic, ene])).toEqual({
+    expect(repayTarget('2026-11-30', dic, [dic, ene], k.date, hoy)).toEqual({
       ok: false,
       error: 'No puede ser antes de diciembre 2026, el mes del gasto.',
     });
-    expect(repayTarget('2027-02-03', dic, [dic, ene])).toEqual({
+    expect(repayTarget('2027-02-03', dic, [dic, ene], k.date, hoy)).toEqual({
       ok: false,
       error: 'Abre antes febrero 2027.',
     });
     const closed = { ...dic, closed: true };
-    expect(repayTarget('2026-12-21', closed, [closed, ene])).toEqual({
+    expect(repayTarget('2026-12-21', closed, [closed, ene], k.date, hoy)).toEqual({
       ok: false,
       error: 'diciembre 2026 está cerrado.',
     });
-    expect(repayTarget('', dic, [dic])).toEqual({ ok: false, error: 'Escribe la fecha del pago.' });
+    expect(repayTarget('', dic, [dic], k.date, hoy)).toEqual({
+      ok: false,
+      error: 'Escribe la fecha del pago.',
+    });
+  });
+});
+
+describe('R13: gasto en un mes abierto por adelantado (enero, el 24/12)', () => {
+  const kEne = { ...k, month_id: 'm01', date: '2026-12-24' };
+
+  it('pagado el 24/12: K de enero pasa a cobrado con esa fecha y R es de enero', () => {
+    const result = planRepay(input({ cover: kEne, date: '2026-12-24' }), hoy);
+    expect(result.ok && result.plan).toMatchObject({
+      kind: 'same',
+      coverId: 'k',
+      date: '2026-12-24',
+      repayment: { ym: 202701, amount: 50, repays_payment_id: 'a' },
+    });
+  });
+
+  it('vale aunque diciembre esté cerrado; con enero cerrado, no', () => {
+    const closedDic = { ...dic, closed: true };
+    expect(repayTarget('2026-12-24', ene, [closedDic, ene], kEne.date, hoy).ok).toBe(true);
+    const closedEne = { ...ene, closed: true };
+    expect(repayTarget('2026-12-24', closedEne, [dic, closedEne], kEne.date, hoy)).toEqual({
+      ok: false,
+      error: 'enero 2027 está cerrado.',
+    });
+  });
+
+  it('noviembre no vale', () => {
+    expect(repayTarget('2026-11-30', ene, [dic, ene], kEne.date, hoy)).toEqual({
+      ok: false,
+      error: 'No puede ser antes de diciembre 2026.',
+    });
+  });
+
+  it('ya en enero: vale diciembre solo si el gasto es de diciembre', () => {
+    const later = new Date(2027, 0, 5);
+    expect(repayTarget('2026-12-28', ene, [dic, ene], '2026-12-24', later).ok).toBe(true);
+    expect(repayTarget('2026-12-28', ene, [dic, ene], '2027-01-03', later)).toEqual({
+      ok: false,
+      error: 'No puede ser antes de enero 2027, el mes del gasto.',
+    });
   });
 });
 

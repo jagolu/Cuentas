@@ -762,6 +762,10 @@ export class SupabaseRepo implements Repo {
     if (error?.code === 'PGRST202') {
       throw new Error('Falta la función repay_cover: ejecuta la migración 0019 en Supabase.');
     }
+    // Texto de la versión de la 0019, que no admitía fechas anteriores al mes del gasto.
+    if (error?.message === 'La fecha tiene que caer en el mes del gasto.') {
+      throw new Error('Para usar esta fecha, ejecuta antes la migración 0021 en Supabase.');
+    }
     if (error) throw new Error(error.message);
   }
 

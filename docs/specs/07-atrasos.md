@@ -259,13 +259,15 @@ La compensación K ya cuenta la parte de Carlos como si me la hubiera devuelto: 
 | **Mismo mes que G** | K pasa de `interno` a **`cobrado`** con la fecha del pago (sale en Banco y se pone verde). Sigue siendo la compensación de G, en su grupo. El mes no cambia (−X sigue ahí). | Abono nuevo **R**: +X, `pagado`, `ym` del mes, concepto el de G, `repays_payment_id = A`. La deuda vuelve a como estaba antes de G. |
 | **Mes posterior** (p. ej. cena en diciembre, pago el 5 de enero) | El mes de G **no cambia** (K sigue `interno`; vale aunque esté cerrado). En el mes del pago se crean dos movimientos que **suman 0**, en la misma categoría y en un grupo azul nuevo `"<concepto de G> · <nombre> te lo pagó"` (reglas de recorte y " (2)" de §8.1): el ingreso real **I** (−X, `cobrado`, fecha del pago, concepto `"<nombre> (devuelve su parte)"`, `debt_payment_id = R`) y el ajuste **J** (+X, `interno`, misma fecha, concepto `"Ya contado en <mes de G>"`, `offsets_movement_id = I`). | Igual: R con el `ym` del mes del pago. |
 
+**Mes de G abierto por adelantado** (spec 03): si G está en enero y me paga el 24 de diciembre, es el caso "mismo mes": K sigue en enero y pasa a `cobrado` con fecha 24/12, R es de enero y diciembre no se toca (vale aunque esté cerrado). Se admiten fechas desde el día 1 del mes actual o del mes de la fecha de G, el que sea anterior.
+
 Por qué cuadra el caso posterior: diciembre ya contó la parte de Carlos como devuelta (K), así que su resto, y el arrastre a enero, llevan X € que todavía no estaban en el banco. En enero el banco recibe esos X €; I los apunta y J evita que vuelvan a contar como ingreso. Enero suma 0 y su resumen no cambia.
 
 **Categoría** de I y J: la de G. Si es una categoría solo de su mes (`month_id`), hay que elegir otra (*"Elige una categoría."*). Tienen que ir **juntos** en la misma: con −X en una y +X en otra, el mes sumaría 0 pero se falsearían el «queda», el EXTRA y las bolsas.
 
 **Solo el pago completo**: «Me lo ha pagado» convierte la parte entera (X). Los pagos parciales quedan fuera de alcance.
 
-**Errores** de la fecha del pago: anterior al mes de G → *"No puede ser antes de diciembre 2026, el mes del gasto."*; su mes no está abierto → *"Abre antes febrero 2027."*; su mes está cerrado → *"diciembre 2026 está cerrado."*; la parte ya está pagada → *"Carlos ya te pagó su parte."*.
+**Errores** de la fecha del pago: anterior al mes de G → *"No puede ser antes de diciembre 2026, el mes del gasto."* (o, si G está en un mes abierto por adelantado, *"No puede ser antes de diciembre 2026."*); su mes no está abierto → *"Abre antes febrero 2027."*; su mes está cerrado → *"diciembre 2026 está cerrado."*; la parte ya está pagada → *"Carlos ya te pagó su parte."*.
 
 **Dónde está:**
 - **Mes**, en el formulario de G (mes abierto): en el bloque "Lo pagué por otra persona", cada persona ya guardada tiene **"Me lo ha pagado"**, que despliega la fecha del pago (y la categoría, si es otro mes) con lo que va a pasar: *"«Carlos (su parte)» pasará a cobrado el 21/12. Carlos dejará de deberte 50,00 €."* o *"En enero 2027 se apuntarán un ingreso de 50,00 € y un ajuste interno de +50,00 €, que suman 0: diciembre 2026 no cambia. Carlos dejará de deberte 50,00 €."*. Hecho, la fila dice *"Te lo pagó · 21/12"* (o *"· enero 2027"*), su persona y su parte no se pueden cambiar, y tiene **"Deshacer"**.
@@ -293,6 +295,7 @@ Por qué cuadra el caso posterior: diciembre ya contó la parte de Carlos como d
 - Trigger `movements_repay_delete_payment`: al borrar I (con `debt_payment_id` → un R), se borra R.
 - `movements_cover_follow` (0010): K solo toma la fecha de G mientras es `interno`.
 - RPC `repay_cover(p_payment, p_date, p_month, p_category, p_income_concept, p_offset_concept, p_group)` y `undo_repay_cover(p_payment)` (A o R), atómicas. La app calcula el plan y los textos (`domain/coverRepay.ts`) y la función vuelve a validar lo básico.
+- Migración `0021_me_lo_ha_pagado_por_adelantado.sql`: `repay_cover` admite en el mes de G una fecha anterior a ese mes si se abrió por adelantado.
 - `Repo.repayCover(paymentId, date, categoryId)` y `Repo.undoRepayCover(paymentId)`. `exportAll` incluye las columnas nuevas sin más.
 
 ### 8.9 Casos de prueba: «Me lo ha pagado» (Carlos como en B1, resto 270; "Comer fuera / basura" previsto 100)
@@ -313,6 +316,7 @@ Partida: en 202612, gasto G "Cena" 100 `cobrado` del 05/12, con Carlos 50: K −
 | R10 | Como R6, pero G en una categoría solo de 202612 («Viaje») | No se guarda sin elegir otra: "Elige una categoría." |
 | R11 | G 90 con Carlos 30 y Ana 20; «Me lo ha pagado» de Carlos | Solo la K de Carlos pasa a `cobrado`; Ana sigue `interno`. Quitar a Ana sí se puede; cambiar la parte de Carlos, no |
 | R12 | Tras R1, R otra vez | "Carlos ya te pagó su parte." |
+| R13 | Hoy 24/12/2026, G en 202701 con fecha 24/12. «Me lo ha pagado» el 24/12; el 30/11 | K −50 `cobrado` del 24/12, en 202701; R +50 `pagado` 202701; diciembre no cambia / "No puede ser antes de diciembre 2026." |
 
 ## 9. Deuda pagada con una hucha
 
