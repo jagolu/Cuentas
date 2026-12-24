@@ -6,7 +6,7 @@ import type { Debt, DebtPayment } from './atrasos';
 import { coverShare } from './cover';
 import { dayMonth } from './categoryView';
 import { eur } from './money';
-import { ymLabel, ymOfDate } from './month';
+import { ymFromDate, ymLabel, ymOfDate } from './month';
 import { PAY_GROUP_MAX } from './payGroups';
 import type { Category, Month, Movement } from './types';
 
@@ -69,7 +69,7 @@ export function repayDefaultCategory(
   return category && category.month_id === null ? category.id : '';
 }
 
-/** Dónde cae el pago según su fecha: en el mes de G o en uno posterior (que ya exista). */
+/** Dónde se apunta el pago según su fecha: en el mes de G o en uno posterior (que ya exista). */
 export type RepayTarget =
   | { kind: 'same'; month: Pick<Month, 'id' | 'ym' | 'closed'> }
   | { kind: 'later'; month: Pick<Month, 'id' | 'ym' | 'closed'> };
@@ -78,25 +78,30 @@ export type RepayTargetResult = { ok: true; target: RepayTarget } | { ok: false;
 
 /**
  * Valida la fecha del pago y elige el camino (§8.8). `expenseMonth`: el mes de G (y de K).
- * `months`: los que existen.
+ * `months`: los que existen. `coverDate`: la fecha de K.
+ *
+ * Si el mes de G se abrió por adelantado (aún no ha empezado, o G tiene fecha de un mes anterior),
+ * también vale una fecha anterior a su mes: el pago se apunta en el mes de G igualmente.
  */
 export function repayTarget(
   date: string,
   expenseMonth: Pick<Month, 'id' | 'ym' | 'closed'>,
   months: readonly Pick<Month, 'id' | 'ym' | 'closed'>[],
+  coverDate: string,
+  today: Date = new Date(),
 ): RepayTargetResult {
   if (!isoDate(date)) return { ok: false, error: 'Escribe la fecha del pago.' };
   const ym = ymOfDate(date);
-  if (ym < expenseMonth.ym) {
-    return {
-      ok: false,
-      error: `No puede ser antes de ${ymLabel(expenseMonth.ym)}, el mes del gasto.`,
-    };
+  const first = Math.min(expenseMonth.ym, ymOfDate(coverDate), ymFromDate(today));
+  if (ym < first) {
+    const why = first === expenseMonth.ym ? ', el mes del gasto' : '';
+    return { ok: false, error: `No puede ser antes de ${ymLabel(first)}${why}.` };
   }
-  const month = ym === expenseMonth.ym ? expenseMonth : months.find((m) => m.ym === ym);
+  const same = ym <= expenseMonth.ym;
+  const month = same ? expenseMonth : months.find((m) => m.ym === ym);
   if (!month) return { ok: false, error: `Abre antes ${ymLabel(ym)}.` };
-  if (month.closed) return { ok: false, error: `${ymLabel(ym)} está cerrado.` };
-  return { ok: true, target: { kind: ym === expenseMonth.ym ? 'same' : 'later', month } };
+  if (month.closed) return { ok: false, error: `${ymLabel(month.ym)} está cerrado.` };
+  return { ok: true, target: { kind: same ? 'same' : 'later', month } };
 }
 
 /** Lo que hay que escribir, en una sola operación atómica. */
@@ -146,7 +151,7 @@ export interface RepayInput {
 export type RepayResult = { ok: true; plan: RepayPlan } | { ok: false; error: string };
 
 /** Plan de «Me lo ha pagado», o el error que lo impide. Lo usan los dos Repos. */
-export function planRepay(input: RepayInput): RepayResult {
+export function planRepay(input: RepayInput, today: Date = new Date()): RepayResult {
   const { cover, payment, debt } = input;
   if (!cover || !payment || !debt || cover.covers_movement_id === null) {
     return { ok: false, error: 'Este abono no es la parte de otra persona en un gasto.' };
@@ -156,7 +161,7 @@ export function planRepay(input: RepayInput): RepayResult {
   }
   const expenseMonth = input.months.find((m) => m.id === cover.month_id);
   if (!expenseMonth) return { ok: false, error: 'No existe el mes del gasto.' };
-  const where = repayTarget(input.date, expenseMonth, input.months);
+  const where = repayTarget(input.date, expenseMonth, input.months, cover.date, today);
   if (!where.ok) return where;
   const share = coverShare(cover);
   const { month } = where.target;
