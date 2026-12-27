@@ -192,7 +192,7 @@ Consecuencias, sin tocar ningún cálculo de `domain/budget`:
 | Desmarcar la casilla (**"Quitar enlace"**, con confirmación) | Se borran K y A; G se queda como estaba. Si el grupo se queda solo con G y lo creó el enlace, G vuelve a ser suelto (`pay_group` null). |
 | **Borrar G** | Se borran también K y A: la deuda vuelve a como estaba. La confirmación lo dice: *"También se quitará la parte de Carlos (30,00 €) de lo que te debe."*. |
 | Tocar K en el Mes | No se edita por separado: abre el formulario de G. K lleva un 🔗 con el nombre de la deuda. |
-| En Atrasos, el abono A | Sale como `pagado` con 🔗 y el texto "pagado por ti · <fecha de G>". Solo tiene **"Ver en el mes"** y **"Borrar"** (= Quitar enlace). No tiene Pagado, No ha pagado, Perdonar, Editar ni Replanificar. |
+| En Atrasos, el abono A | Sale como `pagado` con 🔗 y el texto "pagado por ti · <fecha de G>". Solo tiene **"Ver en el mes"** (abre el mes y resalta K, spec 03 § "Ver en el mes") y **"Borrar"** (= Quitar enlace). No tiene Pagado, No ha pagado, Perdonar, Editar ni Replanificar. |
 | **Borrar la deuda** | Solo con resto 0 y sin abonos pendientes (§6). Se borran sus abonos, pero **en los meses no se borra nada**: G y K se quedan; K pasa a ser un movimiento normal (`covers_movement_id` y `debt_payment_id` a null) y deja de abrir el formulario de G. |
 | Borrar el mes | Se borran G y K en cascada, como cualquier movimiento, y también los abonos A de ese mes que venían de una compensación. |
 
@@ -271,7 +271,7 @@ Por qué cuadra el caso posterior: diciembre ya contó la parte de Carlos como d
 
 **Dónde está:**
 - **Mes**, en el formulario de G (mes abierto): en el bloque "Lo pagué por otra persona", cada persona ya guardada tiene **"Me lo ha pagado"**, que despliega la fecha del pago (y la categoría, si es otro mes) con lo que va a pasar: *"«Carlos (su parte)» pasará a cobrado el 21/12. Carlos dejará de deberte 50,00 €."* o *"En enero 2027 se apuntarán un ingreso de 50,00 € y un ajuste interno de +50,00 €, que suman 0: diciembre 2026 no cambia. Carlos dejará de deberte 50,00 €."*. Hecho, la fila dice *"Te lo pagó · 21/12"* (o *"· enero 2027"*), su persona y su parte no se pueden cambiar, y tiene **"Deshacer"**.
-- **Atrasos**, en el abono A (sirve también con el mes de G cerrado): **"Me lo ha pagado"** con lo mismo; hecho, A dice *"te lo pagó · 21/12"* y tiene **"Deshacer"** en vez de "Borrar". El abono R sale `pagado` con 🔗, el texto *"te pagó su parte · 21/12"*, "Ver en el mes" y "Deshacer" (sin Editar ni Borrar).
+- **Atrasos**, en el abono A (sirve también con el mes de G cerrado): **"Me lo ha pagado"** con lo mismo; hecho, A dice *"te lo pagó · 21/12"* y tiene **"Deshacer"** en vez de "Borrar". El abono R sale `pagado` con 🔗, el texto *"te pagó su parte · 21/12"*, "Ver en el mes" (resalta I o, si se pagó en el mismo mes, K) y "Deshacer" (sin Editar ni Borrar).
 - **Mes**, al tocar J se abre I. El formulario de I sale en solo lectura con *"Es lo que te devolvió Carlos de «Cena» (diciembre 2026). Va junto a «Ya contado en diciembre 2026» y suman 0."* y **"Deshacer"**.
 
 **Deshacer** (solo si el mes donde se apuntó el pago no está cerrado; si no: *"enero 2027 está cerrado."*): se borra R; en el mismo mes, K vuelve a `interno` con la fecha de G; en un mes posterior, se borran I y J. La deuda vuelve a deber X.

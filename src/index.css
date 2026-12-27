@@ -2173,3 +2173,16 @@ div.mov--sheet {
   flex-direction: column;
   gap: 8px;
 }
+
+/* "Ver en el mes" (spec 03): el pago y, en PC, su tarjeta, resaltados 2 s. */
+.sheet-card.sheet-card--focus,
+.mov.mov--focus {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.mov.mov--focus {
+  outline-offset: 2px;
+  background: var(--color-chip-bg);
+  border-radius: 6px;
+}

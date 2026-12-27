@@ -3,11 +3,12 @@ import { categoryBar, categoryNote, eur } from '../../domain';
 import { CategoryDetail } from './CategoryDetail';
 import type { CategoryDetailProps } from './CategoryDetail';
 import { useExpandable } from './expandAll';
+import { hasFocus } from './MovementEntries';
 
 /** Fila de categoría: nombre, chip de bolsa, total, barra y texto; al tocarla se despliega. */
 export function CategoryRowView(props: CategoryDetailProps) {
-  const { row } = props;
-  const [open, setOpen] = useExpandable();
+  const { row, movements, marks } = props;
+  const [open, setOpen] = useExpandable(hasFocus(movements, marks));
   const detailId = useId();
   const bar = categoryBar(row);
   const note = categoryNote(row);

@@ -4,6 +4,7 @@ import type { DebtPayment } from './atrasos';
 import {
   coversLockError,
   isRepaid,
+  paymentMovementId,
   planRepay,
   planUndoRepay,
   repaidWhen,
@@ -320,6 +321,16 @@ describe('planUndoRepay', () => {
 
   it('sin pagar no hay nada que deshacer', () => {
     expect(planUndoRepay('a', [a], [k], [dic]).ok).toBe(false);
+  });
+});
+
+describe('paymentMovementId: el pago que enseña "Ver en el mes"', () => {
+  const r = { ...a, id: 'r', amount: 50, repays_payment_id: 'a' };
+  it('A enseña K; R, el ingreso I o K si se pagó en el mismo mes', () => {
+    expect(paymentMovementId(a, [k])).toBe('k');
+    expect(paymentMovementId(r, [k])).toBe('k');
+    expect(paymentMovementId(r, [k, { id: 'i', debt_payment_id: 'r' }])).toBe('i');
+    expect(paymentMovementId(a, [])).toBe(null);
   });
 });
 

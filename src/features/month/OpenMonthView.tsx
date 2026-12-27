@@ -10,6 +10,7 @@ import type { MovementMarksInfo } from './MovementEntries';
 import { JarPayForm } from '../bank/JarPayForm';
 import { CategoryList } from './CategoryList';
 import { CategorySheet } from './CategorySheet';
+import { useTimedFocus } from './focusMovement';
 import { MonthSettings } from './MonthSettings';
 import { MovementForm } from './MovementForm';
 import { SummaryCard } from './SummaryCard';
@@ -18,6 +19,8 @@ import { WideSummary } from './WideSummary';
 
 interface Props {
   month: Month;
+  /** Pago que hay que enseñar y resaltar al llegar desde "Ver en el mes". */
+  focusMovementId: string | null;
   /** El mes ha cambiado en el repositorio (p. ej. al actualizar el arrastre). */
   onMonthChange(month: Month): void;
   /** Ajustes del mes (⚙) abiertos desde la cabecera. */
@@ -58,6 +61,7 @@ type FormState = { movement?: Movement; categoryId?: string } | null;
 /** Mes abierto: tarjeta resumen, lista de categorías y formulario de movimiento. */
 export function OpenMonthView({
   month,
+  focusMovementId,
   onMonthChange,
   settingsOpen,
   onCloseSettings,
@@ -68,6 +72,7 @@ export function OpenMonthView({
   const repo = useRepo();
   const wide = useWideScreen();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const focusId = useTimedFocus(focusMovementId, loaded !== null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<FormState>(null);
@@ -175,6 +180,7 @@ export function OpenMonthView({
     firstId: month.first_movement_id,
     recurring: loaded.recurring,
     jarBalances: loaded.jarBalances,
+    focusId,
   };
 
   const summaryProps = {

@@ -66,13 +66,14 @@ export function ExpandAllButton({ className }: { className: string }) {
 /**
  * Estado abierto/cerrado de un desplegable que obedece al botón «+» / «−». Lo que aparece
  * después de una orden (p. ej. las superhuchas de una categoría recién desplegada) nace como
- * dice esa orden. Sin proveedor funciona como un `useState(false)` normal.
+ * dice esa orden. Sin proveedor funciona como un `useState` normal.
+ * Con `initial` nace abierto aunque no haya habido ninguna orden.
  */
-export function useExpandable(): [boolean, Dispatch<SetStateAction<boolean>>] {
+export function useExpandable(initial = false): [boolean, Dispatch<SetStateAction<boolean>>] {
   const ctx = useContext(ExpandAllContext);
   const id = useId();
   const command = ctx?.command;
-  const [open, setOpen] = useState(command?.open ?? false);
+  const [open, setOpen] = useState(initial || (command?.open ?? false));
   const [seen, setSeen] = useState(command?.n);
   if (command && command.n !== seen) {
     setSeen(command.n);

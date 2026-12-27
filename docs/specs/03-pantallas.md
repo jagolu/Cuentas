@@ -90,6 +90,13 @@ El aviso "Actualizar arrastre" sale debajo de la cabecera, a todo el ancho. Deba
 - Sin el botón «+» / «−» de la cabecera, porque no hay nada que desplegar.
 - Con el mes cerrado no salen «+», "Pagar", "Editar" ni "+ Categoría solo para este mes".
 
+### "Ver en el mes" (desde Atrasos)
+Abre el mes del abono y enseña su pago en concreto:
+- **Móvil:** solo está desplegada la categoría del pago (y su grupo de pagos o superhucha, si va en uno); el resto, cerrado. La pantalla se desplaza hasta el pago y lo resalta durante **2 segundos**.
+- **PC (≥ 1024 px):** se desplaza hasta el pago y resalta durante **2 segundos** la tarjeta de su categoría y el pago.
+
+Solo pasa al llegar por ese botón: al recargar o volver atrás no se repite. Si el pago ya no existe, se abre el mes sin resaltar nada.
+
 ## PDF del mes (`/mes/202611/pdf`)
 Una **sola hoja A4 apaisada**, imprimible, con todo el mes (abierto o cerrado) y **sin perder ningún dato**: todos los pagos, cada uno con su importe, su día y su estado, y ningún texto recortado con «…». Se guarda como PDF con "Imprimir" del navegador (CSS `@media print`, sin dependencias nuevas). Nunca ocupa más de una hoja: si el mes no cabe, se compacta por pasos (§ Encaje) y, como último recurso, baja la letra.
 
