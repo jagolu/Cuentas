@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexToYm, parseYm, ymAdd, ymFirstDay, ymFromDate, ymLabel, ymToIndex } from './month';
+import { defaultYm, indexToYm, parseYm, ymAdd, ymFirstDay, ymFromDate, ymLabel, ymToIndex } from './month';
 
 describe('parseYm', () => {
   it('lee el YYYYMM de la ruta', () => {
@@ -49,5 +49,24 @@ describe('ymLabel y ymFirstDay', () => {
 
   it('da el día 1 en formato ISO', () => {
     expect(ymFirstDay(202603)).toBe('2026-03-01');
+  });
+});
+
+describe('defaultYm (mes por defecto de la pestaña Mes)', () => {
+  const open = (ym: number) => ({ ym, closed: false });
+  const closed = (ym: number) => ({ ym, closed: true });
+
+  it('elige el mes abierto más tardío, aunque sea futuro', () => {
+    expect(defaultYm([open(202612), open(202702), open(202701)], 202612)).toBe(202702);
+    expect(defaultYm([closed(202611), open(202612)], 202612)).toBe(202612);
+  });
+
+  it('no cuenta los meses cerrados', () => {
+    expect(defaultYm([closed(202701), open(202612)], 202612)).toBe(202612);
+  });
+
+  it('sin ningún mes abierto, el actual', () => {
+    expect(defaultYm([], 202612)).toBe(202612);
+    expect(defaultYm([closed(202611)], 202612)).toBe(202612);
   });
 });

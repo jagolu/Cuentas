@@ -141,6 +141,9 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 - [x] Desde Atrasos, "Ver en el mes" va hasta el pago en concreto y lo resalta 2 segundos (spec 03, "Ver en el mes"): en el móvil, con solo su categoría desplegada; en PC, resaltando también la tarjeta de la categoría. Sin migración.
 - [x] Banco: el mismo botón en el marcador, en los previstos (también las superhuchas) y en los apuntados después del marcador (spec 04).
 
+## Fase 22 · Mes por defecto (diciembre 2026)
+- [x] La pestaña Mes abre el mes abierto más tardío, salvo que ya se estuviera viendo otro (spec 03, "Qué mes abre la pestaña Mes"). Sin migración.
+
 ## Fase opcional (ideas)
 
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.

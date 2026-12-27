@@ -45,3 +45,12 @@ export const ymFirstDay = (ym: number): string =>
 /** Mes (YYYYMM) de una fecha ISO: "2026-12-24" → 202612. */
 export const ymOfDate = (iso: string): number =>
   Number(iso.slice(0, 4)) * 100 + Number(iso.slice(5, 7));
+
+/**
+ * Mes que muestra por defecto la pestaña Mes: el más tardío que siga abierto (sin cerrar), aunque
+ * sea futuro. Si no hay ninguno, el actual.
+ */
+export function defaultYm(months: { ym: number; closed: boolean }[], current: number): number {
+  const open = months.filter((m) => !m.closed).map((m) => m.ym);
+  return open.length > 0 ? Math.max(...open) : current;
+}

@@ -3,16 +3,20 @@ import { Link, Navigate, useParams } from 'react-router';
 import { useWideScreen } from '../../components/useMediaQuery';
 import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
-import { parseYm, ymAdd, ymFromDate, ymLabel } from '../../domain';
+import { parseYm, ymAdd, ymLabel } from '../../domain';
 import { ExpandAllButton, ExpandAllProvider } from './expandAll';
 import { useRequestedMovement } from './focusMovement';
+import { rememberLastViewedMonth } from './lastViewedMonth';
 import { MonthPreviewCard } from './MonthPreviewCard';
 import { OpenMonthView } from './OpenMonthView';
 
 /** Pantalla Mes (`/mes/:ym`): cabecera con navegación y el mes abierto o su vista previa. */
 export function MonthPage() {
   const ym = parseYm(useParams().ym);
-  if (ym === null) return <Navigate to={`/mes/${ymFromDate()}`} replace />;
+  useEffect(() => {
+    if (ym !== null) rememberLastViewedMonth(ym);
+  }, [ym]);
+  if (ym === null) return <Navigate to="/mes" replace />;
   // `key` reinicia el estado al cambiar de mes.
   return <MonthBody key={ym} ym={ym} />;
 }
