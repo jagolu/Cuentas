@@ -3,14 +3,14 @@ import { Link, Navigate, useParams } from 'react-router';
 import type { MonthData } from '../../data/Repo';
 import { useRepo } from '../../data/RepoContext';
 import type { Month, Recurring } from '../../domain';
-import { parseYm, printTitle, ymFromDate } from '../../domain';
+import { parseYm, printTitle } from '../../domain';
 import { PrintSheet } from './PrintSheet';
 import './print.css';
 
 /** Hoja PDF de un mes, abierto o cerrado (`/mes/:ym/pdf`), fuera del marco de pestañas. */
 export function PrintPage() {
   const ym = parseYm(useParams().ym);
-  if (ym === null) return <Navigate to={`/mes/${ymFromDate()}`} replace />;
+  if (ym === null) return <Navigate to="/mes" replace />;
   return <PrintBody key={ym} ym={ym} />;
 }
 

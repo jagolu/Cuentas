@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
-import { ymFromDate } from './domain/month';
 import { AtrasosPage } from './features/atrasos/AtrasosPage';
 import { ReplanProvider } from './features/atrasos/ReplanProvider';
 import { FirstRunGate } from './features/auth/FirstRunGate';
@@ -8,13 +7,10 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { BankPage } from './features/bank/BankPage';
 import { HistoryPage } from './features/history/HistoryPage';
+import { DefaultMonthPage } from './features/month/DefaultMonthPage';
 import { MonthPage } from './features/month/MonthPage';
 import { PrintPage } from './features/print/PrintPage';
 import { SettingsPage } from './features/settings/SettingsPage';
-
-function CurrentMonthRedirect() {
-  return <Navigate to={`/mes/${ymFromDate()}`} replace />;
-}
 
 export default function App() {
   return (
@@ -30,6 +26,7 @@ export default function App() {
                 </ReplanProvider>
               }
             >
+              <Route path="/mes" element={<DefaultMonthPage />} />
               <Route path="/mes/:ym" element={<MonthPage />} />
               <Route path="/banco" element={<BankPage />} />
               <Route path="/atrasos" element={<AtrasosPage />} />
@@ -38,7 +35,7 @@ export default function App() {
             </Route>
             {/* Hoja PDF de un mes cerrado: sin la barra de pestañas. */}
             <Route path="/mes/:ym/pdf" element={<PrintPage />} />
-            <Route path="*" element={<CurrentMonthRedirect />} />
+            <Route path="*" element={<Navigate to="/mes" replace />} />
           </Route>
         </Route>
       </Routes>

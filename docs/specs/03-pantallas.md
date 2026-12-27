@@ -1,6 +1,8 @@
 # 03 · Pantallas
 
-Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes/:ym`, `/mes/:ym/pdf` (hoja imprimible del mes, abierto o cerrado, sin la barra de pestañas), `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige al mes actual.
+Navegación inferior fija con 5 pestañas: **Mes · Banco · Atrasos · Histórico · Ajustes** (cada una mide al menos 44 px de alto). Rutas: `/mes` (elige el mes, ver abajo), `/mes/:ym`, `/mes/:ym/pdf` (hoja imprimible del mes, abierto o cerrado, sin la barra de pestañas), `/banco`, `/atrasos`, `/historico`, `/ajustes` (admite `?recurrente=<id>` para abrir ese recurrente), `/login`. La raíz redirige a `/mes`.
+
+**Qué mes abre la pestaña Mes** (`/mes`): el último mes que se estuviera viendo en ella desde que se abrió la app; si aún no se ha visto ninguno, **el mes abierto más tardío** (sin cerrar), aunque sea futuro. P. ej., el 27/12/2026 con diciembre, enero y febrero abiertos, sale febrero de 2027. Si no hay ningún mes abierto, el actual. El último mes visto no se guarda: al recargar o volver a abrir la app se empieza otra vez por el más tardío.
 
 Paleta semántica (variables CSS), con modo claro y oscuro según el sistema:
 - `--previsto` naranja (#f59e0b), `--cobrado` verde (#16a34a), `--extra` rojo (#dc2626), `--ok` verde suave y `--ingreso` verde para los importes negativos.
