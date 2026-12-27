@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import {
   addPaymentsToMonth,
   deletePayment,
@@ -32,7 +31,7 @@ import {
   savedCoversOf,
   ymLabel,
 } from '../../domain';
-import { focusState } from '../month/focusMovement';
+import { SeeInMonth } from '../month/SeeInMonth';
 import { DebtForm } from './DebtForm';
 import { JarLinkForm } from './JarLinkForm';
 import { PaidForm } from './PaidForm';
@@ -73,19 +72,6 @@ const CHIP: Record<PaymentView, string> = {
   pagado: 'chip chip--pagado',
   perdonado: 'chip chip--muted',
 };
-
-/** "Ver en el mes": abre el mes del abono y resalta allí su pago (spec 03 § "Ver en el mes"). */
-function SeeInMonth({ payment, movements }: { payment: DebtPayment; movements: Movement[] }) {
-  return (
-    <Link
-      className="button"
-      to={`/mes/${payment.ym}`}
-      state={focusState(paymentMovementId(payment, movements))}
-    >
-      Ver en el mes
-    </Link>
-  );
-}
 
 /** Detalle de una deuda (spec 07 §6): datos, avisos, abonos y sus acciones. */
 export function DebtDetail({
@@ -305,7 +291,9 @@ export function DebtDetail({
                   <>
                     <span className="month-settings__hint">te pagó su parte · {repaidOn}</span>
                     <div className="atrasos__actions">
-                      {!purged && <SeeInMonth payment={p} movements={debtMovements} />}
+                      {!purged && (
+                        <SeeInMonth ym={p.ym} movementId={paymentMovementId(p, debtMovements)} />
+                      )}
                       <button
                         className="button"
                         type="button"
@@ -337,7 +325,9 @@ export function DebtDetail({
                       />
                     ) : (
                       <div className="atrasos__actions">
-                        {!purged && <SeeInMonth payment={p} movements={debtMovements} />}
+                        {!purged && (
+                          <SeeInMonth ym={p.ym} movementId={paymentMovementId(p, debtMovements)} />
+                        )}
                         {repayment ? (
                           <button
                             className="button"

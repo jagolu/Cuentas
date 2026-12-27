@@ -90,8 +90,8 @@ El aviso "Actualizar arrastre" sale debajo de la cabecera, a todo el ancho. Deba
 - Sin el botón «+» / «−» de la cabecera, porque no hay nada que desplegar.
 - Con el mes cerrado no salen «+», "Pagar", "Editar" ni "+ Categoría solo para este mes".
 
-### "Ver en el mes" (desde Atrasos)
-Abre el mes del abono y enseña su pago en concreto:
+### "Ver en el mes" (desde Atrasos y Banco)
+Abre el mes del abono o del pago y enseña su pago en concreto:
 - **Móvil:** solo está desplegada la categoría del pago (y su grupo de pagos o superhucha, si va en uno); el resto, cerrado. La pantalla se desplaza hasta el pago y lo resalta durante **2 segundos**.
 - **PC (≥ 1024 px):** se desplaza hasta el pago y resalta durante **2 segundos** la tarjeta de su categoría y el pago.
 

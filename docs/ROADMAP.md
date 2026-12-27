@@ -139,6 +139,7 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 
 ## Fase 21 · «Ver en el mes» lleva al pago (diciembre 2026)
 - [x] Desde Atrasos, "Ver en el mes" va hasta el pago en concreto y lo resalta 2 segundos (spec 03, "Ver en el mes"): en el móvil, con solo su categoría desplegada; en PC, resaltando también la tarjeta de la categoría. Sin migración.
+- [x] Banco: el mismo botón en el marcador, en los previstos (también las superhuchas) y en los apuntados después del marcador (spec 04).
 
 ## Fase opcional (ideas)
 

@@ -12,6 +12,8 @@ interface Props {
   total: number;
   /** Categorías de sus huchas, para la línea pequeña. */
   detail: string;
+  /** "Ver en el mes" de la superhucha: lleva a su primera hucha prevista. */
+  see?: ReactNode;
   /** Botón «Cobrado» de la raíz; sin él (mes cerrado) no hay acción. */
   onCharge?(): void;
   /** Acciones de cada hucha al desplegar (cambiar el importe de una sola; se cobra entera). */
@@ -22,7 +24,7 @@ interface Props {
  * Superhucha en Banco: un único pago (p. ej. «Gaticos · 51 €») que se cobra entero; al tocarla
  * se ve el desglose de sus huchas.
  */
-export function BankJarEntry({ name, movements, total, detail, onCharge, actionFor }: Props) {
+export function BankJarEntry({ name, movements, total, detail, see, onCharge, actionFor }: Props) {
   const [open, setOpen] = useState(false);
   const listId = useId();
   return (
@@ -45,11 +47,14 @@ export function BankJarEntry({ name, movements, total, detail, onCharge, actionF
           <span className="mov__date">{detail}</span>
         </button>
         <span className="mov__amount">{eur(total)}</span>
-        {onCharge && (
+        {(see || onCharge) && (
           <span className="bank__actions">
-            <button className="button bank__charge" type="button" onClick={onCharge}>
-              Cobrado
-            </button>
+            {see}
+            {onCharge && (
+              <button className="button bank__charge" type="button" onClick={onCharge}>
+                Cobrado
+              </button>
+            )}
           </span>
         )}
       </div>

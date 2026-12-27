@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Month, Movement, Recurring } from '../../domain';
 import { clearedKey, eur, groupMovements, groupPendingByMonth, ymLabel } from '../../domain';
+import { SeeInMonth } from '../month/SeeInMonth';
 import { BankJarEntry } from './BankJarEntry';
 import { ChargeForm } from './ChargeForm';
 import { JarPayForm } from './JarPayForm';
@@ -111,13 +112,27 @@ export function BankPage() {
   const pending = groupPendingByMonth(loaded.pending, loaded.months);
   const chargingMonth = charging ? lookups.month.get(charging.month_id) : undefined;
 
+  /** "Ver en el mes" de un pago; nada si los datos de su mes se borraron (spec 08). */
+  const seeInMonth = (m: Movement) => {
+    const month = lookups.month.get(m.month_id);
+    if (!month || month.snapshot) return undefined;
+    return <SeeInMonth className="bank__charge" ym={month.ym} movementId={m.id} />;
+  };
+  const seeAction = (m: Movement) => {
+    const link = seeInMonth(m);
+    return link && <span className="bank__actions">{link}</span>;
+  };
+
   /**
-   * «Importe» y «Cobrado» de un previsto; nada si su mes está cerrado. Una hucha de una
+   * "Ver en el mes", «Importe» y «Cobrado» de un previsto; solo el primero si su mes está cerrado. Una hucha de una
    * superhucha solo lleva «Importe»: se cobra entera desde la raíz.
    */
   const actionsFor = (m: Movement, month: Month, inJar = false) =>
-    month.closed ? undefined : (
+    month.closed ? (
+      seeAction(m)
+    ) : (
       <span className="bank__actions">
+        {seeInMonth(m)}
         <button
           className="button bank__charge"
           type="button"
@@ -141,7 +156,12 @@ export function BankPage() {
       <div className="card">
         <h2 className="card__title">Último revisado en el banco</h2>
         {checkpoint ? (
-          <MovementLine movement={checkpoint} detail={describe(checkpoint)} flag />
+          <MovementLine
+            movement={checkpoint}
+            detail={describe(checkpoint)}
+            flag
+            action={seeAction(checkpoint)}
+          />
         ) : (
           <p className="placeholder">Aún no hay marcador.</p>
         )}
@@ -186,6 +206,7 @@ export function BankPage() {
                       ]
                         .filter(Boolean)
                         .join(', ')}
+                      see={item.movements[0] && seeInMonth(item.movements[0])}
                       onCharge={
                         g.month.closed
                           ? undefined
@@ -216,7 +237,7 @@ export function BankPage() {
           <ul className="mov-list">
             {after.map((m) => (
               <li key={m.id}>
-                <MovementLine movement={m} detail={describe(m)} />
+                <MovementLine movement={m} detail={describe(m)} action={seeAction(m)} />
               </li>
             ))}
           </ul>
