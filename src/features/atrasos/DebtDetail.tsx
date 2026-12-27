@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
 import {
   addPaymentsToMonth,
   deletePayment,
@@ -25,12 +24,14 @@ import {
   debtSummary,
   defaultPlanStart,
   eur,
+  paymentMovementId,
   paymentView,
   repaidWhen,
   repaymentOf,
   savedCoversOf,
   ymLabel,
 } from '../../domain';
+import { SeeInMonth } from '../month/SeeInMonth';
 import { DebtForm } from './DebtForm';
 import { JarLinkForm } from './JarLinkForm';
 import { PaidForm } from './PaidForm';
@@ -291,9 +292,7 @@ export function DebtDetail({
                     <span className="month-settings__hint">te pagó su parte · {repaidOn}</span>
                     <div className="atrasos__actions">
                       {!purged && (
-                        <Link className="button" to={`/mes/${p.ym}`}>
-                          Ver en el mes
-                        </Link>
+                        <SeeInMonth ym={p.ym} movementId={paymentMovementId(p, debtMovements)} />
                       )}
                       <button
                         className="button"
@@ -327,9 +326,7 @@ export function DebtDetail({
                     ) : (
                       <div className="atrasos__actions">
                         {!purged && (
-                          <Link className="button" to={`/mes/${p.ym}`}>
-                            Ver en el mes
-                          </Link>
+                          <SeeInMonth ym={p.ym} movementId={paymentMovementId(p, debtMovements)} />
                         )}
                         {repayment ? (
                           <button

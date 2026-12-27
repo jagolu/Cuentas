@@ -335,6 +335,19 @@ export function repaidWhen(
 }
 
 /**
+ * Movimiento del Mes que enseña "Ver en el mes" para un abono: el suyo (K para A, I para R) o, si
+ * R se pagó en el mismo mes que el gasto, la compensación K del abono que devuelve. null si no hay.
+ */
+export function paymentMovementId(
+  payment: Pick<DebtPayment, 'id' | 'repays_payment_id'>,
+  movements: readonly Pick<Movement, 'id' | 'debt_payment_id'>[],
+): string | null {
+  const of = (id: string | null | undefined) =>
+    id ? movements.find((m) => m.debt_payment_id === id)?.id : undefined;
+  return of(payment.id) ?? of(payment.repays_payment_id) ?? null;
+}
+
+/**
  * Abonos A de una deuda que son partes de otra persona aún sin devolver. `coverPaymentIds`: los
  * abonos que tienen compensación K (de cualquier mes).
  */

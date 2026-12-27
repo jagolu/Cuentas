@@ -5,6 +5,7 @@ import { useRepo } from '../../data/RepoContext';
 import type { Month } from '../../domain';
 import { parseYm, ymAdd, ymFromDate, ymLabel } from '../../domain';
 import { ExpandAllButton, ExpandAllProvider } from './expandAll';
+import { useRequestedMovement } from './focusMovement';
 import { MonthPreviewCard } from './MonthPreviewCard';
 import { OpenMonthView } from './OpenMonthView';
 
@@ -77,6 +78,7 @@ type State =
 
 function MonthBody({ ym }: { ym: number }) {
   const repo = useRepo();
+  const focusMovementId = useRequestedMovement();
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -160,6 +162,7 @@ function MonthBody({ ym }: { ym: number }) {
         return (
           <OpenMonthView
             month={state.month}
+            focusMovementId={focusMovementId}
             onMonthChange={(month) => setState({ kind: 'open', month })}
             settingsOpen={settingsOpen}
             onCloseSettings={() => setSettingsOpen(false)}

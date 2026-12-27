@@ -33,7 +33,8 @@ Apuntados después del marcador (3)
 ```
 "Cambiar marcador" muestra los últimos 30 movimientos cobrados para elegir uno.
 
-- Los previstos de un mes **cerrado** salen en la lista con la etiqueta "cerrado", pero sin botones "Cobrado" ni "Importe". Para cobrarlos hay que reabrir el mes.
+- Los previstos de un mes **cerrado** salen en la lista con la etiqueta "cerrado", pero sin botones "Cobrado" ni "Importe" (sí "Ver en el mes"). Para cobrarlos hay que reabrir el mes.
+- **"Ver en el mes"** sale en el marcador, en cada previsto (también en los meses cerrados) y en cada apuntado después del marcador: abre su mes y resalta el pago (spec 03 § "Ver en el mes"). En una superhucha lleva a su primera hucha prevista, y cada hucha del desglose tiene el suyo. No sale si los datos de ese mes se borraron (spec 08).
 - Si no hay marcador, "Apuntados después del marcador" no muestra nada: solo un aviso y el botón "Elegir marcador".
 
 ## Flujo habitual

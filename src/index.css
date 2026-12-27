@@ -207,6 +207,14 @@ h1 {
   cursor: pointer;
 }
 
+/* Enlaces con aspecto de botón ("Ver en el mes"…). */
+a.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
 .button--primary {
   color: var(--color-on-primary);
   background: var(--color-primary);
@@ -1248,6 +1256,7 @@ h1 {
 
 .bank__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -1258,7 +1267,7 @@ h1 {
   }
 
   .bank-mov > .bank__actions {
-    grid-column: 2 / -1;
+    grid-column: 1 / -1;
     justify-content: flex-end;
   }
 }
@@ -2172,4 +2181,17 @@ div.mov--sheet {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* "Ver en el mes" (spec 03): el pago y, en PC, su tarjeta, resaltados 2 s. */
+.sheet-card.sheet-card--focus,
+.mov.mov--focus {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.mov.mov--focus {
+  outline-offset: 2px;
+  background: var(--color-chip-bg);
+  border-radius: 6px;
 }

@@ -7,7 +7,7 @@ import { categoryBar, categoryNote, eur, eurSigned } from '../../domain';
 import { CategoryDetail } from './CategoryDetail';
 import { movementsByCategory, SECTIONS } from './CategoryList';
 import { MonthCategoryForm } from './MonthCategoryForm';
-import { MovementEntries } from './MovementEntries';
+import { hasFocus, MovementEntries } from './MovementEntries';
 import { PayGroupForm } from './PayGroupForm';
 import type { MovementMarksInfo } from './MovementEntries';
 
@@ -90,7 +90,10 @@ function CategoryCard({
     row.month_id != null && 'solo este mes',
   ].filter((c): c is string => typeof c === 'string' && c !== '');
   return (
-    <article className="card sheet-card" aria-label={row.name}>
+    <article
+      className={`card sheet-card${hasFocus(movements, marks) ? ' sheet-card--focus' : ''}`}
+      aria-label={row.name}
+    >
       <header className="sheet-card__head">
         <button
           className="sheet-card__name"

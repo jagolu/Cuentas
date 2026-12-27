@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import type { Movement, MovementStatus, RecurringById } from '../../domain';
 import { useExpandable } from './expandAll';
@@ -31,7 +31,13 @@ export interface MovementMarksInfo {
    * la hucha en el mapa, no sale saldo.
    */
   jarBalances?: ReadonlyMap<string, number>;
+  /** Pago resaltado al llegar desde "Ver en el mes" (dura 2 s). */
+  focusId?: string | null;
 }
+
+/** ¿Está entre estos pagos el que hay que resaltar? */
+export const hasFocus = (movements: readonly Movement[], marks: MovementMarksInfo): boolean =>
+  marks.focusId != null && movements.some((m) => m.id === marks.focusId);
 
 /** "Llevas 54,00 €" bajo el concepto de una hucha o de una superhucha. */
 function JarBalance({ balance }: { balance: number | null | undefined }) {
@@ -128,13 +134,15 @@ export function MovementMarkIcons({
 
 function MovementButton({ movement: m, marks, onEdit, sheet }: EntryProps) {
   const jar = isJarMovement(m, marks.recurring);
+  const focused = m.id === marks.focusId;
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: 'center', inline: 'center' });
+  }, [focused]);
+  const className = `mov${sheet ? ' mov--sheet' : ''}${jar ? ' mov--hucha' : ''}${focused ? ' mov--focus' : ''}`;
   if (sheet) {
     return (
-      <button
-        className={`mov mov--sheet${jar ? ' mov--hucha' : ''}`}
-        type="button"
-        onClick={() => onEdit(m)}
-      >
+      <button ref={ref} className={className} type="button" onClick={() => onEdit(m)}>
         <AmountCell amount={m.amount} status={m.status} first={m.id === marks.firstId} />
         <span className="mov__concept">
           <MovementMarkIcons movement={m} marks={marks} />
@@ -146,7 +154,7 @@ function MovementButton({ movement: m, marks, onEdit, sheet }: EntryProps) {
     );
   }
   return (
-    <button className={`mov${jar ? ' mov--hucha' : ''}`} type="button" onClick={() => onEdit(m)}>
+    <button ref={ref} className={className} type="button" onClick={() => onEdit(m)}>
       <StatusDot status={m.status} />
       <span className="mov__concept">
         <MovementMarkIcons movement={m} marks={marks} />
@@ -197,7 +205,7 @@ function SheetHead({
  * huchas previstas, el botón «Pagar» las paga todas de una vez.
  */
 function JarGroupEntry({ name, movements, total, status, marks, onEdit, onPay, sheet }: JarProps) {
-  const [expanded, setOpen] = useExpandable();
+  const [expanded, setOpen] = useExpandable(hasFocus(movements, marks));
   const open = sheet || expanded;
   const listId = useId();
   const canPay = onPay !== undefined && status === 'previsto';
@@ -295,7 +303,7 @@ function PayGroupEntry({
   onEditGroup,
   sheet,
 }: PayGroupProps) {
-  const [expanded, setOpen] = useExpandable();
+  const [expanded, setOpen] = useExpandable(hasFocus(movements, marks));
   const open = sheet || expanded;
   const listId = useId();
   return (
