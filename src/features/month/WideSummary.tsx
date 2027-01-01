@@ -85,6 +85,10 @@ export function WideSummary({
               <dt>Sin gastar aún</dt>
               <dd>{amountText(s.budgetLeft)}</dd>
             </div>
+            <div>
+              <dt>Disponible sin previstos</dt>
+              <dd>{amountText(s.available)}</dd>
+            </div>
           </dl>
         </div>
 

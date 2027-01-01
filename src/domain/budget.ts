@@ -158,5 +158,15 @@ export function computeSummary<C extends CalcCategory>(
       (m) => m.amount,
     ),
     budgetLeft: sumBy(rows, (r) => r.remaining),
+    // Sin previstos, ni gastos ni ingresos. Es resto + previsto sin cobrar + presupuesto sin gastar.
+    available: r2(
+      base +
+        carry -
+        savings -
+        sumBy(
+          movements.filter((m) => m.status !== 'previsto'),
+          (m) => m.amount,
+        ),
+    ),
   };
 }

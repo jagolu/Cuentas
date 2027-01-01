@@ -64,7 +64,11 @@ pct.x               = real.x × 100 / base     (se muestra con 2 decimales)
 toMainAccount       = base − Σ total de categorías `external`   ("Caixa" = 2.393 − 858 = 1.535)
 pendingTotal        = Σ importes de movimientos previstos
 budgetLeft          = Σ remaining
+available           = base + carry_over − savings − Σ importes de movimientos cobrados o internos
+                    = real.resto + pendingTotal + budgetLeft
 ```
+**Disponible sin previstos** (`available`, no está en el Excel): lo que puedo gastar de verdad este mes si no se cobra ningún previsto, ni gasto ni ingreso. El ahorro ya está descontado y el presupuesto sin gastar sí está dentro.
+
 **Colores del resumen:** fijos y opcionales en verde si real ≤ esperado y en rojo si no. Resto en verde si ≥ 0 y en rojo si < 0. Ahorro: verde si se cumple el objetivo. En el Excel este aviso estaba roto porque apuntaba a V14, una celda vacía.
 
 > En el Excel el arrastre se metía dentro de Fijos (casilla B70 en la columna Ajustes). En la app va aparte (`carry_over`), así que `real.fijos(app) = real.fijos(Excel) + carry_over`. El resto final es idéntico.

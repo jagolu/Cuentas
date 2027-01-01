@@ -204,6 +204,8 @@ export interface Summary<C extends CalcCategory = CalcCategory> {
   pendingTotal: number;
   /** Σ remaining: previsto pero aún sin apuntar. */
   budgetLeft: number;
+  /** Lo que queda si no se cobra ningún previsto: base + arrastre − ahorro − lo ya cobrado o interno. */
+  available: number;
 }
 
 // ---------- Abrir mes ----------

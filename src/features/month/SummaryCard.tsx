@@ -118,6 +118,10 @@ export function SummaryCard({
           <dt>Presupuesto sin gastar aún</dt>
           <dd>{eur(s.budgetLeft)}</dd>
         </div>
+        <div>
+          <dt>Disponible sin previstos</dt>
+          <dd>{eur(s.available)}</dd>
+        </div>
       </dl>
     </section>
   );

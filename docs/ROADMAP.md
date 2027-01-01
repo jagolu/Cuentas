@@ -145,6 +145,9 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 ## Fase 22 · Mes por defecto (diciembre 2026)
 - [x] La pestaña Mes abre el mes abierto más tardío, salvo que ya se estuviera viendo otro (spec 03, "Qué mes abre la pestaña Mes"). Sin migración.
 
+## Fase 23 · Disponible sin previstos (enero 2027)
+- [x] Mes: línea "Disponible sin previstos" en el resumen, en el móvil y en PC (spec 01 §3). Sin migración.
+
 ## Fase opcional (ideas)
 
 - [ ] Importar el extracto de CaixaBank (CSV o Excel) y emparejarlo con los previstos.
