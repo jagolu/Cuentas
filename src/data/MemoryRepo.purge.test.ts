@@ -90,7 +90,7 @@ async function setup() {
     debtSummary({ id: debtId, total: 100 }, await repo.listDebtPayments(), YM).remaining;
   const saved = async () => {
     const jar = (await repo.listRecurring()).find((r) => r.id === jarId)!;
-    return jarBalance(jar, await repo.listJarMovements(), await repo.listDebts());
+    return jarBalance(jar, await repo.listJarMovements(), await repo.listDebts(), YM);
   };
   const rows = async () => historyRows(await repo.history(), 300, JAN_1);
   return {

@@ -25,7 +25,7 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** para repasar el mes con el e
 1. **Tarjeta resumen**
    - Arriba, en grande: **Resto** (verde o rojo). Debajo: "Base 2.393,00 € · Arrastre +134,38 €".
    - Tabla Real / Esperado / % para Fijos, Opcionales y Ahorro, con colores según la spec 01 §3.
-   - Pie: "A tu cuenta principal: 1.535 €", "Previsto sin cobrar: X €" y "Presupuesto sin gastar aún: Y €".
+   - Pie: "A tu cuenta principal: 1.535 €", "Previsto sin cobrar: X €", "Disponible sin previstos: Y €" y "Disponible sin presupuestar: Z €" (spec 01 §3).
    - Si el arrastre no coincide con el resto actual del mes anterior: aviso con un botón "Actualizar arrastre".
 2. **Secciones Fijos y Opcionales**, con una fila por categoría:
    - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
@@ -72,7 +72,7 @@ Imita la hoja del Excel: una cabecera con el resumen en bloques y, debajo, una t
 **Cabecera tipo Excel.** Cinco bloques en una fila, cada uno con su color de fondo suave y una franja arriba (en claro y en oscuro):
 1. **Base** (azul): la base en grande, "Arrastre +134,38" y **Caixa** (lo que va a la cuenta principal) en grande.
 2. **Fijos** (verde): título con el % sobre la base y, debajo, cada categoría fija con su total, en el orden del Mes (las del mes también). El nombre completo, que puede ocupar dos líneas.
-3. **Ahorro** (rosa): título con el %, el ahorro real en grande, "Previsto sin cobrar" (en naranja) y "Sin gastar aún".
+3. **Ahorro** (rosa): título con el %, el ahorro real en grande, "Previsto sin cobrar" (en naranja), "Disponible sin previstos" y "Disponible sin presupuestar".
 4. **Opcionales** (dorado): igual que Fijos, con las opcionales.
 5. **Resumen** (turquesa): tabla Esperado / Real de Fijos, Opcionales y Ahorro, con el real resaltado en verde o en rojo (spec 01 §3), y **Resto** en grande (verde o rojo).
 
@@ -168,5 +168,5 @@ Lista de meses del más reciente al más antiguo, con: mes, resto (con color), f
 - **General:** base y ahorro por defecto.
 - **Categorías:** lista agrupada y formulario con nombre, grupo, presupuesto mensual (si cambia, se recalculan `original = max(presupuesto, Σ recurrentes activos)` y `prevision = presupuesto` en el mes actual y los siguientes ya abiertos que no estén cerrados; los meses anteriores no se tocan; las categorías inactivas no se propagan), bolsa compartida (texto con sugerencias de las existentes), "se paga desde otra cuenta", activa y orden. Borrar solo si no tiene movimientos; si los tiene, se ofrece desactivarla.
 - **Recurrentes:** lista agrupada por categoría y formulario con concepto, categoría, importe, "Es hucha o anualidad" (N cuotas + mes de la cuota 1 + superhucha opcional, con sugerencias de las existentes, + casilla "Pago aplazado (ya lo pagué)", spec 07), "Nace como" (Previsto por defecto / Cobrado / Interno) y activo. Nota visible: "Los cambios se aplican a los meses que abras a partir de ahora".
-  - **Saldo de las huchas** (spec 01 §7): en la lista, cada hucha con saldo muestra *"Llevas 54,00 € · 12/12"* (el contador es el del mes natural actual; sin contador si la hucha está inactiva). En el formulario, dentro de "Es hucha o anualidad" y oculto si está marcado "Pago aplazado", el campo **"Saldo inicial"** (importe ≥ 0, vacío = 0) con la ayuda *"Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta al momento."* Debajo, el saldo actual en solo lectura. En una hucha que paga una deuda, el campo se oculta como el saldo.
+  - **Saldo de las huchas** (spec 01 §7): en la lista, cada hucha con saldo muestra *"Llevas 54,00 € · 12/12"* (el contador es el del mes natural actual; sin contador si la hucha está inactiva). En el formulario, dentro de "Es hucha o anualidad" y oculto si está marcado "Pago aplazado", el campo **"Saldo inicial"** (importe ≥ 0, vacío = 0) con la ayuda *"Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta en esa vuelta."* Si esa vuelta ya acabó, el campo sale a **0** y en solo lectura, con la ayuda *"Empezó otra vuelta: el saldo inicial vuelve a 0. Para sumar dinero de más, enlaza un gasto a la hucha."*; el importe guardado no se borra, porque los meses de la vuelta anterior lo siguen usando. Debajo, el saldo actual en solo lectura. En una hucha que paga una deuda, el campo se oculta como el saldo.
 - **Datos:** "Descargar copia de seguridad (JSON)" (incluye deudas y abonos) y "Cerrar sesión".

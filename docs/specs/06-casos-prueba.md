@@ -50,14 +50,14 @@ Datos comunes. Meses abiertos en la app: 202611, 202612 y 202701.
 
 | # | Caso | Resultado |
 |---|---|---|
-| F1 | Saldo de Quasi | 45 + 4,50 + 4,50 = **54,00** (el previsto de 202701 no cuenta) |
-| F2 | Quasi hasta 202611 · hasta 202610 | **49,50** · **45,00** (el saldo inicial cuenta siempre) |
-| F3 | La cuota de 202701 de Quasi (1/12, empieza otra vuelta) pasa a `cobrado` | **58,50**: no vuelve a cero |
+| F1 | Saldo de Quasi en 202612 | 45 + 4,50 + 4,50 = **54,00** (el previsto de 202701 no cuenta) |
+| F2 | Quasi hasta 202611 · hasta 202610 | **49,50** · **45,00** (el saldo inicial es de esa vuelta) |
+| F3 | La cuota de 202701 de Quasi (1/12, empieza otra vuelta) pasa a `cobrado` | En 202701, **4,50**: empieza de cero, sin el saldo inicial. En 202612 sigue en **54,00** |
 | F4 | La cuota de 202612 de Quasi se edita a 5,00 (`interno`) | **54,50**: cuenta el importe del movimiento |
 | F5 | Superhucha Gaticos en 202612 | Quasi 54,00 + Termi 9,00 + Pipeta 6,00 + Pienso 0,00 = **69,00** |
 | F6 | En 202612, "Pagar" de Gaticos como Interno (Pipeta 6 y Pienso 36 pasan a `interno`) | **111,00** |
 | F7 | Superhucha Gaticos en 202611 (solo tiene cuota Quasi, Termi y Pipeta) | Quasi 49,50 + Termi 4,50 + Pipeta 6,00 = **60,00** |
-| F7b | Línea de la cuota de Quasi en el Mes de 202612 · de 202701 (aún `previsto`) | *"Llevas 54,00 €"* · *"Llevas 54,00 €"* (su propia cuota prevista todavía no cuenta) |
+| F7b | Línea de la cuota de Quasi en el Mes de 202612 · de 202701 (aún `previsto`) | *"Llevas 54,00 €"* · *"Llevas 0,00 €"* (vuelta nueva, y su cuota prevista todavía no cuenta) |
 | F8 | "Furbo", pago aplazado 3,20 × 12, con cuotas `cobrado` | `null`: no tiene saldo |
 | F9 | Hucha "Préstamo César" 25 × 10 enlazada a una deuda `debo` | `null`. Tras "Dejar de pagar con la hucha", con 202701 `cobrado` enlazado (conserva `debt_payment_id`) y 202702 `cobrado` sin enlace: **25,00** |
 | F10 | Superhucha cuya única hucha es aplazada o paga una deuda | `null`: la línea no muestra saldo. Si además tiene una hucha normal, solo suma esa |
@@ -68,3 +68,7 @@ Datos comunes. Meses abiertos en la app: 202611, 202612 y 202701.
 | F15 | Como F14 (o `interno`): superhucha Gaticos en 202612 | 69 + 10 = **79,00** |
 | F16 | Como F14, pero el gasto pasa a `previsto` (o se quita el enlace) | Quasi vuelve a **54,00** |
 | F17 | Un pago de Netflix (recurrente sin cuotas) de 8,99 `cobrado` enlazado como aportación extra a Termi | Termi 9 + 8,99 = **17,99**; Quasi no cambia |
+| F18 | Hucha de 4,50 × 12 desde 202601, saldo inicial 54, cuya primera cuota apuntada es la de 202701 (1/12) | `previsto`: **0,00** · `cobrado`: **4,50** |
+| F19 | Hucha nueva de 6 × 3 desde 202701, saldo inicial 20, aportación extra de 30 en 202612 y cuotas `cobrado` de 202701 a 202704 | 202612: **50,00** · 202703: **68,00** · 202704: **6,00** |
+| F20 | Pipeta con 202611 a 202702 `cobrado`, en Ajustes en 202612 · en 202702 | **18,00** (la 3/3 adelantada cuenta) · **6,00** |
+| F21 | Quasi inactiva, en 202703 | **54,00**: no empieza otra vuelta |

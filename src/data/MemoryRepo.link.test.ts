@@ -168,7 +168,7 @@ describe('aportación extra a una hucha', () => {
         repo.listJarMovements(),
         repo.listDebts(),
       ]);
-      return jarBalances(recurring, movements, debts).get(viaje);
+      return jarBalances(recurring, movements, debts, YM).get(viaje);
     };
     expect(await balance()).toBe(0);
     const link: PaymentLink = { kind: 'hucha', jarId: viaje };

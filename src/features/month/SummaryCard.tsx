@@ -115,8 +115,12 @@ export function SummaryCard({
           <dd className="summary__previsto">{eur(s.pendingTotal)}</dd>
         </div>
         <div>
-          <dt>Presupuesto sin gastar aún</dt>
-          <dd>{eur(s.budgetLeft)}</dd>
+          <dt>Disponible sin previstos</dt>
+          <dd>{eur(s.available)}</dd>
+        </div>
+        <div>
+          <dt>Disponible sin presupuestar</dt>
+          <dd>{eur(s.unassigned)}</dd>
         </div>
       </dl>
     </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computeCategories, computeSummary } from './budget';
-import type { BudgetMap, CalcCategory } from './types';
+import type { CalcMovement, BudgetMap, CalcCategory } from './types';
 
 const cat = (id: string, extra: Partial<CalcCategory> = {}): CalcCategory => ({
   id,
@@ -10,7 +10,7 @@ const cat = (id: string, extra: Partial<CalcCategory> = {}): CalcCategory => ({
   external: false,
   ...extra,
 });
-const mv = (category_id: string, amount: number, status: 'previsto' | 'cobrado' = 'cobrado') => ({
+const mv = (category_id: string, amount: number, status: CalcMovement['status'] = 'cobrado') => ({
   category_id,
   amount,
   status,
@@ -137,6 +137,38 @@ describe('computeSummary', () => {
     expect(s.pendingTotal).toBe(50);
     expect(s.budgetLeft).toBe(50);
     expect(s.carry).toBe(50);
+  });
+
+  it('disponible sin previstos: no cuenta ni los gastos ni los ingresos previstos', () => {
+    const cats = [cat('f', { grp: 'fijo', budget: 300 }), cat('a', { grp: 'fijo' })];
+    const s = computeSummary(
+      { base_income: 1000, savings: 100, carry_over: -50 },
+      cats,
+      { f: { original: 300, prevision: 300 }, a: { original: 0, prevision: 0 } },
+      [
+        mv('f', 200),
+        mv('f', 30, 'previsto'),
+        mv('a', 20.5, 'interno'),
+        mv('a', -10),
+        mv('a', -80, 'previsto'),
+      ],
+    );
+    // 1000 − 50 − 100 − (200 + 20,50 − 10)
+    expect(s.available).toBe(639.5);
+    // 639,50 − (30 − 80)
+    expect(s.unassigned).toBe(689.5);
+    expect([s.real.resto, s.pendingTotal, s.budgetLeft]).toEqual([619.5, -50, 70]);
+  });
+
+  it('disponible sin presupuestar: enero de 2027, 202,16 − 122,01', () => {
+    const s = computeSummary(
+      { base_income: 2393, savings: 417, carry_over: -34.44 },
+      [cat('f', { grp: 'fijo', budget: 1933.18 })],
+      { f: { original: 1933.18, prevision: 1933.18 } },
+      [mv('f', 1739.4), mv('f', 122.01, 'previsto')],
+    );
+    expect([s.real.resto, s.pendingTotal, s.budgetLeft]).toEqual([8.38, 122.01, 71.77]);
+    expect([s.available, s.unassigned]).toEqual([202.16, 80.15]);
   });
 
   it('un arrastre negativo resta del resto', () => {

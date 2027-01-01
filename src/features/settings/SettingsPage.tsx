@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useRepo } from '../../data/RepoContext';
 import type { Category, Debt, Recurring, Settings } from '../../domain';
-import { jarBalances, permanentCategories } from '../../domain';
+import { jarBalances, jarInitialCounts, permanentCategories, ymFromDate } from '../../domain';
 import { CategorySettings } from './CategorySettings';
 import { DataSettings } from './DataSettings';
 import { GeneralSettings } from './GeneralSettings';
@@ -14,8 +14,10 @@ interface Loaded {
   recurring: Recurring[];
   /** Para ver qué deuda paga cada hucha (spec 07 §9.4). */
   debts: Debt[];
-  /** Saldo de cada hucha que lo tiene (spec 01 §7), con todos los meses. */
+  /** Saldo de cada hucha que lo tiene (spec 01 §7), en la vuelta del mes actual. */
   balances: Map<string, number>;
+  /** Huchas cuyo saldo inicial es de una vuelta ya acabada y no cuenta. */
+  pastInitial: Set<string>;
 }
 
 /** Ajustes (spec 03): general, categorías, recurrentes y datos. */
@@ -38,13 +40,17 @@ export function SettingsPage() {
     ])
       .then(([settings, categories, recurring, debts, jarMovements]) => {
         if (cancelled) return;
+        const ym = ymFromDate();
         setLoaded({
           settings,
           // Las categorías de un solo mes se gestionan desde la pantalla Mes.
           categories: permanentCategories(categories),
           recurring,
           debts,
-          balances: jarBalances(recurring, jarMovements, debts),
+          balances: jarBalances(recurring, jarMovements, debts, ym, 'vuelta'),
+          pastInitial: new Set(
+            recurring.filter((r) => !jarInitialCounts(r, jarMovements, ym)).map((r) => r.id),
+          ),
         });
         setError(false);
       })
@@ -87,6 +93,7 @@ export function SettingsPage() {
             recurring={loaded.recurring}
             debts={loaded.debts}
             balances={loaded.balances}
+            pastInitial={loaded.pastInitial}
             onChanged={reload}
             openId={searchParams.get('recurrente')}
             onOpenClosed={() => setSearchParams({}, { replace: true })}

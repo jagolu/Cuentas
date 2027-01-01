@@ -16,6 +16,8 @@ interface Props {
   debts: Debt[];
   /** Saldo de cada hucha que lo tiene (spec 01 §7). */
   balances: ReadonlyMap<string, number>;
+  /** Huchas cuyo saldo inicial es de una vuelta ya acabada y no cuenta. */
+  pastInitial: ReadonlySet<string>;
   onChanged(): void;
   /** Recurrente cuyo formulario se abre al entrar (p. ej. desde un pago aplazado de Atrasos). */
   openId?: string | null;
@@ -29,6 +31,7 @@ export function RecurringSettings({
   recurring,
   debts,
   balances,
+  pastInitial,
   onChanged,
   openId,
   onOpenClosed,
@@ -109,6 +112,7 @@ export function RecurringSettings({
           recurring={recurring}
           debt={form.item && debtOfJar(debts, form.item.id)}
           balance={form.item ? balances.get(form.item.id) : undefined}
+          pastInitial={form.item !== undefined && pastInitial.has(form.item.id)}
           item={form.item}
           onClose={closeForm}
           onDone={() => {
