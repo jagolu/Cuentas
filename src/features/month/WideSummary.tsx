@@ -82,12 +82,12 @@ export function WideSummary({
               <dd className="summary__previsto">{amountText(s.pendingTotal)}</dd>
             </div>
             <div>
-              <dt>Sin gastar aún</dt>
-              <dd>{amountText(s.budgetLeft)}</dd>
-            </div>
-            <div>
               <dt>Disponible sin previstos</dt>
               <dd>{amountText(s.available)}</dd>
+            </div>
+            <div>
+              <dt>Disponible sin presupuestar</dt>
+              <dd>{amountText(s.unassigned)}</dd>
             </div>
           </dl>
         </div>

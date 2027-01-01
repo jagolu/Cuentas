@@ -124,6 +124,17 @@ export function computeSummary<C extends CalcCategory>(
   const realFijos = sumBy(by('fijo'), (r) => r.total);
   const realOpcionales = sumBy(by('opcional'), (r) => r.total);
 
+  const pendingTotal = sumBy(
+    movements.filter((m) => m.status === 'previsto'),
+    (m) => m.amount,
+  );
+  // Sin previstos, ni gastos ni ingresos. Es resto + previsto sin cobrar + presupuesto sin gastar.
+  const settled = sumBy(
+    movements.filter((m) => m.status !== 'previsto'),
+    (m) => m.amount,
+  );
+  const available = r2(base + carry - savings - settled);
+
   const pct = (x: number) => (base ? r2((x * 100) / base) : 0);
 
   return {
@@ -153,20 +164,9 @@ export function computeSummary<C extends CalcCategory>(
           (r) => r.total,
         ),
     ),
-    pendingTotal: sumBy(
-      movements.filter((m) => m.status === 'previsto'),
-      (m) => m.amount,
-    ),
+    pendingTotal,
     budgetLeft: sumBy(rows, (r) => r.remaining),
-    // Sin previstos, ni gastos ni ingresos. Es resto + previsto sin cobrar + presupuesto sin gastar.
-    available: r2(
-      base +
-        carry -
-        savings -
-        sumBy(
-          movements.filter((m) => m.status !== 'previsto'),
-          (m) => m.amount,
-        ),
-    ),
+    available,
+    unassigned: r2(available - pendingTotal),
   };
 }

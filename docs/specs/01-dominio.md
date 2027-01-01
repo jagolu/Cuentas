@@ -66,8 +66,12 @@ pendingTotal        = Σ importes de movimientos previstos
 budgetLeft          = Σ remaining
 available           = base + carry_over − savings − Σ importes de movimientos cobrados o internos
                     = real.resto + pendingTotal + budgetLeft
+unassigned          = available − pendingTotal
+                    = real.resto + budgetLeft
 ```
 **Disponible sin previstos** (`available`, no está en el Excel): lo que puedo gastar de verdad este mes si no se cobra ningún previsto, ni gasto ni ingreso. El ahorro ya está descontado y el presupuesto sin gastar sí está dentro.
+
+**Disponible sin presupuestar** (`unassigned`): lo anterior menos los previstos sin cobrar, es decir, lo que no está comprometido en ningún pago apuntado. Ejemplo de enero de 2027: 202,16 − 122,01 = 80,15. Incluye lo que queda por gastar en los presupuestos de las categorías (`budgetLeft`, que ya no sale en la pantalla Mes, solo en el PDF).
 
 **Colores del resumen:** fijos y opcionales en verde si real ≤ esperado y en rojo si no. Resto en verde si ≥ 0 y en rojo si < 0. Ahorro: verde si se cumple el objetivo. En el Excel este aviso estaba roto porque apuntaba a V14, una celda vacía.
 

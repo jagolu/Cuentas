@@ -25,7 +25,7 @@ Bajo el ⚙ hay un botón **✓ «Validar pagos»** para repasar el mes con el e
 1. **Tarjeta resumen**
    - Arriba, en grande: **Resto** (verde o rojo). Debajo: "Base 2.393,00 € · Arrastre +134,38 €".
    - Tabla Real / Esperado / % para Fijos, Opcionales y Ahorro, con colores según la spec 01 §3.
-   - Pie: "A tu cuenta principal: 1.535 €", "Previsto sin cobrar: X €", "Presupuesto sin gastar aún: Y €" y "Disponible sin previstos: Z €" (spec 01 §3).
+   - Pie: "A tu cuenta principal: 1.535 €", "Previsto sin cobrar: X €", "Disponible sin previstos: Y €" y "Disponible sin presupuestar: Z €" (spec 01 §3).
    - Si el arrastre no coincide con el resto actual del mes anterior: aviso con un botón "Actualizar arrastre".
 2. **Secciones Fijos y Opcionales**, con una fila por categoría:
    - nombre, chip de bolsa si tiene `pool` y **total** a la derecha;
@@ -72,7 +72,7 @@ Imita la hoja del Excel: una cabecera con el resumen en bloques y, debajo, una t
 **Cabecera tipo Excel.** Cinco bloques en una fila, cada uno con su color de fondo suave y una franja arriba (en claro y en oscuro):
 1. **Base** (azul): la base en grande, "Arrastre +134,38" y **Caixa** (lo que va a la cuenta principal) en grande.
 2. **Fijos** (verde): título con el % sobre la base y, debajo, cada categoría fija con su total, en el orden del Mes (las del mes también). El nombre completo, que puede ocupar dos líneas.
-3. **Ahorro** (rosa): título con el %, el ahorro real en grande, "Previsto sin cobrar" (en naranja), "Sin gastar aún" y "Disponible sin previstos".
+3. **Ahorro** (rosa): título con el %, el ahorro real en grande, "Previsto sin cobrar" (en naranja), "Disponible sin previstos" y "Disponible sin presupuestar".
 4. **Opcionales** (dorado): igual que Fijos, con las opcionales.
 5. **Resumen** (turquesa): tabla Esperado / Real de Fijos, Opcionales y Ahorro, con el real resaltado en verde o en rojo (spec 01 §3), y **Resto** en grande (verde o rojo).
 

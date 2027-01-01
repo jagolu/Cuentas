@@ -206,6 +206,8 @@ export interface Summary<C extends CalcCategory = CalcCategory> {
   budgetLeft: number;
   /** Lo que queda si no se cobra ningún previsto: base + arrastre − ahorro − lo ya cobrado o interno. */
   available: number;
+  /** `available` menos los previstos sin cobrar: lo que no está comprometido en ningún pago apuntado. */
+  unassigned: number;
 }
 
 // ---------- Abrir mes ----------

@@ -147,6 +147,7 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 
 ## Fase 23 · Disponible sin previstos (enero 2027)
 - [x] Mes: línea "Disponible sin previstos" en el resumen, en el móvil y en PC (spec 01 §3). Sin migración.
+- [x] Mes: "Disponible sin presupuestar" (disponible − previsto sin cobrar) al final del resumen, en lugar de "Presupuesto sin gastar aún".
 
 ## Fase opcional (ideas)
 
