@@ -114,6 +114,7 @@ Amplía la spec 07 §8.8, que de momento solo convierte la parte entera. Antes d
 ## Fase 14 · Saldo de las huchas (diciembre 2026)
 - [x] Spec: saldo acumulado de cada hucha = Σ aportaciones (cuotas `cobrado` o `interno` de sus meses, más las aportaciones extra con `extra_jar_id`, spec 07 §11), dónde se muestra y casos de prueba. Las retiradas quedan para más adelante.
 - [x] Migración `0013_saldo_huchas.sql` (`recurring.initial_balance`), Repo (`listJarMovements`), dominio `src/domain/jarBalance.ts` con los casos F de la spec 06 y pantalla: saldo en Ajustes › Recurrentes (con el campo "Saldo inicial") y en Mes, en la línea de cada hucha y en la de la superhucha.
+- [x] El saldo vuelve a cero al empezar cada vuelta del contador, también el saldo inicial (spec 01 §7, casos F3 y F18 a F21). Sin migración.
 
 ## Fase 15 · Histórico: gráficos y exportar (diciembre 2026)
 - [ ] Gráficos en Histórico, en SVG hecho a mano (sin dependencias nuevas) con los colores y el modo oscuro de la app: resto por mes y gasto por categoría.

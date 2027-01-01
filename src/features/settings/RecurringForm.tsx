@@ -26,6 +26,8 @@ interface Props {
   debt?: Debt;
   /** Saldo guardado de la hucha (spec 01 §7); sin él, no tiene saldo o es nueva. */
   balance?: number;
+  /** El saldo inicial es de una vuelta ya acabada: no cuenta en el saldo. */
+  pastInitial?: boolean;
   onDone(): void;
   onClose(): void;
 }
@@ -43,6 +45,7 @@ export function RecurringForm({
   item,
   debt,
   balance,
+  pastInitial = false,
   onDone,
   onClose,
 }: Props) {
@@ -63,11 +66,11 @@ export function RecurringForm({
   const set = <K extends keyof RecurringFormValues>(key: K, v: RecurringFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: v }));
 
-  // Saldo con el saldo inicial que se está escribiendo (si es válido); si no, el guardado.
+  // Saldo con el saldo inicial que se está escribiendo (si es válido y cuenta); si no, el guardado.
   const typedInitial = values.initial_balance.trim() ? parseAmount(values.initial_balance) : 0;
   const shownBalance =
-    balance === undefined
-      ? undefined
+    balance === undefined || pastInitial
+      ? balance
       : Number.isFinite(typedInitial) && typedInitial >= 0
         ? rebaseJarBalance(balance, item?.initial_balance ?? 0, typedInitial)
         : balance;
@@ -242,7 +245,11 @@ export function RecurringForm({
                     value={values.initial_balance}
                     onChange={(v) => set('initial_balance', v)}
                     error={errors.initial_balance}
-                    hint="Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta al momento."
+                    hint={
+                      pastInitial
+                        ? 'Era de una vuelta anterior: ya no cuenta en el saldo.'
+                        : 'Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta en esa vuelta.'
+                    }
                   />
                   {shownBalance !== undefined && (
                     <p className="month-settings__hint" role="status">

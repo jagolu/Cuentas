@@ -294,7 +294,7 @@ describe('saldo de las huchas (spec 01 §7)', () => {
     ]);
     const [jar] = await repo.listRecurring();
     // Sin deuda enlazada (setup no la enlaza): 45 + 25 cobrado; el previsto no cuenta.
-    expect(jarBalance(jar!, all, [])).toBe(70);
+    expect(jarBalance(jar!, all, [], 202612)).toBe(70);
   });
 
   it('los datos del modo demo guardados antes de la 0013 cargan con saldo inicial 0', async () => {
