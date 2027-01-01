@@ -242,12 +242,13 @@ export function RecurringForm({
                 <div className="settings-fund__wide">
                   <MoneyInput
                     label="Saldo inicial"
-                    value={values.initial_balance}
+                    value={pastInitial ? '0' : values.initial_balance}
+                    readOnly={pastInitial}
                     onChange={(v) => set('initial_balance', v)}
                     error={errors.initial_balance}
                     hint={
                       pastInitial
-                        ? 'Era de una vuelta anterior: ya no cuenta en el saldo.'
+                        ? 'Empezó otra vuelta: el saldo inicial vuelve a 0. Para sumar dinero de más, enlaza un gasto a la hucha.'
                         : 'Lo que ya llevabas ahorrado antes de apuntar sus cuotas aquí. Cuenta en esa vuelta.'
                     }
                   />
